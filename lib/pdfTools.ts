@@ -1,4 +1,4 @@
-import { rasterizeLogoToPngBytes } from "./brand";
+import { rasterizeLockedLogoToPngBytes } from "./brand";
 import { nextTick } from "./utils";
 
 export type WatermarkPosition =
@@ -12,12 +12,13 @@ export type WatermarkPosition =
 export interface WatermarkOptions {
   kind: "text" | "logo";
   text: string;
-  logoSrc: string | null;
   position: WatermarkPosition;
   opacity: number; // 0.08 to 1.0
   sizePercent: number; // 8 to 50 (% of page/image width)
   color: string; // hex for text
 }
+
+export type PageNumberPosition = "bottom-center" | "bottom-right" | "top-right";
 
 /** Parses ranges like "1-3, 5, 8-10" into 0-based unique sorted indices */
 export function parsePageRanges(rangeStr: string, totalPages: number): number[] {
@@ -111,6 +112,113 @@ export async function splitPdfByRanges(
   };
 }
 
+export async function rotatePdfPages(
+  file: File,
+  rotationDeg: 90 | 180 | 270,
+  rangeStr = ""
+): Promise<{ blob: Blob; rotatedCount: number; totalPages: number }> {
+  const { PDFDocument, degrees } = await import("pdf-lib");
+  const bytes = await file.arrayBuffer();
+  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  doc.setCreator("NagaFile");
+  doc.setProducer("NagaFile");
+  const pages = doc.getPages();
+  const targets = new Set(parsePageRanges(rangeStr, pages.length));
+
+  let rotatedCount = 0;
+  pages.forEach((page, idx) => {
+    if (targets.has(idx)) {
+      const current = page.getRotation().angle;
+      page.setRotation(degrees((current + rotationDeg) % 360));
+      rotatedCount += 1;
+    }
+  });
+
+  const outBytes = await doc.save({ useObjectStreams: true });
+  return {
+    blob: new Blob([new Uint8Array(outBytes)], { type: "application/pdf" }),
+    rotatedCount,
+    totalPages: pages.length,
+  };
+}
+
+export async function reorderAndDeletePdfPages(
+  file: File,
+  orderedZeroBasedIndices: number[]
+): Promise<{ blob: Blob; keptCount: number }> {
+  if (orderedZeroBasedIndices.length === 0) {
+    throw new Error("Keep at least one page before exporting.");
+  }
+  const { PDFDocument } = await import("pdf-lib");
+  const bytes = await file.arrayBuffer();
+  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const max = src.getPageCount();
+  const validIndices = orderedZeroBasedIndices.filter((i) => i >= 0 && i < max);
+  if (validIndices.length === 0) {
+    throw new Error("No valid pages selected.");
+  }
+
+  const out = await PDFDocument.create();
+  out.setCreator("NagaFile");
+  out.setProducer("NagaFile");
+  const copied = await out.copyPages(src, validIndices);
+  for (const page of copied) {
+    out.addPage(page);
+  }
+  const outBytes = await out.save({ useObjectStreams: true });
+  return {
+    blob: new Blob([new Uint8Array(outBytes)], { type: "application/pdf" }),
+    keptCount: validIndices.length,
+  };
+}
+
+export async function addPageNumbersToPdf(
+  file: File,
+  position: PageNumberPosition = "bottom-center",
+  startNumber = 1
+): Promise<{ blob: Blob; totalPages: number }> {
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const bytes = await file.arrayBuffer();
+  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  doc.setCreator("NagaFile");
+  doc.setProducer("NagaFile");
+
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const pages = doc.getPages();
+  const total = pages.length;
+  const start = Math.max(1, Math.floor(startNumber || 1));
+
+  pages.forEach((page, idx) => {
+    const { width, height } = page.getSize();
+    const label = `${start + idx} / ${start + total - 1}`;
+    const fontSize = 9.5;
+    const textW = font.widthOfTextAtSize(label, fontSize);
+    let x = (width - textW) / 2;
+    let y = 18;
+    if (position === "bottom-right") {
+      x = width - textW - 24;
+      y = 18;
+    } else if (position === "top-right") {
+      x = width - textW - 24;
+      y = height - 24;
+    }
+    page.drawText(label, {
+      x,
+      y,
+      size: fontSize,
+      font,
+      color: rgb(0.32, 0.32, 0.35),
+      opacity: 0.85,
+    });
+  });
+
+  const outBytes = await doc.save({ useObjectStreams: true });
+  return {
+    blob: new Blob([new Uint8Array(outBytes)], { type: "application/pdf" }),
+    totalPages: total,
+  };
+}
+
 export interface PdfPageImageOutput {
   name: string;
   blob: Blob;
@@ -198,7 +306,7 @@ function hexToRgb01(hex: string): { r: number; g: number; b: number } {
   };
 }
 
-/** Stamps a clean text or logo watermark across all pages of a PDF Blob/File */
+/** Stamps clean text or locked static NagaFile logo watermark across all PDF pages */
 export async function applyWatermarkToPdf(
   source: File | Blob,
   opts: WatermarkOptions
@@ -209,18 +317,17 @@ export async function applyWatermarkToPdf(
   const pages = doc.getPages();
   const opacity = Math.max(0.05, Math.min(1, opts.opacity));
 
-  if (opts.kind === "logo" && opts.logoSrc) {
-    const raster = await rasterizeLogoToPngBytes(opts.logoSrc, 320);
+  if (opts.kind === "logo") {
+    const raster = await rasterizeLockedLogoToPngBytes(320);
     if (!raster) {
       return new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
     }
     const embedded = await doc.embedPng(raster.bytes);
-    const aspect = raster.width / Math.max(1, raster.height);
 
     for (const page of pages) {
       const { width: pw, height: ph } = page.getSize();
-      const targetW = Math.max(28, pw * (opts.sizePercent / 100));
-      const targetH = targetW / aspect;
+      const targetW = Math.max(24, pw * (opts.sizePercent / 100));
+      const targetH = targetW;
       const pad = 22;
 
       if (opts.position === "tiled") {
@@ -228,9 +335,15 @@ export async function applyWatermarkToPdf(
         const rows = 4;
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
-            const x = ((c + 0.5) / cols) * pw - targetW / 2;
-            const y = ((r + 0.5) / rows) * ph - targetH / 2;
-            page.drawImage(embedded, { x, y, width: targetW * 0.72, height: targetH * 0.72, opacity });
+            const x = ((c + 0.5) / cols) * pw - targetW * 0.36;
+            const y = ((r + 0.5) / rows) * ph - targetH * 0.36;
+            page.drawImage(embedded, {
+              x,
+              y,
+              width: targetW * 0.72,
+              height: targetH * 0.72,
+              opacity,
+            });
           }
         }
       } else {

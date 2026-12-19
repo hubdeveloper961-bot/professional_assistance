@@ -6,37 +6,42 @@ export interface ExtraToolCopy {
   modePro: string;
   resetFresh: string;
   resetDone: string;
-  brand: {
-    openAria: string;
-    modalTitle: string;
-    modalSubtitle: string;
-    uploadLabel: string;
-    uploadHint: string;
-    pathLabel: string;
-    pathPlaceholder: string;
-    applyPath: string;
-    watermarkToggle: string;
-    watermarkHint: string;
-    opacity: string;
-    previewLabel: string;
-    resetDefault: string;
-    close: string;
-    saved: string;
-    tooLarge: string;
-  };
+  stampToggle: string;
+  exifNote: string;
+  batchRenameLabel: string;
+  batchRenamePlaceholder: string;
+  batchRenameHint: string;
   simpleGuide: Record<ToolId, string>;
   mergeSplit: {
     modeLabel: string;
     merge: string;
     split: string;
+    rotate: string;
+    reorder: string;
+    numbers: string;
     rangeLabel: string;
     rangePlaceholder: string;
     rangeHint: (total: number | null) => string;
+    rotateDegLabel: string;
+    reorderHint: string;
+    keepCount: (kept: number, total: number) => string;
+    pageLabel: (n: number) => string;
+    numberPosLabel: string;
+    posBottomCenter: string;
+    posBottomRight: string;
+    posTopRight: string;
+    startNumLabel: string;
     ctaMerge: string;
     ctaSplit: string;
+    ctaRotate: string;
+    ctaReorder: string;
+    ctaNumbers: string;
     needTwo: string;
     mergeDone: (size: string) => string;
     splitDone: (extracted: number, total: number) => string;
+    rotateDone: (count: number) => string;
+    reorderDone: (count: number) => string;
+    numbersDone: (count: number) => string;
   };
   pdfImages: {
     formatLabel: string;
@@ -50,6 +55,8 @@ export interface ExtraToolCopy {
   crop: {
     presetLabel: string;
     passport: string;
+    usPassport: string;
+    square50: string;
     square: string;
     story: string;
     landscape: string;
@@ -60,6 +67,10 @@ export interface ExtraToolCopy {
     zoom: string;
     panX: string;
     panY: string;
+    sheetLabel: string;
+    sheetNone: string;
+    cutMarks: string;
+    showGuide: string;
     formatLabel: string;
     previewLabel: string;
     emptyHint: string;
@@ -70,11 +81,9 @@ export interface ExtraToolCopy {
     kindLabel: string;
     kindText: string;
     kindLogo: string;
+    lockedMarkNote: string;
     textLabel: string;
     textPlaceholder: string;
-    logoMissing: string;
-    useBrandLogo: string;
-    uploadLogo: string;
     positionLabel: string;
     posBottomRight: string;
     posBottomLeft: string;
@@ -116,9 +125,6 @@ export interface ExtraToolCopy {
     errorLevel: string;
     includeLogo: string;
     logoAutoNote: string;
-    logoBrand: string;
-    logoMonogram: string;
-    logoCustom: string;
     downloadPng: string;
     downloadSvg: string;
     emptyPreview: string;
@@ -133,47 +139,55 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
     modePro: "Pro",
     resetFresh: "Anza upya",
     resetDone: "Eneo la kazi limesafishwa.",
-    brand: {
-      openAria: "Mipangilio ya logo ya chapa",
-      modalTitle: "Logo ya Chapa",
-      modalSubtitle: "Weka logo yako ionekane kwenye kichwa cha ukurasa, favicon, na alama ya faili.",
-      uploadLabel: "Pakia logo yako",
-      uploadHint: "PNG · SVG · WEBP (upeo 1.5 MB)",
-      pathLabel: "Au tumia njia ya faili (local path)",
-      pathPlaceholder: "/nagafile-logo.png",
-      applyPath: "Tumia",
-      watermarkToggle: "Weka alama hafifu ya logo kwenye faili zinazohamishwa",
-      watermarkHint: "Inatumika kwenye PDF na picha wakati wa kuhamisha.",
-      opacity: "Uwazi wa alama",
-      previewLabel: "Hakikisho",
-      resetDefault: "Rudisha chaguo-msingi",
-      close: "Funga",
-      saved: "Logo ya chapa imehifadhiwa.",
-      tooLarge: "Faili la logo ni kubwa mno (upeo 1.5 MB).",
-    },
+    stampToggle: "Weka alama hafifu ya NagaFile",
+    exifNote: "EXIF huondolewa kiotomatiki kulinda faragha yako.",
+    batchRenameLabel: "Badili majina (hiari)",
+    batchRenamePlaceholder: "Mfano: picha-{001}",
+    batchRenameHint: "Tumia {name}, {n}, au {001}.",
     simpleGuide: {
-      pdf: "Hatua 1: Weka picha au nyaraka zako hapa, kisha bonyeza Geuza na pakua PDF.",
-      picha: "Hatua 1: Weka picha zako hapa, chagua muundo (JPG/PNG/WEBP), kisha pakua.",
-      banana: "Hatua 1: Weka picha au PDF, chagua lengo (Barua Pepe, Wavuti, Kuchapa), kisha banana.",
-      "merge-split": "Hatua 1: Weka PDF zako ili kuziunganisha kuwa moja, au kata kurasa maalum.",
-      "pdf-images": "Hatua 1: Weka faili la PDF na kila ukurasa utageuzwa kuwa picha.",
-      crop: "Hatua 1: Weka picha, chagua ukubwa (Pasipoti, Social, Web), kisha pakua.",
-      watermark: "Hatua 1: Weka PDF au picha, andika alama au tumia logo yako, kisha pakua.",
-      qr: "Hatua 1: Chagua aina ya QR (Link, WhatsApp, Wi-Fi), jaza taarifa, kisha pakua PNG au SVG.",
+      pdf: "Weka picha au nyaraka zako hapa, kisha bonyeza Geuza na pakua PDF.",
+      picha: "Weka picha, chagua muundo (JPG/PNG/WEBP), kisha pakua. EXIF huondolewa kiotomatiki.",
+      banana: "Weka picha au PDF, chagua lengo (Barua Pepe, Wavuti, Kuchapa), kisha banana.",
+      "merge-split": "Unganisha PDF, kata kurasa, zungusha, panga upya/futa kurasa, au weka namba.",
+      "pdf-images": "Weka faili la PDF na kila ukurasa utageuzwa kuwa picha.",
+      ocr: "Pakia picha yenye maandishi, chagua lugha, kisha soma maandishi (OCR).",
+      bg: "Pakia picha kuondoa mandhari ya nyuma, badili rangi/gradient/picha, kisha boresha kwa brashi.",
+      crop: "Weka picha, chagua kipimo cha pasipoti/ID au social, na uunde karatasi ya kuchapisha.",
+      watermark: "Weka PDF au picha, andika alama au tumia alama rasmi ya NagaFile, kisha pakua.",
+      media: "Geuza, punguza ukubwa, kata, boresha mwanga wa video, au sawazisha na badilisha sauti.",
+      qr: "Chagua aina ya QR (Link, WhatsApp, Wi-Fi), jaza taarifa, kisha pakua PNG au SVG.",
     },
     mergeSplit: {
       modeLabel: "Chagua kitendo",
-      merge: "Unganisha PDF",
-      split: "Kata kurasa",
-      rangeLabel: "Kurasa za kutoa",
+      merge: "Unganisha",
+      split: "Kata",
+      rotate: "Zungusha",
+      reorder: "Panga/Futa",
+      numbers: "Namba",
+      rangeLabel: "Kurasa",
       rangePlaceholder: "Mfano: 1-3, 5, 7-9",
       rangeHint: (total) =>
-        total ? `Jumla ya kurasa zilizopatikana: ${total}. Acha wazi kwa kurasa zote.` : "Mfano: 1-3, 5.",
+        total ? `Jumla ya kurasa: ${total}. Acha wazi kwa kurasa zote.` : "Mfano: 1-3, 5.",
+      rotateDegLabel: "Pembe ya kuzungusha",
+      reorderHint: "Panga upya au futa kurasa kabla ya kuhamisha PDF.",
+      keepCount: (kept, total) => `${kept} kati ya ${total} zimebaki`,
+      pageLabel: (n) => `Ukurasa ${n}`,
+      numberPosLabel: "Nafasi ya namba",
+      posBottomCenter: "Chini kati",
+      posBottomRight: "Chini kulia",
+      posTopRight: "Juu kulia",
+      startNumLabel: "Anza kutoka namba",
       ctaMerge: "Unganisha na pakua PDF",
       ctaSplit: "Kata na pakua PDF",
+      ctaRotate: "Zungusha na pakua PDF",
+      ctaReorder: "Hifadhi mpangilio wa PDF",
+      ctaNumbers: "Weka namba na pakua",
       needTwo: "Weka angalau faili 2 za PDF ili kuunganisha.",
       mergeDone: (size) => `PDF zimeunganishwa (${size}).`,
       splitDone: (extracted, total) => `Kurasa ${extracted} kati ya ${total} zimetolewa.`,
+      rotateDone: (count) => `Kurasa ${count} zimezungushwa.`,
+      reorderDone: (count) => `PDF mpya ina kurasa ${count}.`,
+      numbersDone: (count) => `Namba zimewekwa kwenye kurasa ${count}.`,
     },
     pdfImages: {
       formatLabel: "Muundo wa picha",
@@ -185,8 +199,10 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       done: (count) => `Kurasa ${count} zimegeuzwa kuwa picha.`,
     },
     crop: {
-      presetLabel: "Ukubwa tayari",
-      passport: "Pasipoti / ID",
+      presetLabel: "Vipimo tayari",
+      passport: "Pasipoti 35×45mm",
+      usPassport: "2×2 in (US)",
+      square50: "50×50mm",
       square: "Mraba 1:1",
       story: "Story 9:16",
       landscape: "16:9",
@@ -197,21 +213,23 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       zoom: "Kuza (Zoom)",
       panX: "Mlalo",
       panY: "Wima",
+      sheetLabel: "Karatasi ya kuchapisha",
+      sheetNone: "Picha moja",
+      cutMarks: "Weka alama za kukata",
+      showGuide: "Onyesha mwongozo wa uso",
       formatLabel: "Muundo wa mwisho",
-      previewLabel: "Hakikisho la kukata",
-      emptyHint: "Pakia picha kuona hakikisho la kukata.",
-      cta: "Kata na pakua picha",
-      done: (count) => `Picha ${count} zimekatwa na kupakuliwa.`,
+      previewLabel: "Hakikisho",
+      emptyHint: "Pakia picha kuona hakikisho la pasipoti/kukata.",
+      cta: "Kata na pakua",
+      done: (count) => `Faili ${count} zimetayarishwa na kupakuliwa.`,
     },
     watermark: {
       kindLabel: "Aina ya alama",
       kindText: "Maandishi",
-      kindLogo: "Logo",
+      kindLogo: "Alama NagaFile",
+      lockedMarkNote: "Inatumia alama rasmi isiyobadilika ya NagaFile.",
       textLabel: "Maandishi ya alama",
-      textPlaceholder: "Mfano: SIRI au © Kampuni Yangu",
-      logoMissing: "Bado hujapakia logo ya chapa.",
-      useBrandLogo: "Weka logo ya chapa",
-      uploadLogo: "Pakia logo nyingine",
+      textPlaceholder: "Mfano: SIRI au © NagaFile",
       positionLabel: "Nafasi",
       posBottomRight: "Chini kulia",
       posBottomLeft: "Chini kushoto",
@@ -251,11 +269,8 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       fgColor: "Rangi ya QR",
       bgColor: "Rangi ya nyuma",
       errorLevel: "Urekebishaji makosa",
-      includeLogo: "Weka logo katikati",
+      includeLogo: "Weka alama ya NagaFile katikati",
       logoAutoNote: "Kiwango cha usalama kimewekwa H ili QR isomwe vizuri.",
-      logoBrand: "Logo yangu",
-      logoMonogram: "Alama ya N",
-      logoCustom: "Pakia",
       downloadPng: "Pakua PNG (1024px)",
       downloadSvg: "Pakua SVG",
       emptyPreview: "Jaza taarifa kutengeneza QR Code yako.",
@@ -268,47 +283,55 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
     modePro: "Pro",
     resetFresh: "Start fresh",
     resetDone: "Workspace cleared.",
-    brand: {
-      openAria: "Brand logo settings",
-      modalTitle: "Brand Logo",
-      modalSubtitle: "Upload your logo to update the header, favicon, and optional export watermark.",
-      uploadLabel: "Upload your logo",
-      uploadHint: "PNG · SVG · WEBP (max 1.5 MB)",
-      pathLabel: "Or use a local asset path",
-      pathPlaceholder: "/nagafile-logo.png",
-      applyPath: "Apply",
-      watermarkToggle: "Add subtle logo watermark on exported PDFs & images",
-      watermarkHint: "Applied gently in the corner during export.",
-      opacity: "Watermark opacity",
-      previewLabel: "Preview",
-      resetDefault: "Reset to default",
-      close: "Done",
-      saved: "Brand logo updated.",
-      tooLarge: "Logo file is too large (max 1.5 MB).",
-    },
+    stampToggle: "Add subtle NagaFile export stamp",
+    exifNote: "EXIF metadata is automatically stripped for privacy.",
+    batchRenameLabel: "Batch rename pattern (optional)",
+    batchRenamePlaceholder: "e.g. photo-{001}",
+    batchRenameHint: "Use {name}, {n}, or {001}.",
     simpleGuide: {
       pdf: "Drop your images or documents below, then click Convert & download PDF.",
-      picha: "Drop your images below, choose JPG, PNG, or WEBP, then download.",
+      picha: "Drop images, pick JPG/PNG/WEBP, and download. EXIF metadata is stripped automatically.",
       banana: "Drop images or PDFs, pick a preset (Email, Web, or Print), then compress.",
-      "merge-split": "Drop PDFs to merge them together or extract specific page ranges.",
+      "merge-split": "Merge PDFs, split page ranges, rotate, reorder/delete pages, or add page numbers.",
       "pdf-images": "Drop a PDF file and export every page as crisp JPG or PNG images.",
-      crop: "Drop an image, pick a size preset (Passport, Social, Web), then download.",
-      watermark: "Drop a PDF or image, add text or your brand logo stamp, then download.",
+      ocr: "Upload an image with text, pick its language, and extract copyable text (OCR).",
+      bg: "Upload an image to auto-cut the background, replace it, and refine edges with a brush.",
+      crop: "Upload an image, choose a passport/ID preset, and build printable cut-mark sheets.",
+      watermark: "Drop a PDF or image, stamp text or the official NagaFile mark, then download.",
+      media: "Convert, compress, trim, enhance video, normalize audio, or swap a video soundtrack.",
       qr: "Pick a QR type (URL, WhatsApp, Wi-Fi, Contact), fill in details, and download PNG or SVG.",
     },
     mergeSplit: {
       modeLabel: "Action",
-      merge: "Merge PDFs",
-      split: "Split pages",
-      rangeLabel: "Pages to extract",
+      merge: "Merge",
+      split: "Split",
+      rotate: "Rotate",
+      reorder: "Reorder",
+      numbers: "Numbers",
+      rangeLabel: "Pages",
       rangePlaceholder: "e.g. 1-3, 5, 7-9",
       rangeHint: (total) =>
-        total ? `Detected ${total} pages. Leave blank to keep all pages.` : "Example: 1-3, 5.",
+        total ? `Detected ${total} pages. Leave blank for all pages.` : "Example: 1-3, 5.",
+      rotateDegLabel: "Rotation angle",
+      reorderHint: "Move pages up/down or remove unwanted ones before exporting.",
+      keepCount: (kept, total) => `${kept} of ${total} kept`,
+      pageLabel: (n) => `Page ${n}`,
+      numberPosLabel: "Number position",
+      posBottomCenter: "Bottom center",
+      posBottomRight: "Bottom right",
+      posTopRight: "Top right",
+      startNumLabel: "Start numbering at",
       ctaMerge: "Merge & download PDF",
       ctaSplit: "Extract & download PDF",
+      ctaRotate: "Rotate & download PDF",
+      ctaReorder: "Save page order PDF",
+      ctaNumbers: "Add page numbers",
       needTwo: "Add at least 2 PDF files to merge.",
       mergeDone: (size) => `Merged PDF ready (${size}).`,
       splitDone: (extracted, total) => `Extracted ${extracted} of ${total} pages.`,
+      rotateDone: (count) => `Rotated ${count} page(s).`,
+      reorderDone: (count) => `Saved PDF with ${count} page(s).`,
+      numbersDone: (count) => `Numbered ${count} page(s).`,
     },
     pdfImages: {
       formatLabel: "Output format",
@@ -320,8 +343,10 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       done: (count) => `Exported ${count} page images.`,
     },
     crop: {
-      presetLabel: "Preset size",
-      passport: "Passport / ID",
+      presetLabel: "Size preset",
+      passport: "Passport 35×45mm",
+      usPassport: "2×2 in (US)",
+      square50: "50×50mm",
       square: "Square 1:1",
       story: "Story 9:16",
       landscape: "16:9",
@@ -332,21 +357,23 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       zoom: "Zoom",
       panX: "Horizontal",
       panY: "Vertical",
+      sheetLabel: "Print sheet",
+      sheetNone: "Single photo",
+      cutMarks: "Include cut marks",
+      showGuide: "Show head framing guide",
       formatLabel: "Output format",
-      previewLabel: "Crop preview",
-      emptyHint: "Add an image to preview your crop frame.",
-      cta: "Crop & download",
-      done: (count) => `Cropped ${count} image${count === 1 ? "" : "s"}.`,
+      previewLabel: "Preview",
+      emptyHint: "Add an image to preview your passport/crop frame.",
+      cta: "Export & download",
+      done: (count) => `Prepared ${count} file${count === 1 ? "" : "s"}.`,
     },
     watermark: {
       kindLabel: "Stamp type",
       kindText: "Text",
-      kindLogo: "Logo",
+      kindLogo: "NagaFile Mark",
+      lockedMarkNote: "Uses the locked official NagaFile static mark.",
       textLabel: "Stamp text",
-      textPlaceholder: "e.g. CONFIDENTIAL or © My Brand",
-      logoMissing: "No brand logo uploaded yet.",
-      useBrandLogo: "Set brand logo",
-      uploadLogo: "Upload image",
+      textPlaceholder: "e.g. CONFIDENTIAL or © NagaFile",
       positionLabel: "Position",
       posBottomRight: "Bottom right",
       posBottomLeft: "Bottom left",
@@ -358,7 +385,7 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       sizeLabel: "Size",
       colorLabel: "Color",
       cta: "Apply stamp & download",
-      done: (count) => `Applied watermark to ${count} file${count === 1 ? "" : "s"}.`,
+      done: (count) => `Applied stamp to ${count} file${count === 1 ? "" : "s"}.`,
     },
     qr: {
       modeLabel: "QR type",
@@ -386,11 +413,8 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       fgColor: "Foreground",
       bgColor: "Background",
       errorLevel: "Error correction",
-      includeLogo: "Center logo",
+      includeLogo: "Include NagaFile center mark",
       logoAutoNote: "Auto-set to H error correction for reliable scanning.",
-      logoBrand: "My logo",
-      logoMonogram: "N mark",
-      logoCustom: "Upload",
       downloadPng: "Download PNG (1024px)",
       downloadSvg: "Download SVG",
       emptyPreview: "Enter details to generate your QR code.",
@@ -403,47 +427,55 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
     modePro: "Pro",
     resetFresh: "Réinitialiser",
     resetDone: "Espace de travail réinitialisé.",
-    brand: {
-      openAria: "Paramètres du logo de marque",
-      modalTitle: "Logo de Marque",
-      modalSubtitle: "Importez votre logo pour l'en-tête, le favicon et le filigrane d'export.",
-      uploadLabel: "Importer un logo",
-      uploadHint: "PNG · SVG · WEBP (max 1,5 Mo)",
-      pathLabel: "Ou chemin local",
-      pathPlaceholder: "/nagafile-logo.png",
-      applyPath: "Appliquer",
-      watermarkToggle: "Ajouter un filigrane logo discret sur les PDF et images exportés",
-      watermarkHint: "Appliqué discrètement dans un coin lors de l'export.",
-      opacity: "Opacité du filigrane",
-      previewLabel: "Aperçu",
-      resetDefault: "Rétablir par défaut",
-      close: "Fermer",
-      saved: "Logo de marque mis à jour.",
-      tooLarge: "Fichier logo trop volumineux (max 1,5 Mo).",
-    },
+    stampToggle: "Ajouter le tampon discret NagaFile",
+    exifNote: "Les métadonnées EXIF sont supprimées automatiquement.",
+    batchRenameLabel: "Renommage par lot (optionnel)",
+    batchRenamePlaceholder: "ex. photo-{001}",
+    batchRenameHint: "Utilisez {name}, {n} ou {001}.",
     simpleGuide: {
       pdf: "Déposez vos images ou documents, puis cliquez sur Convertir et télécharger PDF.",
-      picha: "Déposez vos images, choisissez JPG, PNG ou WEBP, puis téléchargez.",
+      picha: "Déposez vos images, choisissez JPG/PNG/WEBP et téléchargez (EXIF retiré).",
       banana: "Déposez vos images ou PDF, choisissez un profil, puis compressez.",
-      "merge-split": "Déposez des PDF pour les fusionner ou extraire des pages précises.",
+      "merge-split": "Fusionnez, coupez, pivotez, réorganisez ou numérotez vos pages PDF.",
       "pdf-images": "Déposez un PDF pour exporter chaque page en JPG ou PNG.",
-      crop: "Déposez une image, choisissez un format (Passeport, Social, Web), puis téléchargez.",
-      watermark: "Déposez un PDF ou une image, ajoutez un texte ou logo, puis téléchargez.",
+      ocr: "Importez une image avec du texte, choisissez la langue et extrayez-le (OCR).",
+      bg: "Importez une image pour supprimer ou remplacer le fond et retoucher au pinceau.",
+      crop: "Choisissez un format passeport/ID et générez des planches à découper.",
+      watermark: "Déposez un PDF ou une image, ajoutez un texte ou la marque NagaFile.",
+      media: "Convertissez, compressez, coupez, améliorez la vidéo ou remplacez l'audio.",
       qr: "Choisissez un type de QR, saisissez vos infos et téléchargez en PNG ou SVG.",
     },
     mergeSplit: {
       modeLabel: "Action",
-      merge: "Fusionner PDF",
-      split: "Extraire pages",
-      rangeLabel: "Pages à extraire",
+      merge: "Fusionner",
+      split: "Extraire",
+      rotate: "Pivoter",
+      reorder: "Trier",
+      numbers: "Numéros",
+      rangeLabel: "Pages",
       rangePlaceholder: "ex. 1-3, 5, 7-9",
       rangeHint: (total) =>
         total ? `${total} pages détectées. Laissez vide pour tout garder.` : "Exemple : 1-3, 5.",
+      rotateDegLabel: "Angle de rotation",
+      reorderHint: "Réorganisez ou supprimez des pages avant d'exporter.",
+      keepCount: (kept, total) => `${kept} sur ${total} conservées`,
+      pageLabel: (n) => `Page ${n}`,
+      numberPosLabel: "Position",
+      posBottomCenter: "Bas centre",
+      posBottomRight: "Bas droite",
+      posTopRight: "Haut droite",
+      startNumLabel: "Commencer à",
       ctaMerge: "Fusionner et télécharger",
       ctaSplit: "Extraire et télécharger",
+      ctaRotate: "Pivoter et télécharger",
+      ctaReorder: "Enregistrer l'ordre PDF",
+      ctaNumbers: "Numéroter les pages",
       needTwo: "Ajoutez au moins 2 fichiers PDF à fusionner.",
       mergeDone: (size) => `PDF fusionné prêt (${size}).`,
       splitDone: (extracted, total) => `${extracted} page(s) sur ${total} extraite(s).`,
+      rotateDone: (count) => `${count} page(s) pivotée(s).`,
+      reorderDone: (count) => `PDF enregistré (${count} pages).`,
+      numbersDone: (count) => `${count} page(s) numérotée(s).`,
     },
     pdfImages: {
       formatLabel: "Format de sortie",
@@ -456,7 +488,9 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
     },
     crop: {
       presetLabel: "Format prédéfini",
-      passport: "Passeport / ID",
+      passport: "Passeport 35×45mm",
+      usPassport: "2×2 in (US)",
+      square50: "50×50mm",
       square: "Carré 1:1",
       story: "Story 9:16",
       landscape: "16:9",
@@ -467,21 +501,23 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       zoom: "Zoom",
       panX: "Horizontal",
       panY: "Vertical",
+      sheetLabel: "Planche d'impression",
+      sheetNone: "Photo unique",
+      cutMarks: "Traits de coupe",
+      showGuide: "Guide de cadrage",
       formatLabel: "Format final",
-      previewLabel: "Aperçu du recadrage",
-      emptyHint: "Ajoutez une image pour prévisualiser le recadrage.",
-      cta: "Recadrer et télécharger",
-      done: (count) => `${count} image(s) recadrée(s).`,
+      previewLabel: "Aperçu",
+      emptyHint: "Ajoutez une image pour prévisualiser le cadrage.",
+      cta: "Exporter et télécharger",
+      done: (count) => `${count} fichier(s) préparé(s).`,
     },
     watermark: {
       kindLabel: "Type de tampon",
       kindText: "Texte",
-      kindLogo: "Logo",
+      kindLogo: "Marque NagaFile",
+      lockedMarkNote: "Utilise la marque statique officielle NagaFile.",
       textLabel: "Texte du filigrane",
-      textPlaceholder: "ex. CONFIDENTIEL ou © Ma Marque",
-      logoMissing: "Aucun logo de marque défini.",
-      useBrandLogo: "Choisir mon logo",
-      uploadLogo: "Importer",
+      textPlaceholder: "ex. CONFIDENTIEL ou © NagaFile",
       positionLabel: "Position",
       posBottomRight: "Bas droite",
       posBottomLeft: "Bas gauche",
@@ -493,7 +529,7 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       sizeLabel: "Taille",
       colorLabel: "Couleur",
       cta: "Appliquer et télécharger",
-      done: (count) => `Filigrane appliqué sur ${count} fichier(s).`,
+      done: (count) => `Tampon appliqué sur ${count} fichier(s).`,
     },
     qr: {
       modeLabel: "Type de QR",
@@ -521,11 +557,8 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       fgColor: "Couleur QR",
       bgColor: "Arrière-plan",
       errorLevel: "Correction d'erreur",
-      includeLogo: "Logo central",
+      includeLogo: "Inclure la marque NagaFile",
       logoAutoNote: "Correction réglée sur H automatiquement pour une lecture fiable.",
-      logoBrand: "Mon logo",
-      logoMonogram: "Marque N",
-      logoCustom: "Importer",
       downloadPng: "Télécharger PNG (1024px)",
       downloadSvg: "Télécharger SVG",
       emptyPreview: "Saisissez vos infos pour générer le QR code.",

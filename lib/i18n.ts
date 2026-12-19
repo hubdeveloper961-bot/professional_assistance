@@ -315,19 +315,49 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         title: "NagaFile – Weka Alama au Logo kwenye PDF na Picha",
         description:
           "Weka muhuri wa maandishi au logo yako maalum kwenye PDF na picha kwa faragha kamili ndani ya kivinjari.",
-        heading: "Weka alama au logo",
+        heading: "Weka alama au muhuri",
         subtitle:
-          "Linda nyaraka na picha zako kwa muhuri wa maandishi au logo ya chapa yako.",
+          "Linda nyaraka na picha zako kwa muhuri wa maandishi au alama rasmi ya NagaFile.",
         acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
+      },
+      ocr: {
+        shortLabel: "OCR Maandishi",
+        title: "NagaFile – Soma Maandishi kutoka kwenye Picha (OCR)",
+        description:
+          "Toa maandishi kutoka kwenye picha kwa Kiswahili, Kiingereza au Kifaransa moja kwa moja ndani ya kivinjari.",
+        heading: "Soma maandishi (OCR)",
+        subtitle:
+          "Toa maandishi yanayoweza kunakiliwa kutoka kwenye picha za risiti na nyaraka.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      bg: {
+        shortLabel: "Ondoa Mandhari",
+        title: "NagaFile – Ondoa na Badilisha Mandhari ya Nyuma",
+        description:
+          "Ondoa mandhari ya nyuma, weka rangi, gradient au picha mpya na boresha kingo kwa brashi.",
+        heading: "Ondoa au badili mandhari",
+        subtitle:
+          "Kata mandhari ya nyuma, badili rangi/gradient/picha, na boresha kingo kwa brashi.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      media: {
+        shortLabel: "Video & Sauti",
+        title: "NagaFile – Studio ya Video na Sauti",
+        description:
+          "Geuza, punguza ukubwa, kata, boresha mwonekano wa video au sawazisha na badilisha sauti ndani ya kivinjari.",
+        heading: "Studio ya video na sauti",
+        subtitle:
+          "Kata, punguza ukubwa, boresha mwanga wa video, au sawazisha na badilisha sauti.",
+        acceptedHint: "MP4 · WEBM · MOV · MP3 · WAV · M4A",
       },
       qr: {
         shortLabel: "QR Code",
-        title: "NagaFile – Tengeneza QR Code ya Binafsi",
+        title: "NagaFile – Tengeneza QR Code",
         description:
-          "Tengeneza QR Code safi kwa URL, WhatsApp, Wi-Fi, vCard, au maandishi yenye logo yako na upakue PNG au SVG.",
+          "Tengeneza QR Code safi kwa URL, WhatsApp, Wi-Fi, vCard, au maandishi yenye alama ya NagaFile na upakue PNG au SVG.",
         heading: "Tengeneza QR Code",
         subtitle:
-          "Unda QR Code ya URL, WhatsApp, Wi-Fi, au kadi ya mawasiliano yenye logo yako katikati.",
+          "Unda QR Code ya URL, WhatsApp, Wi-Fi, au kadi ya mawasiliano yenye alama ya NagaFile.",
         acceptedHint: "PNG · SVG",
       },
     },
@@ -721,17 +751,47 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           "Stamp clean text or your custom brand logo onto PDFs and images locally with opacity and placement control.",
         heading: "Add watermark or stamp",
         subtitle:
-          "Protect PDFs and images with a crisp text stamp or your uploaded brand logo.",
+          "Protect PDFs and images with a crisp text stamp or the official NagaFile mark.",
         acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
+      },
+      ocr: {
+        shortLabel: "OCR Text",
+        title: "NagaFile – Extract Text from Images (OCR)",
+        description:
+          "Extract editable text from receipts, scans, and screenshots in English, Swahili, or French inside your browser.",
+        heading: "Extract text (OCR)",
+        subtitle:
+          "Convert image text into copyable, downloadable plain text right in your browser.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      bg: {
+        shortLabel: "BG Studio",
+        title: "NagaFile – Remove & Replace Image Background",
+        description:
+          "Remove backgrounds, replace with solid color, gradient, or image, and refine edges with a manual brush.",
+        heading: "Remove or replace background",
+        subtitle:
+          "Auto-cut edges, swap in a solid, gradient, or image backdrop, and polish with the brush.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      media: {
+        shortLabel: "Video & Audio",
+        title: "NagaFile – Browser Video & Audio Studio",
+        description:
+          "Convert, compress, trim, enhance video, normalize audio, or replace video soundtracks locally.",
+        heading: "Video & audio studio",
+        subtitle:
+          "Trim, resize, enhance video lighting, normalize audio, or swap a video soundtrack.",
+        acceptedHint: "MP4 · WEBM · MOV · MP3 · WAV · M4A",
       },
       qr: {
         shortLabel: "QR Code",
-        title: "NagaFile – Personal QR Code Generator (URL, WhatsApp, Wi-Fi, vCard)",
+        title: "NagaFile – QR Code Generator (URL, WhatsApp, Wi-Fi, vCard)",
         description:
-          "Create crisp QR codes for links, WhatsApp, Wi-Fi, contact cards, or text with an optional center logo in PNG or SVG.",
+          "Create crisp QR codes for links, WhatsApp, Wi-Fi, contact cards, or text with the NagaFile mark in PNG or SVG.",
         heading: "Create a QR code",
         subtitle:
-          "Generate sharp QR codes for URLs, WhatsApp, Wi-Fi, or contacts with your logo in the center.",
+          "Generate sharp QR codes for URLs, WhatsApp, Wi-Fi, or contacts with the NagaFile mark.",
         acceptedHint: "PNG · SVG",
       },
     },
@@ -1125,17 +1185,47 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           "Ajoutez un tampon texte ou votre logo de marque sur vos PDF et images localement.",
         heading: "Ajouter un filigrane",
         subtitle:
-          "Protégez vos PDF et images avec un tampon texte ou votre logo de marque.",
+          "Protégez vos PDF et images avec un tampon texte ou la marque officielle NagaFile.",
         acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
+      },
+      ocr: {
+        shortLabel: "OCR Texte",
+        title: "NagaFile – Extraction de Texte (OCR)",
+        description:
+          "Extrayez le texte de vos images en français, anglais ou swahili directement dans le navigateur.",
+        heading: "Extraire le texte (OCR)",
+        subtitle:
+          "Transformez le texte d'une image en texte copiable et téléchargeable.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      bg: {
+        shortLabel: "Arrière-plan",
+        title: "NagaFile – Supprimer et Remplacer le Fond",
+        description:
+          "Supprimez l'arrière-plan, remplacez-le par une couleur, un dégradé ou une image, et retouchez au pinceau.",
+        heading: "Supprimer ou remplacer le fond",
+        subtitle:
+          "Découpez le fond, changez la couleur/dégradé/image et affinez au pinceau.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      media: {
+        shortLabel: "Vidéo & Audio",
+        title: "NagaFile – Studio Vidéo et Audio",
+        description:
+          "Convertissez, compressez, coupez, améliorez des vidéos ou normalisez et remplacez l'audio localement.",
+        heading: "Studio vidéo et audio",
+        subtitle:
+          "Coupez, compressez, améliorez la vidéo ou normalisez et remplacez la piste audio.",
+        acceptedHint: "MP4 · WEBM · MOV · MP3 · WAV · M4A",
       },
       qr: {
         shortLabel: "Code QR",
-        title: "NagaFile – Générateur de Code QR Personnel",
+        title: "NagaFile – Générateur de Code QR",
         description:
-          "Créez des codes QR pour liens, WhatsApp, Wi-Fi, contacts ou texte avec logo central en PNG ou SVG.",
+          "Créez des codes QR pour liens, WhatsApp, Wi-Fi, contacts ou texte avec la marque NagaFile en PNG ou SVG.",
         heading: "Créer un code QR",
         subtitle:
-          "Générez des codes QR nets pour URL, WhatsApp, Wi-Fi ou contacts avec votre logo.",
+          "Générez des codes QR nets pour URL, WhatsApp, Wi-Fi ou contacts avec le logo NagaFile.",
         acceptedHint: "PNG · SVG",
       },
     },

@@ -72,6 +72,11 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+  icons: {
+    icon: [{ url: "/nagafile-logo.svg", type: "image/svg+xml" }],
+    shortcut: "/nagafile-logo.svg",
+    apple: "/nagafile-logo.svg",
+  },
 };
 
 const themeInitScript = `

@@ -4,8 +4,11 @@ export type ToolId =
   | "banana"
   | "merge-split"
   | "pdf-images"
+  | "ocr"
+  | "bg"
   | "crop"
   | "watermark"
+  | "media"
   | "qr";
 
 export type UxMode = "simple" | "pro";
@@ -43,7 +46,16 @@ export const DEFAULT_LAYOUT: LayoutConfig = {
   rotation: 0,
 };
 
-export type SupportedFileKind = "image" | "docx" | "pptx" | "txt" | "html" | "pdf" | "other";
+export type SupportedFileKind =
+  | "image"
+  | "docx"
+  | "pptx"
+  | "txt"
+  | "html"
+  | "pdf"
+  | "video"
+  | "audio"
+  | "other";
 
 export interface QueueItem {
   id: string;

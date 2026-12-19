@@ -1,3 +1,5 @@
+import { LOCKED_LOGO_PATH } from "./brand";
+
 export type QrMode = "url" | "whatsapp" | "wifi" | "vcard" | "text";
 export type QrErrorLevel = "L" | "M" | "Q" | "H";
 
@@ -20,9 +22,8 @@ export interface QrStyleState {
   fgColor: string;
   bgColor: string;
   errorLevel: QrErrorLevel;
+  /** When enabled, embeds the locked static /nagafile-logo.svg center mark */
   includeLogo: boolean;
-  logoMode: "brand" | "monogram" | "custom";
-  customLogoUrl: string | null;
   sizePx: number;
 }
 
@@ -80,26 +81,24 @@ export function buildQrPayload(state: QrPayloadState): string {
   }
 }
 
-function defaultMonogramDataUrl(fg: string, bg: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${fg}"/><path d="M19 45V19h5.8l14.2 17.6V19H45v26h-5.8L25 27.4V45H19z" fill="${bg}"/></svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-export function resolveQrLogoUrl(style: QrStyleState, brandLogoSrc: string | null): string | null {
-  if (!style.includeLogo) return null;
-  if (style.logoMode === "custom" && style.customLogoUrl) return style.customLogoUrl;
-  if (style.logoMode === "brand" && brandLogoSrc) return brandLogoSrc;
-  return defaultMonogramDataUrl(style.fgColor, style.bgColor);
+async function fetchLockedLogoDataUrl(): Promise<string | null> {
+  try {
+    const res = await fetch(LOCKED_LOGO_PATH);
+    if (!res.ok) return null;
+    const text = await res.text();
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Generates an SVG string with optional clean center logo plate.
- * Auto-upgrades error correction to "H" whenever a logo is embedded.
+ * Generates an SVG string with optional locked static NagaFile center mark.
+ * Auto-upgrades error correction to "H" whenever the center mark is enabled.
  */
 export async function generateQrSvgString(
   payload: string,
-  style: QrStyleState,
-  brandLogoSrc: string | null
+  style: QrStyleState
 ): Promise<string> {
   const QRCode = await import("qrcode");
   const effectiveLevel: QrErrorLevel = style.includeLogo ? "H" : style.errorLevel;
@@ -114,9 +113,8 @@ export async function generateQrSvgString(
     },
   });
 
-  const logoUrl = resolveQrLogoUrl(style, brandLogoSrc);
-  if (logoUrl) {
-    // Parse intrinsic viewBox to center logo precisely
+  if (style.includeLogo) {
+    const logoDataUrl = (await fetchLockedLogoDataUrl()) || LOCKED_LOGO_PATH;
     const vbMatch = svg.match(/viewBox="0 0 (\d+) (\d+)"/);
     const vbW = vbMatch ? parseFloat(vbMatch[1]) : 41;
     const vbH = vbMatch ? parseFloat(vbMatch[2]) : 41;
@@ -125,8 +123,8 @@ export async function generateQrSvgString(
     const y = (vbH - boxSize) / 2;
     const pad = boxSize * 0.14;
     const imgSize = boxSize - pad * 2;
-    const rx = boxSize * 0.2;
-    const safeHref = logoUrl.replace(/"/g, "&quot;");
+    const rx = boxSize * 0.22;
+    const safeHref = logoDataUrl.replace(/"/g, "&quot;");
     const overlay = `<rect x="${x}" y="${y}" width="${boxSize}" height="${boxSize}" rx="${rx}" fill="${style.bgColor || "#ffffff"}" /><image href="${safeHref}" x="${x + pad}" y="${y + pad}" width="${imgSize}" height="${imgSize}" preserveAspectRatio="xMidYMid meet" />`;
     svg = svg.replace("</svg>", `${overlay}</svg>`);
   }
@@ -135,12 +133,11 @@ export async function generateQrSvgString(
 }
 
 /**
- * Renders a crisp high-resolution PNG Blob (default 1024px) with optional centered logo.
+ * Renders a crisp high-resolution PNG Blob (default 1024px) with optional locked NagaFile mark.
  */
 export async function generateQrPngBlob(
   payload: string,
   style: QrStyleState,
-  brandLogoSrc: string | null,
   size = 1024
 ): Promise<Blob> {
   const QRCode = await import("qrcode");
@@ -156,8 +153,7 @@ export async function generateQrPngBlob(
     },
   });
 
-  const logoUrl = resolveQrLogoUrl(style, brandLogoSrc);
-  if (logoUrl) {
+  if (style.includeLogo) {
     const ctx = canvas.getContext("2d");
     if (ctx) {
       try {
@@ -166,7 +162,7 @@ export async function generateQrPngBlob(
           el.crossOrigin = "anonymous";
           el.onload = () => resolve(el);
           el.onerror = () => reject(new Error("LOGO_LOAD_ERROR"));
-          el.src = logoUrl;
+          el.src = LOCKED_LOGO_PATH;
         });
 
         const plateSize = Math.round(size * 0.22);
@@ -174,7 +170,6 @@ export async function generateQrPngBlob(
         const py = Math.round((size - plateSize) / 2);
         const radius = Math.round(plateSize * 0.22);
 
-        // Clean rounded background plate for reliable scanning
         ctx.fillStyle = style.bgColor || "#ffffff";
         ctx.beginPath();
         ctx.roundRect(px, py, plateSize, plateSize, radius);
@@ -182,20 +177,9 @@ export async function generateQrPngBlob(
 
         const pad = Math.round(plateSize * 0.14);
         const avail = plateSize - pad * 2;
-        const aspect = img.naturalWidth > 0 && img.naturalHeight > 0
-          ? img.naturalWidth / img.naturalHeight
-          : 1;
-        const drawW = aspect >= 1 ? avail : avail * aspect;
-        const drawH = aspect >= 1 ? avail / aspect : avail;
-        ctx.drawImage(
-          img,
-          px + (plateSize - drawW) / 2,
-          py + (plateSize - drawH) / 2,
-          drawW,
-          drawH
-        );
+        ctx.drawImage(img, px + pad, py + pad, avail, avail);
       } catch {
-        // Proceed without logo if image fails to load
+        // Proceed without overlay if static asset fails to decode
       }
     }
   }

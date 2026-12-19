@@ -30,11 +30,11 @@ export const TOOL_SEO: Record<ToolId, ToolSeoMeta> = {
     id: "picha",
     hash: "picha",
     shortLabel: "Badili Picha",
-    title: "NagaFile – Badili Muundo wa Picha (JPG, PNG, WEBP)",
+    title: "NagaFile – Badili Muundo wa Picha, Ondoa EXIF na Badili Majina",
     description:
-      "Badilisha muundo wa picha nyingi kwa pamoja kati ya JPG, JPEG, PNG na WEBP ndani ya kivinjari chako.",
-    heading: "Badili muundo wa picha",
-    subtitle: "Badilisha picha nyingi kati ya JPG, JPEG, PNG, na WEBP kwa ubora unaodhibiti.",
+      "Badilisha muundo wa picha kati ya JPG, JPEG, PNG na WEBP, ondoa EXIF, na ubadili majina kwa pamoja ndani ya ZIP.",
+    heading: "Badili na safisha picha",
+    subtitle: "Badilisha JPG, PNG, na WEBP, ondoa taarifa za EXIF, na badili majina kwa mpangilio.",
     acceptedHint: "JPG · JPEG · PNG · WEBP",
   },
   banana: {
@@ -51,12 +51,12 @@ export const TOOL_SEO: Record<ToolId, ToolSeoMeta> = {
   "merge-split": {
     id: "merge-split",
     hash: "merge-split",
-    shortLabel: "Unganisha / Kata",
-    title: "NagaFile – Unganisha na Kata Kurasa za PDF",
+    shortLabel: "Zana za PDF",
+    title: "NagaFile – Unganisha, Kata, Zungusha, Panga Kurasa na Namba za PDF",
     description:
-      "Unganisha faili nyingi za PDF au toa kurasa maalum (k.m. 1-3, 5) ndani ya kivinjari chako bila kupakia kwenye seva.",
-    heading: "Unganisha au kata PDF",
-    subtitle: "Changanya PDF nyingi kuwa moja au chagua kurasa unazohitaji pekee.",
+      "Unganisha PDF, kata kurasa, zungusha, panga upya au futa kurasa, na ongeza namba za kurasa ndani ya kivinjari.",
+    heading: "Zana kamili za PDF",
+    subtitle: "Unganisha, kata, zungusha, panga au futa kurasa, na weka namba za kurasa.",
     acceptedHint: "PDF",
   },
   "pdf-images": {
@@ -70,37 +70,70 @@ export const TOOL_SEO: Record<ToolId, ToolSeoMeta> = {
     subtitle: "Kila ukurasa wa PDF utageuzwa kuwa picha safi ya JPG au PNG.",
     acceptedHint: "PDF",
   },
+  ocr: {
+    id: "ocr",
+    hash: "ocr",
+    shortLabel: "OCR Maandishi",
+    title: "NagaFile – Soma Maandishi kutoka kwenye Picha (OCR)",
+    description:
+      "Toa maandishi kutoka kwenye picha za risiti, nyaraka, na picha za skrini kwa Kiswahili, Kiingereza na Kifaransa.",
+    heading: "Soma maandishi (OCR)",
+    subtitle: "Toa maandishi yanayoweza kunakiliwa kutoka kwenye picha moja kwa moja ndani ya kivinjari.",
+    acceptedHint: "JPG · JPEG · PNG · WEBP",
+  },
+  bg: {
+    id: "bg",
+    hash: "bg",
+    shortLabel: "Ondoa Mandhari",
+    title: "NagaFile – Ondoa na Badilisha Mandhari ya Nyuma ya Picha",
+    description:
+      "Ondoa mandhari ya nyuma, weka rangi au gradient au picha mpya, na boresha kingo kwa brashi ya mkono.",
+    heading: "Ondoa au badili mandhari",
+    subtitle: "Kata mandhari ya nyuma kiotomatiki, weka rangi/gradient/picha, kisha boresha kwa brashi.",
+    acceptedHint: "JPG · JPEG · PNG · WEBP",
+  },
   crop: {
     id: "crop",
     hash: "crop",
-    shortLabel: "Kata / Pima",
-    title: "NagaFile – Kata Picha na Pima Ukubwa (Passport, Social, Web)",
+    shortLabel: "Pasipoti & Sheets",
+    title: "NagaFile – Picha za Pasipoti (35×45mm, 2×2 in) na Kurasa za Kuchapisha",
     description:
-      "Kata picha kwa ukubwa wa Pasipoti/ID, Mitandao ya Kijamii, au Wavuti kwa hakikisho la papo hapo.",
-    heading: "Kata na pima picha",
-    subtitle: "Chagua ukubwa tayari (Pasipoti, Social, Web) au kata kwa mkono.",
+      "Tengeneza picha za pasipoti na ID kwa mwongozo wa uso na uunde karatasi za A4, Letter, 4R au 6R zenye alama za kukata.",
+    heading: "Pasipoti na kurasa za picha",
+    subtitle: "Chagua vipimo vya pasipoti (35×45mm, 2×2 in, 50×50mm) na uunde karatasi ya kuchapisha.",
     acceptedHint: "JPG · JPEG · PNG · WEBP",
   },
   watermark: {
     id: "watermark",
     hash: "watermark",
     shortLabel: "Alama",
-    title: "NagaFile – Weka Alama au Logo kwenye PDF na Picha",
+    title: "NagaFile – Weka Alama au Muhuri wa NagaFile kwenye PDF na Picha",
     description:
-      "Weka muhuri wa maandishi au logo yako maalum kwenye PDF na picha kwa faragha kamili ndani ya kivinjari.",
-    heading: "Weka alama au logo",
-    subtitle: "Linda nyaraka na picha zako kwa muhuri wa maandishi au logo yako.",
+      "Weka muhuri wa maandishi au alama rasmi ya NagaFile kwenye PDF na picha kwa faragha kamili ndani ya kivinjari.",
+    heading: "Weka alama au muhuri",
+    subtitle: "Linda nyaraka na picha zako kwa muhuri wa maandishi au alama ya NagaFile.",
     acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
+  },
+  media: {
+    id: "media",
+    hash: "media",
+    shortLabel: "Video & Sauti",
+    title: "NagaFile – Studio ya Video na Sauti (Geuza, Punguza, Kata)",
+    description:
+      "Geuza, punguza ukubwa, kata, boresha mwonekano wa video, sawazisha sauti au badilisha sauti kwenye video ndani ya kivinjari.",
+    heading: "Studio ya video na sauti",
+    subtitle: "Kata, punguza ukubwa, boresha mwanga wa video, au sawazisha na badilisha sauti.",
+    acceptedHint: "MP4 · WEBM · MOV · MP3 · WAV · M4A",
   },
   qr: {
     id: "qr",
     hash: "qr",
     shortLabel: "QR Code",
-    title: "NagaFile – Tengeneza QR Code ya Binafsi (URL, WhatsApp, Wi-Fi, vCard)",
+    title: "NagaFile – Tengeneza QR Code (URL, WhatsApp, Wi-Fi, vCard)",
     description:
-      "Tengeneza QR Code safi kwa tovuti, WhatsApp, Wi-Fi, kadi ya mawasiliano, au maandishi yenye logo yako na upakue PNG au SVG.",
+      "Tengeneza QR Code safi kwa tovuti, WhatsApp, Wi-Fi, kadi ya mawasiliano, au maandishi yenye alama ya NagaFile.",
     heading: "Tengeneza QR Code",
-    subtitle: "Unda QR Code ya URL, WhatsApp, Wi-Fi, au kadi ya mawasiliano yenye logo yako.",
+    subtitle: "Unda QR Code ya URL, WhatsApp, Wi-Fi, au mawasiliano na pakua PNG au SVG.",
     acceptedHint: "PNG · SVG",
   },
 };
@@ -114,22 +147,22 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Je, faili zangu zinatumwa kwenye seva yoyote?",
     answer:
-      "Hapana. Zana zote ikiwemo QR Code, PDF, picha, na ubanaji zinafanya kazi ndani ya kivinjari chako pekee.",
+      "Hapana. Zana zote ikiwemo PDF, OCR, mandhari ya picha, video/sauti, na QR Code zinafanya kazi ndani ya kivinjari chako pekee.",
   },
   {
-    question: "Ninawezaje kuweka logo yangu mwenyewe kwenye NagaFile?",
+    question: "Je, ninaweza kutengeneza karatasi za kuchapisha picha za pasipoti?",
     answer:
-      "Bonyeza alama ya logo iliyo kando ya jina la NagaFile juu ya ukurasa ili kupakia PNG, SVG, au WEBP yako, au weka njia ya faili kama /nagafile-logo.png.",
+      "Ndiyo. Chagua kipimo cha 35×45mm, 2×2 in, au 50×50mm, kisha chagua karatasi ya A4, Letter, 4R, au 6R yenye alama za kukata.",
   },
   {
-    question: "Je, QR Code yenye logo inasomwa vizuri na simu?",
+    question: "Je, QR Code yenye alama ya NagaFile inasomwa vizuri na simu?",
     answer:
-      "Ndiyo. NagaFile hupandisha kiwango cha kurekebisha makosa (Error Correction) kwenda H kiotomatiki kila unapoweka logo katikati.",
+      "Ndiyo. NagaFile hupandisha kiwango cha kurekebisha makosa (Error Correction) kwenda H kiotomatiki kila unapowasha alama ya katikati.",
   },
   {
     question: "Tofauti kati ya Hali Rahisi (Simple) na Pro Controls ni nini?",
     answer:
-      "Hali Rahisi inaficha chaguo za kitaalamu ili mtu yeyote aanze haraka kwa mbofyo mmoja. Pro Controls hufungua upau wa amri (⌘K), mpangilio wa kila faili, na udhibiti wa kina.",
+      "Hali Rahisi huweka zana wazi kwa mbofyo mmoja. Pro Controls hufungua upau wa amri (⌘K), mpangilio wa kila faili, na udhibiti wa kina.",
   },
 ];
 
@@ -151,27 +184,15 @@ export function buildJsonLd() {
         priceCurrency: "USD",
       },
       featureList: [
-        "Custom brand logo slot and subtle export watermarking",
-        "Personal QR Code generator (URL, WhatsApp, Wi-Fi, vCard, Text) with center logo",
-        "PDF Merge and page-range Split",
-        "PDF pages to JPG/PNG images with ZIP export",
-        "Smart image crop and Passport/Social/Web resize presets",
-        "Text and logo Watermark/Stamp for PDFs and images",
         "Images, DOCX, PPTX, TXT, and HTML to PDF conversion",
+        "PDF Toolkit: Merge, Split, Rotate, Reorder/Delete pages, Page numbers, PDF to Images",
+        "Image Polish: JPG/PNG/WEBP converter, Compressor, EXIF strip, Batch rename & ZIP",
+        "OCR text extraction in Swahili, English, and French",
+        "Background removal and replacement with solid, gradient, image, and brush refinement",
+        "Passport size photos (35x45mm, 2x2 in, 50x50mm) and A4/Letter/4R/6R print sheets with cut marks",
+        "Video and Audio Studio: convert, compress, trim, enhance, normalize, and merge/replace audio",
+        "QR Code Studio (URL, WhatsApp, Wi-Fi, vCard, Text) with locked NagaFile mark toggle",
       ],
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      name: SITE_NAME,
-      applicationCategory: "ProductivityApplication",
-      operatingSystem: "Web",
-      inLanguage: ["sw", "en", "fr"],
-      offers: {
-        "@type": "Offer",
-        price: "0",
-        priceCurrency: "USD",
-      },
     },
     {
       "@context": "https://schema.org",
