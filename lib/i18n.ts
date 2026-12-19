@@ -345,6 +345,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           "Panga picha nyingi kwenye kurasa za gridi zenye mipaka, maelezo mafupi, na PDF tayari kuchapisha.",
         acceptedHint: "JPG · JPEG · PNG · WEBP",
       },
+      creative: {
+        shortLabel: "Ubunifu & WA",
+        title: "NagaFile – Studio ya Ubunifu na WhatsApp (Meme, Stika, Status)",
+        description:
+          "Tengeneza Meme, Stika za WhatsApp (512×512), Status 9:16, Poster za nukuu, Collage 2–4, na banana picha za WhatsApp ndani ya kivinjari.",
+        heading: "Studio ya ubunifu na WhatsApp",
+        subtitle:
+          "Unda meme, stika za 512×512, status za 9:16, nukuu za poster, collage 2–4, na ubanaji wa haraka.",
+        acceptedHint: "JPG · PNG · WEBP",
+      },
       watermark: {
         shortLabel: "Alama",
         title: "NagaFile – Weka Alama au Logo kwenye PDF na Picha",
@@ -814,6 +824,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           "Lay out multiple photos across print-ready pages with borders, captions, page reordering, and PDF export.",
         acceptedHint: "JPG · JPEG · PNG · WEBP",
       },
+      creative: {
+        shortLabel: "Creative & WA",
+        title: "NagaFile – Creative & WhatsApp Studio (Meme, Sticker, Status, Collage)",
+        description:
+          "Build memes, 512×512 WhatsApp stickers, 9:16 status frames, quote posters, 2–4 photo collages, and quick WhatsApp compression in your browser.",
+        heading: "Creative & WhatsApp studio",
+        subtitle:
+          "Create memes, 512×512 stickers, 9:16 status frames, quote posters, 2–4 image collages, and quick WhatsApp exports.",
+        acceptedHint: "JPG · PNG · WEBP",
+      },
       watermark: {
         shortLabel: "Watermark",
         title: "NagaFile – Add Text or Logo Watermark to PDF & Images",
@@ -1282,6 +1302,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         subtitle:
           "Assemblez vos photos sur plusieurs pages avec marges, bordures, légendes et export PDF ou impression.",
         acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      creative: {
+        shortLabel: "Créatif & WA",
+        title: "NagaFile – Studio Créatif & WhatsApp (Mème, Sticker, Statut, Collage)",
+        description:
+          "Créez des mèmes, stickers WhatsApp 512×512, statuts 9:16, affiches citation, collages 2–4 photos et compression WhatsApp localement.",
+        heading: "Studio créatif & WhatsApp",
+        subtitle:
+          "Créez mèmes, stickers 512×512, cadres statut 9:16, posters, collages 2–4 photos et compression rapide.",
+        acceptedHint: "JPG · PNG · WEBP",
       },
       watermark: {
         shortLabel: "Filigrane",

@@ -11,6 +11,7 @@ import {
   FileArchive,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -99,6 +100,9 @@ import { NightEnhanceStudio } from "./NightEnhanceStudio";
 import { NagaFileLogo } from "./NagaFileLogo";
 import { DeveloperFooterCard } from "./DeveloperFooterCard";
 import { ToolNavBar } from "./ToolNavBar";
+import { HolographicAmbient } from "./HolographicAmbient";
+import { ScanGateOverlay, type ScanGatePhase } from "./ScanGateOverlay";
+import { CreativeStudio } from "./CreativeStudio";
 import { DEFAULT_PINNED_TOOLS, isValidToolId } from "@/lib/toolNav";
 
 const TOOL_ORDER: ToolId[] = [
@@ -112,11 +116,21 @@ const TOOL_ORDER: ToolId[] = [
   "enhance",
   "crop",
   "print-grid",
+  "creative",
   "watermark",
   "media",
   "qr",
 ];
-const STANDALONE_TOOLS = new Set<ToolId>(["qr", "ocr", "bg", "enhance", "crop", "print-grid", "media"]);
+const STANDALONE_TOOLS = new Set<ToolId>([
+  "qr",
+  "ocr",
+  "bg",
+  "enhance",
+  "crop",
+  "print-grid",
+  "creative",
+  "media",
+]);
 const SHEET_SPRING = { type: "spring" as const, stiffness: 380, damping: 36, mass: 0.85 };
 
 type PdfToolkitMode = "merge" | "split" | "rotate" | "reorder" | "numbers";
@@ -158,6 +172,7 @@ const EMPTY_QUEUES: Record<ToolId, QueueItem[]> = {
   enhance: [],
   crop: [],
   "print-grid": [],
+  creative: [],
   watermark: [],
   media: [],
   qr: [],
@@ -174,6 +189,7 @@ const EMPTY_SELECTED: Record<ToolId, string | null> = {
   enhance: null,
   crop: null,
   "print-grid": null,
+  creative: null,
   watermark: null,
   media: null,
   qr: null,
@@ -204,6 +220,12 @@ export function NagaFileWorkspace() {
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Set<string>>(new Set());
   const [pinnedTools, setPinnedTools] = useState<ToolId[]>(DEFAULT_PINNED_TOOLS);
   const [recentTools, setRecentTools] = useState<ToolId[]>([]);
+  const [hologramEnabled, setHologramEnabled] = useState(true);
+  const [scanGate, setScanGate] = useState<{ open: boolean; phase: ScanGatePhase; label?: string }>({
+    open: false,
+    phase: "upload",
+  });
+  const scanActionRef = useRef<(() => void) | null>(null);
 
   const t = TRANSLATIONS[locale];
   const extra = EXTRA_COPY[locale];
@@ -310,6 +332,8 @@ export function NagaFileWorkspace() {
             setRecentTools(parsed.filter(isValidToolId).slice(0, 6));
           }
         }
+        const savedAmbient = localStorage.getItem("nagafile-ambient-mode");
+        if (savedAmbient === "calm") setHologramEnabled(false);
       } catch {
         // ignore storage restrictions
       }
@@ -432,6 +456,37 @@ export function NagaFileWorkspace() {
       }
       return next;
     });
+  }, []);
+
+  const handleToggleHologram = useCallback(() => {
+    setHologramEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("nagafile-ambient-mode", next ? "hologram" : "calm");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const runWithScanGate = useCallback(
+    (phase: ScanGatePhase, action: () => void, label?: string) => {
+      if (!hologramEnabled) {
+        action();
+        return;
+      }
+      scanActionRef.current = action;
+      setScanGate({ open: true, phase, label });
+    },
+    [hologramEnabled]
+  );
+
+  const finishScanGate = useCallback(() => {
+    setScanGate((prev) => ({ ...prev, open: false }));
+    const fn = scanActionRef.current;
+    scanActionRef.current = null;
+    if (fn) fn();
   }, []);
 
   const handleToggleAutoDownload = useCallback((next: boolean) => {
@@ -566,58 +621,62 @@ export function NagaFileWorkspace() {
       }
 
       if (acceptedItems.length > 0) {
-        if (autoRouted && targetTool !== activeTool) {
-          setActiveTool(targetTool);
-          if (window.location.hash !== `#${targetTool}`) {
-            window.history.replaceState(null, "", `#${targetTool}`);
+        const applyAccepted = () => {
+          if (autoRouted && targetTool !== activeTool) {
+            setActiveTool(targetTool);
+            if (window.location.hash !== `#${targetTool}`) {
+              window.history.replaceState(null, "", `#${targetTool}`);
+            }
           }
-        }
-        setDismissedSuggestions(new Set());
-        setQueues((prev) => ({
-          ...prev,
-          [targetTool]: [...prev[targetTool], ...acceptedItems],
-        }));
-        setSelectedIds((prev) => ({
-          ...prev,
-          [targetTool]: prev[targetTool] ?? acceptedItems[0].id,
-        }));
+          setDismissedSuggestions(new Set());
+          setQueues((prev) => ({
+            ...prev,
+            [targetTool]: [...prev[targetTool], ...acceptedItems],
+          }));
+          setSelectedIds((prev) => ({
+            ...prev,
+            [targetTool]: prev[targetTool] ?? acceptedItems[0].id,
+          }));
 
-        if (autoRouted) {
-          setNotice({ kind: "info", text: t.smart.autoRouted(t.tools[targetTool].shortLabel) });
-        } else if (rejected.length > 0) {
-          setNotice({ kind: "info", text: t.notices.someRejected(acceptedItems.length, rejected.length) });
-        } else {
-          setNotice(null);
-        }
-
-        for (const item of acceptedItems) {
-          if (item.kind === "image" && item.previewUrl && !item.isCorrupt) {
-            loadImageDimensions(item.previewUrl)
-              .then(({ width, height }) => {
-                setQueues((prev) => ({
-                  ...prev,
-                  [targetTool]: prev[targetTool].map((row) =>
-                    row.id === item.id ? { ...row, width, height } : row
-                  ),
-                }));
-              })
-              .catch(() => {
-                setQueues((prev) => ({
-                  ...prev,
-                  [targetTool]: prev[targetTool].map((row) =>
-                    row.id === item.id
-                      ? { ...row, isCorrupt: true, status: "error", errorMessage: t.smart.corruptFileTag }
-                      : row
-                  ),
-                }));
-              });
+          if (autoRouted) {
+            setNotice({ kind: "info", text: t.smart.autoRouted(t.tools[targetTool].shortLabel) });
+          } else if (rejected.length > 0) {
+            setNotice({ kind: "info", text: t.notices.someRejected(acceptedItems.length, rejected.length) });
+          } else {
+            setNotice(null);
           }
-        }
+
+          for (const item of acceptedItems) {
+            if (item.kind === "image" && item.previewUrl && !item.isCorrupt) {
+              loadImageDimensions(item.previewUrl)
+                .then(({ width, height }) => {
+                  setQueues((prev) => ({
+                    ...prev,
+                    [targetTool]: prev[targetTool].map((row) =>
+                      row.id === item.id ? { ...row, width, height } : row
+                    ),
+                  }));
+                })
+                .catch(() => {
+                  setQueues((prev) => ({
+                    ...prev,
+                    [targetTool]: prev[targetTool].map((row) =>
+                      row.id === item.id
+                        ? { ...row, isCorrupt: true, status: "error", errorMessage: t.smart.corruptFileTag }
+                        : row
+                    ),
+                  }));
+                });
+            }
+          }
+        };
+
+        runWithScanGate("upload", applyAccepted);
       } else if (rejected.length > 0) {
         setNotice({ kind: "error", text: t.notices.allRejected(t.tools[activeTool].acceptedHint) });
       }
     },
-    [activeTool, t]
+    [activeTool, t, runWithScanGate]
   );
 
   const handleReorder = useCallback(
@@ -827,10 +886,10 @@ export function NagaFileWorkspace() {
       setHistory((prev) => [entry, ...prev].slice(0, 25));
 
       if (autoDownload && !skipAutoDownload) {
-        triggerDownload(blobUrl, fileName);
+        runWithScanGate("download", () => triggerDownload(blobUrl, fileName), fileName);
       }
     },
-    [activeTool, autoDownload, t.tools]
+    [activeTool, autoDownload, runWithScanGate, t.tools]
   );
 
   const updateRowStatus = useCallback(
@@ -2053,7 +2112,17 @@ export function NagaFileWorkspace() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-screen flex-col overflow-x-clip">
+      <div className="relative flex min-h-screen flex-col overflow-x-clip">
+        <HolographicAmbient enabled={hologramEnabled} />
+        <ScanGateOverlay
+          open={scanGate.open}
+          phase={scanGate.phase}
+          label={scanGate.label}
+          locale={locale}
+          onComplete={finishScanGate}
+          onSkip={finishScanGate}
+        />
+
         <TopBar
           activeTool={activeTool}
           onSelectTool={handleSelectTool}
@@ -2119,6 +2188,22 @@ export function NagaFileWorkspace() {
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3">
+                  {/* Discreet Calm / Hologram Ambient Toggle */}
+                  <button
+                    type="button"
+                    onClick={handleToggleHologram}
+                    aria-pressed={hologramEnabled}
+                    title={hologramEnabled ? "Switch to Calm mode" : "Switch to Hologram mode"}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
+                      hologramEnabled
+                        ? "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)]"
+                        : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{hologramEnabled ? "Hologram" : "Calm"}</span>
+                  </button>
+
                   {/* Simple / Pro Toggle */}
                   <div role="group" aria-label="Workspace mode" className="inline-flex h-8 items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-0.5 shrink-0">
                     {(["simple", "pro"] as const).map((m) => (
@@ -2216,6 +2301,16 @@ export function NagaFileWorkspace() {
                 />
               </div>
             )}
+            {activeTool === "creative" && (
+              <div className="mt-6 print:hidden">
+                <CreativeStudio
+                  locale={locale}
+                  autoDownload={autoDownload}
+                  onBeforeDownload={(run, label) => runWithScanGate("download", run, label)}
+                  onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                />
+              </div>
+            )}
             {activeTool === "media" && (
               <div className="mt-6 print:hidden">
                 <MediaStudio locale={locale} onNotify={(text, kind = "info") => setNotice({ kind, text })} />
@@ -2308,7 +2403,7 @@ export function NagaFileWorkspace() {
 
           <div className="print:hidden">
             <HistoryPanel entries={history} onClearHistory={handleClearHistory} t={t} />
-            <SeoContentSection onSelectTool={handleSelectTool} t={t} />
+            <SeoContentSection onSelectTool={handleSelectTool} locale={locale} t={t} />
           </div>
         </main>
 

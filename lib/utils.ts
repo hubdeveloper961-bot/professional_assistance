@@ -102,7 +102,8 @@ export function isFileAcceptedForTool(kind: SupportedFileKind, tool: ToolId): bo
     tool === "ocr" ||
     tool === "bg" ||
     tool === "enhance" ||
-    tool === "print-grid"
+    tool === "print-grid" ||
+    tool === "creative"
   ) {
     return kind === "image";
   }

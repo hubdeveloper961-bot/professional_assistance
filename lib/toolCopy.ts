@@ -158,6 +158,7 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       watermark: "Weka PDF au picha, andika alama au tumia alama rasmi ya NagaFile, kisha pakua.",
       media: "Geuza video au safisha sauti na uchague sauti bunifu zisizoiga watu halisi.",
       qr: "Chagua aina ya QR (Link, WhatsApp, Wi-Fi), jaza taarifa, kisha pakua PNG au SVG.",
+      creative: "Tengeneza Meme, Stika za WhatsApp (512×512), Status 9:16, Poster, na Collage 2–4 papo hapo.",
     },
     mergeSplit: {
       modeLabel: "Chagua kitendo",
@@ -304,6 +305,7 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       watermark: "Drop a PDF or image, stamp text or the official NagaFile mark, then download.",
       media: "Edit video, reduce noise, and apply safe stylized voice effects (no impersonation).",
       qr: "Pick a QR type (URL, WhatsApp, Wi-Fi, Contact), fill in details, and download PNG or SVG.",
+      creative: "Create memes, 512×512 WhatsApp stickers, 9:16 status frames, quote posters, and 2–4 collages.",
     },
     mergeSplit: {
       modeLabel: "Action",
@@ -450,6 +452,7 @@ export const EXTRA_COPY: Record<Locale, ExtraToolCopy> = {
       watermark: "Déposez un PDF ou une image, ajoutez un texte ou la marque NagaFile.",
       media: "Montez vos vidéos, réduisez le bruit et appliquez des voix créatives (sans imitation).",
       qr: "Choisissez un type de QR, saisissez vos infos et téléchargez en PNG ou SVG.",
+      creative: "Créez mèmes, stickers 512×512, statuts 9:16, posters citation et collages 2–4 photos.",
     },
     mergeSplit: {
       modeLabel: "Action",

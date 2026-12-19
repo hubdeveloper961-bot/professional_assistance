@@ -9,6 +9,7 @@ export type ToolId =
   | "enhance"
   | "crop"
   | "print-grid"
+  | "creative"
   | "watermark"
   | "media"
   | "qr";

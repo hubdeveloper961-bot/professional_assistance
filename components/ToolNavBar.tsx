@@ -7,6 +7,7 @@ import {
   FileText,
   Image as ImageIcon,
   LayoutGrid,
+  Palette,
   Pin,
   QrCode,
 } from "lucide-react";
@@ -39,6 +40,8 @@ function CategoryIcon({ id, className }: { id: ToolCategoryId | "all"; className
       return <FileText className={className} aria-hidden="true" />;
     case "photos":
       return <ImageIcon className={className} aria-hidden="true" />;
+    case "creative":
+      return <Palette className={className} aria-hidden="true" />;
     case "media":
       return <Clapperboard className={className} aria-hidden="true" />;
     case "utilities":
@@ -140,7 +143,7 @@ export function ToolNavBar({
           role="tab"
           aria-selected={selectedView === "all"}
           onClick={() => handleCategoryClick("all")}
-          className={`relative col-span-2 sm:col-span-1 sm:ml-auto inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
+          className={`relative sm:ml-auto inline-flex h-10 sm:h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
             selectedView === "all"
               ? "text-[var(--ink)]"
               : "text-[var(--ink-muted)] hover:text-[var(--ink)]"

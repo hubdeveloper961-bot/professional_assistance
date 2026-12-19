@@ -125,6 +125,17 @@ export const TOOL_SEO: Record<ToolId, ToolSeoMeta> = {
     subtitle: "Panga picha kwenye gridi za kurasa nyingi zenye mipaka, maelezo mafupi, na PDF tayari kuchapisha.",
     acceptedHint: "JPG · JPEG · PNG · WEBP",
   },
+  creative: {
+    id: "creative",
+    hash: "creative",
+    shortLabel: "Ubunifu & WA",
+    title: "NagaFile – Creative & WhatsApp Studio (Meme, Sticker, Status, Collage)",
+    description:
+      "Tengeneza Meme, Stika za WhatsApp (512×512), Status 9:16, Quote/Poster cards, Collage 2–4, na banana picha za WhatsApp ndani ya kivinjari.",
+    heading: "Studio ya ubunifu na WhatsApp",
+    subtitle: "Meme, stika za 512×512, status za 9:16, poster za nukuu, collage 2–4, na ubanaji wa haraka.",
+    acceptedHint: "JPG · PNG · WEBP",
+  },
   watermark: {
     id: "watermark",
     hash: "watermark",
@@ -214,6 +225,7 @@ export function buildJsonLd() {
         "Passport Photo & Print Studio (35x45mm, 2x2 in, 51x51mm, custom mm/px) with 4/6/8/12 copy sheets at 150/300 DPI",
         "Grid & Multi-Page Photo Print Planner (1x2, 2x2, 2x3, 3x3, 3x4, custom) across A4, Letter, Legal, 4R, 6R",
         "Night & Low-Light image recovery with shadow lift, denoise, sharpening, and OCR-ready Document/Text Rescue",
+        "Creative & WhatsApp Studio: Meme maker, 512x512 stickers, 1080x1920 status framer, quote posters, 2-4 photo collages, and quick WhatsApp compression",
         "Video and Safe Creative Voice/Audio Studio: noise reduction, hum notch, EQ clarity, and stylized creative presets",
         "QR Code Studio (URL, WhatsApp, Wi-Fi, vCard, Text) with locked NagaFile mark toggle",
       ],

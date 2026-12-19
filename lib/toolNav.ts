@@ -1,7 +1,7 @@
 import type { Locale, Translations } from "./i18n";
 import type { ToolId } from "./types";
 
-export type ToolCategoryId = "documents" | "photos" | "media" | "utilities";
+export type ToolCategoryId = "documents" | "photos" | "creative" | "media" | "utilities";
 
 export interface ToolCategoryDef {
   id: ToolCategoryId;
@@ -26,6 +26,15 @@ export const TOOL_CATEGORIES: ToolCategoryDef[] = [
       sw: "Picha & Studio",
       en: "Photos & Studio",
       fr: "Photos & Studio",
+    },
+  },
+  {
+    id: "creative",
+    tools: ["creative"],
+    labels: {
+      sw: "Ubunifu & WA",
+      en: "Creative & WA",
+      fr: "Créatif & WA",
     },
   },
   {
@@ -139,6 +148,7 @@ export const TOOL_SEARCH_KEYWORDS: Record<ToolId, string[]> = {
   enhance: ["night", "low light", "dark", "denoise", "sharpen", "text rescue", "scan", "usiku", "mwanga", "nuit"],
   crop: ["passport", "id", "visa", "photo", "crop", "print", "sheet", "35x45", "2x2", "51x51", "pasipoti", "passeport"],
   "print-grid": ["grid", "collage", "print", "multi page", "sheet", "a4", "letter", "4r", "6r", "layout", "grille"],
+  creative: ["meme", "sticker", "whatsapp", "status", "story", "quote", "poster", "collage", "badge", "stamp", "512", "9:16", "ubunifu", "stika", "mème"],
   watermark: ["watermark", "stamp", "logo", "protect", "alama", "muhuri", "filigrane"],
   media: ["video", "audio", "voice", "sound", "noise", "pitch", "podcast", "robot", "trim", "mp4", "mp3", "wav", "sauti", "voix"],
   qr: ["qr", "qrcode", "barcode", "whatsapp", "wifi", "vcard", "url", "link", "code"],
