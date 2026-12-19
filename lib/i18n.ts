@@ -349,7 +349,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         shortLabel: "Alama",
         title: "NagaFile – Weka Alama au Logo kwenye PDF na Picha",
         description:
-          "Weka muhuri wa maandishi au logo yako maalum kwenye PDF na picha kwa faragha kamili ndani ya kivinjari.",
+          "Weka muhuri wa maandishi au alama rasmi ya NagaFile kwenye PDF na picha kwa faragha kamili ndani ya kivinjari.",
         heading: "Weka alama au muhuri",
         subtitle:
           "Linda nyaraka na picha zako kwa muhuri wa maandishi au alama rasmi ya NagaFile.",
@@ -818,7 +818,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         shortLabel: "Watermark",
         title: "NagaFile – Add Text or Logo Watermark to PDF & Images",
         description:
-          "Stamp clean text or your custom brand logo onto PDFs and images locally with opacity and placement control.",
+          "Stamp clean text or the official NagaFile mark onto PDFs and images locally with opacity and placement control.",
         heading: "Add watermark or stamp",
         subtitle:
           "Protect PDFs and images with a crisp text stamp or the official NagaFile mark.",
@@ -1287,7 +1287,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         shortLabel: "Filigrane",
         title: "NagaFile – Ajouter un Filigrane ou Logo (PDF & Images)",
         description:
-          "Ajoutez un tampon texte ou votre logo de marque sur vos PDF et images localement.",
+          "Ajoutez un tampon texte ou la marque officielle NagaFile sur vos PDF et images localement.",
         heading: "Ajouter un filigrane",
         subtitle:
           "Protégez vos PDF et images avec un tampon texte ou la marque officielle NagaFile.",

@@ -1,4 +1,9 @@
-import { LOCKED_LOGO_PATH } from "./brand";
+import {
+  LOCKED_LOGO_BG_HEX,
+  drawLockedLogoSquare,
+  getLockedLogoSquareDataUrl,
+  loadLockedBrandImage,
+} from "./brand";
 
 export type QrMode = "url" | "whatsapp" | "wifi" | "vcard" | "text";
 export type QrErrorLevel = "L" | "M" | "Q" | "H";
@@ -22,7 +27,7 @@ export interface QrStyleState {
   fgColor: string;
   bgColor: string;
   errorLevel: QrErrorLevel;
-  /** When enabled, embeds the locked static /nagafile-logo.svg center mark */
+  /** When enabled, embeds the locked static NagaFile Logo.png center mark */
   includeLogo: boolean;
   sizePx: number;
 }
@@ -81,17 +86,6 @@ export function buildQrPayload(state: QrPayloadState): string {
   }
 }
 
-async function fetchLockedLogoDataUrl(): Promise<string | null> {
-  try {
-    const res = await fetch(LOCKED_LOGO_PATH);
-    if (!res.ok) return null;
-    const text = await res.text();
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Generates an SVG string with optional locked static NagaFile center mark.
  * Auto-upgrades error correction to "H" whenever the center mark is enabled.
@@ -114,19 +108,27 @@ export async function generateQrSvgString(
   });
 
   if (style.includeLogo) {
-    const logoDataUrl = (await fetchLockedLogoDataUrl()) || LOCKED_LOGO_PATH;
-    const vbMatch = svg.match(/viewBox="0 0 (\d+) (\d+)"/);
-    const vbW = vbMatch ? parseFloat(vbMatch[1]) : 41;
-    const vbH = vbMatch ? parseFloat(vbMatch[2]) : 41;
-    const boxSize = vbW * 0.23;
-    const x = (vbW - boxSize) / 2;
-    const y = (vbH - boxSize) / 2;
-    const pad = boxSize * 0.14;
-    const imgSize = boxSize - pad * 2;
-    const rx = boxSize * 0.22;
-    const safeHref = logoDataUrl.replace(/"/g, "&quot;");
-    const overlay = `<rect x="${x}" y="${y}" width="${boxSize}" height="${boxSize}" rx="${rx}" fill="${style.bgColor || "#ffffff"}" /><image href="${safeHref}" x="${x + pad}" y="${y + pad}" width="${imgSize}" height="${imgSize}" preserveAspectRatio="xMidYMid meet" />`;
-    svg = svg.replace("</svg>", `${overlay}</svg>`);
+    const logoDataUrl = await getLockedLogoSquareDataUrl(256);
+    if (logoDataUrl) {
+      const vbMatch = svg.match(/viewBox="0 0 (\d+) (\d+)"/);
+      const vbW = vbMatch ? parseFloat(vbMatch[1]) : 41;
+      const boxSize = vbW * 0.24;
+      const x = (vbW - boxSize) / 2;
+      const y = (vbW - boxSize) / 2;
+      const pad = boxSize * 0.1;
+      const imgSize = boxSize - pad * 2;
+      const outerRx = boxSize * 0.24;
+      const innerRx = imgSize * 0.2;
+      const safeHref = logoDataUrl.replace(/"/g, "&quot;");
+      const clipId = "nagafile-qr-logo-clip";
+      const overlay = [
+        `<defs><clipPath id="${clipId}"><rect x="${x + pad}" y="${y + pad}" width="${imgSize}" height="${imgSize}" rx="${innerRx}" /></clipPath></defs>`,
+        `<rect x="${x}" y="${y}" width="${boxSize}" height="${boxSize}" rx="${outerRx}" fill="${style.bgColor || "#ffffff"}" />`,
+        `<rect x="${x + pad}" y="${y + pad}" width="${imgSize}" height="${imgSize}" rx="${innerRx}" fill="${LOCKED_LOGO_BG_HEX}" />`,
+        `<image href="${safeHref}" x="${x + pad}" y="${y + pad}" width="${imgSize}" height="${imgSize}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})" />`,
+      ].join("");
+      svg = svg.replace("</svg>", `${overlay}</svg>`);
+    }
   }
 
   return svg;
@@ -157,27 +159,21 @@ export async function generateQrPngBlob(
     const ctx = canvas.getContext("2d");
     if (ctx) {
       try {
-        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-          const el = new Image();
-          el.crossOrigin = "anonymous";
-          el.onload = () => resolve(el);
-          el.onerror = () => reject(new Error("LOGO_LOAD_ERROR"));
-          el.src = LOCKED_LOGO_PATH;
-        });
+        const img = await loadLockedBrandImage();
 
-        const plateSize = Math.round(size * 0.22);
+        const plateSize = Math.round(size * 0.24);
         const px = Math.round((size - plateSize) / 2);
         const py = Math.round((size - plateSize) / 2);
-        const radius = Math.round(plateSize * 0.22);
+        const radius = Math.round(plateSize * 0.24);
 
         ctx.fillStyle = style.bgColor || "#ffffff";
         ctx.beginPath();
         ctx.roundRect(px, py, plateSize, plateSize, radius);
         ctx.fill();
 
-        const pad = Math.round(plateSize * 0.14);
+        const pad = Math.round(plateSize * 0.1);
         const avail = plateSize - pad * 2;
-        ctx.drawImage(img, px + pad, py + pad, avail, avail);
+        drawLockedLogoSquare(ctx, img, px + pad, py + pad, avail, 0.2);
       } catch {
         // Proceed without overlay if static asset fails to decode
       }

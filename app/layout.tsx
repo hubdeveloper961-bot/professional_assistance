@@ -73,9 +73,9 @@ export const metadata: Metadata = {
     follow: true,
   },
   icons: {
-    icon: [{ url: "/nagafile-logo.svg", type: "image/svg+xml" }],
-    shortcut: "/nagafile-logo.svg",
-    apple: "/nagafile-logo.svg",
+    icon: [{ url: "/assets/aistudio/Logo_56d2e009.png", type: "image/png" }],
+    shortcut: "/assets/aistudio/Logo_56d2e009.png",
+    apple: "/assets/aistudio/Logo_56d2e009.png",
   },
 };
 

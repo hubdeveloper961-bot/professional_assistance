@@ -1,4 +1,4 @@
-import { loadLockedBrandImage } from "./brand";
+import { drawLockedLogoSquare, loadLockedBrandImage } from "./brand";
 import type { WatermarkOptions } from "./pdfTools";
 
 export type CropPresetId =
@@ -264,7 +264,14 @@ export async function applyWatermarkToImage(
             for (let c = 0; c < cols; c++) {
               const x = Math.round(((c + 0.5) / cols) * w - targetW * 0.35);
               const y = Math.round(((r + 0.5) / rows) * h - targetH * 0.35);
-              ctx.drawImage(logoImg, x, y, targetW * 0.7, targetH * 0.7);
+              drawLockedLogoSquare(
+                ctx,
+                logoImg,
+                x,
+                y,
+                Math.round(targetW * 0.7),
+                0.2
+              );
             }
           }
         } else {
@@ -283,7 +290,7 @@ export async function applyWatermarkToImage(
             x = Math.round((w - targetW) / 2);
             y = Math.round((h - targetH) / 2);
           }
-          ctx.drawImage(logoImg, x, y, targetW, targetH);
+          drawLockedLogoSquare(ctx, logoImg, x, y, targetW, 0.2);
         }
       } catch {
         // Leave original image untouched if static logo fails to decode
