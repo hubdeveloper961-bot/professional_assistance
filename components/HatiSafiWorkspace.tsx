@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   AlertCircle,
   CheckCircle2,
   Download,
   FileArchive,
-  Loader2,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import type {
   CompressOutputFormat,
@@ -21,7 +23,8 @@ import type {
   ToolId,
 } from "@/lib/types";
 import { DEFAULT_LAYOUT } from "@/lib/types";
-import { SITE_NAME, TOOL_SEO } from "@/lib/seo";
+import { SITE_NAME } from "@/lib/seo";
+import { TRANSLATIONS, type Locale } from "@/lib/i18n";
 import {
   calcSavedPercent,
   createUid,
@@ -45,11 +48,15 @@ import { FileQueue, type SortMode } from "./FileQueue";
 import { LayoutControls } from "./LayoutControls";
 import { HistoryPanel } from "./HistoryPanel";
 import { SeoContentSection } from "./SeoContentSection";
+import { ProgressRing } from "./ProgressRing";
 
 const TOOL_ORDER: ToolId[] = ["pdf", "picha", "banana"];
+const TAB_SPRING = { type: "spring" as const, stiffness: 500, damping: 38, mass: 0.7 };
+const SHEET_SPRING = { type: "spring" as const, stiffness: 380, damping: 36, mass: 0.85 };
 
-function updateDocumentSeo(tool: ToolId) {
-  const meta = TOOL_SEO[tool];
+function updateDocumentSeo(tool: ToolId, locale: Locale) {
+  const meta = TRANSLATIONS[locale].tools[tool];
+  document.documentElement.lang = locale;
   document.title = meta.title;
 
   const setMeta = (selector: string, attr: string, value: string) => {
@@ -63,7 +70,7 @@ function updateDocumentSeo(tool: ToolId) {
   setMeta('meta[name="twitter:title"]', "content", meta.title);
   setMeta('meta[name="twitter:description"]', "content", meta.description);
 
-  const canonicalUrl = `${window.location.origin}${window.location.pathname}#${meta.hash}`;
+  const canonicalUrl = `${window.location.origin}${window.location.pathname}#${tool}`;
   let canonical = document.querySelector('link[rel="canonical"]');
   if (!canonical) {
     canonical = document.createElement("link");
@@ -75,7 +82,11 @@ function updateDocumentSeo(tool: ToolId) {
 
 export function HatiSafiWorkspace() {
   const [activeTool, setActiveTool] = useState<ToolId>("pdf");
+  const [locale, setLocale] = useState<Locale>("sw");
   const [isDark, setIsDark] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  const t = TRANSLATIONS[locale];
 
   // Per-tool queues so switching tabs never loses work
   const [queues, setQueues] = useState<Record<ToolId, QueueItem[]>>({
@@ -123,12 +134,12 @@ export function HatiSafiWorkspace() {
   const [notice, setNotice] = useState<{ kind: "info" | "success" | "error"; text: string } | null>(null);
   const cancelRef = useRef(false);
 
-  // Session history (in-memory Blob URLs for instant manual re-download)
+  // Session history
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const historyUrlsRef = useRef<string[]>([]);
   const previewUrlsRef = useRef<string[]>([]);
 
-  // Initialize theme, hash route, and download preferences on mount
+  // Initialize theme, locale, hash route, and download preferences safely post-hydration
   useEffect(() => {
     const syncFromHash = () => {
       const hash = window.location.hash.replace(/^#/, "").toLowerCase();
@@ -140,6 +151,10 @@ export function HatiSafiWorkspace() {
     const rafId = window.requestAnimationFrame(() => {
       setIsDark(document.documentElement.classList.contains("dark"));
       try {
+        const savedLang = localStorage.getItem("hatisafi-lang");
+        if (savedLang === "sw" || savedLang === "en" || savedLang === "fr") {
+          setLocale(savedLang);
+        }
         const savedAuto = localStorage.getItem("hatisafi-autodownload");
         if (savedAuto === "false") setAutoDownload(false);
         const savedMulti = localStorage.getItem("hatisafi-multidownload");
@@ -159,12 +174,27 @@ export function HatiSafiWorkspace() {
     };
   }, []);
 
-  // Update dynamic SEO meta whenever tool changes
+  // Lock body scroll when mobile drawer is open
   useEffect(() => {
-    updateDocumentSeo(activeTool);
-  }, [activeTool]);
+    if (!mobileDrawerOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileDrawerOpen]);
 
-  // Revoke object URLs on unmount to keep memory clean
+  // Update dynamic SEO meta whenever tool or language changes
+  useEffect(() => {
+    updateDocumentSeo(activeTool, locale);
+  }, [activeTool, locale]);
+
+  // Cleanup object URLs on unmount
   useEffect(() => {
     const historyUrls = historyUrlsRef.current;
     const previewUrls = previewUrlsRef.current;
@@ -185,6 +215,15 @@ export function HatiSafiWorkspace() {
       }
       return next;
     });
+  }, []);
+
+  const handleSelectLocale = useCallback((next: Locale) => {
+    setLocale(next);
+    try {
+      localStorage.setItem("hatisafi-lang", next);
+    } catch {
+      // ignore
+    }
   }, []);
 
   const handleSelectTool = useCallback((tool: ToolId) => {
@@ -224,9 +263,8 @@ export function HatiSafiWorkspace() {
     () => activeTool === "pdf" && currentItems.some((i) => i.kind === "pptx"),
     [activeTool, currentItems]
   );
-  const activeMeta = TOOL_SEO[activeTool];
+  const activeMeta = t.tools[activeTool];
 
-  // Add dropped/picked files
   const handleFilesAdded = useCallback(
     async (fileList: FileList | File[]) => {
       const incoming = Array.from(fileList);
@@ -274,12 +312,11 @@ export function HatiSafiWorkspace() {
           rejected.length > 0
             ? {
                 kind: "info",
-                text: `Faili ${acceptedItems.length} zimeongezwa. Faili ${rejected.length} haziungiwi mkono kwenye zana hii.`,
+                text: t.notices.someRejected(acceptedItems.length, rejected.length),
               }
             : null
         );
 
-        // Read natural dimensions asynchronously so queue insertion feels instant
         for (const item of acceptedItems) {
           if (item.kind === "image" && item.previewUrl) {
             loadImageDimensions(item.previewUrl)
@@ -292,18 +329,18 @@ export function HatiSafiWorkspace() {
                 }));
               })
               .catch(() => {
-                // Dimensions optional
+                // optional metadata
               });
           }
         }
       } else if (rejected.length > 0) {
         setNotice({
           kind: "error",
-          text: `Aina ya faili iliyochaguliwa haiungiwi mkono hapa. Miundo inayokubaliwa: ${TOOL_SEO[activeTool].acceptedHint}.`,
+          text: t.notices.allRejected(t.tools[activeTool].acceptedHint),
         });
       }
     },
-    [activeTool]
+    [activeTool, t]
   );
 
   const handleReorder = useCallback(
@@ -331,9 +368,7 @@ export function HatiSafiWorkspace() {
     (id: string) => {
       setQueues((prev) => {
         const target = prev[activeTool].find((i) => i.id === id);
-        if (target?.previewUrl) {
-          URL.revokeObjectURL(target.previewUrl);
-        }
+        if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
         const nextList = prev[activeTool].filter((i) => i.id !== id);
         setSelectedIds((selPrev) => ({
           ...selPrev,
@@ -364,10 +399,10 @@ export function HatiSafiWorkspace() {
         const sorted = [...prev[activeTool]];
         switch (mode) {
           case "name-asc":
-            sorted.sort((a, b) => a.name.localeCompare(b.name, "sw"));
+            sorted.sort((a, b) => a.name.localeCompare(b.name, t.intl));
             break;
           case "name-desc":
-            sorted.sort((a, b) => b.name.localeCompare(a.name, "sw"));
+            sorted.sort((a, b) => b.name.localeCompare(a.name, t.intl));
             break;
           case "size-asc":
             sorted.sort((a, b) => a.size - b.size);
@@ -382,7 +417,7 @@ export function HatiSafiWorkspace() {
         return { ...prev, [activeTool]: sorted };
       });
     },
-    [activeTool]
+    [activeTool, t.intl]
   );
 
   const handleUpdateLayout = useCallback(
@@ -429,7 +464,7 @@ export function HatiSafiWorkspace() {
       const entry: HistoryEntry = {
         id: createUid(),
         tool: activeTool,
-        title: TOOL_SEO[activeTool].shortLabel,
+        title: t.tools[activeTool].shortLabel,
         fileName,
         mimeType: blob.type || "application/octet-stream",
         itemCount,
@@ -446,7 +481,7 @@ export function HatiSafiWorkspace() {
         triggerDownload(blobUrl, fileName);
       }
     },
-    [activeTool, autoDownload]
+    [activeTool, autoDownload, t.tools]
   );
 
   const updateRowStatus = useCallback(
@@ -459,14 +494,14 @@ export function HatiSafiWorkspace() {
     []
   );
 
-  // Main execution handler across all 3 tools
   const handleRunConversion = async () => {
     if (currentItems.length === 0 || isProcessing) return;
 
+    setMobileDrawerOpen(false);
     cancelRef.current = false;
     setIsProcessing(true);
     setProgressPct(4);
-    setProgressText("Inaandaa faili...");
+    setProgressText(t.notices.preparing);
     setNotice(null);
 
     const tool = activeTool;
@@ -480,15 +515,14 @@ export function HatiSafiWorkspace() {
             globalLayout,
             pdfOptions.backgroundColor,
             (curr, total, label) => {
-              setProgressText(label);
+              const name = label.replace(/^[^:]+:\s*/, "");
+              setProgressText(t.notices.convertingItem(name));
               setProgressPct(Math.round((curr / total) * 92));
             },
             () => cancelRef.current
           );
           const outName = `${sanitizeFileName(pdfOptions.outputName, "hati-hatisafi")}.pdf`;
-          const note = hasPptxNote
-            ? "Slaid za PPTX zimegeuzwa kwa kivinjari; vipengele changamano vinaweza kuonekana vimerahisishwa."
-            : undefined;
+          const note = hasPptxNote ? t.notices.pptxNoteMerged : undefined;
           await recordAndMaybeDownload(blob, outName, totalOrigBytes, currentItems.length, note);
           setQueues((prev) => ({
             ...prev,
@@ -498,17 +532,16 @@ export function HatiSafiWorkspace() {
           setNotice({
             kind: "success",
             text: autoDownload
-              ? `PDF imekamilika (${formatBytes(blob.size)}) na upakuaji umeanza.`
-              : `PDF imekamilika (${formatBytes(blob.size)}). Bonyeza 'Pakua tena' kwenye historia.`,
+              ? t.notices.pdfDoneAuto(formatBytes(blob.size))
+              : t.notices.pdfDoneManual(formatBytes(blob.size)),
           });
         } else {
-          // Separate PDFs per file
           const outputs: Array<{ name: string; blob: Blob; orig: number; note?: string }> = [];
           for (let i = 0; i < currentItems.length; i++) {
             if (cancelRef.current) throw new Error("CANCELLED");
             const item = currentItems[i];
             updateRowStatus("pdf", item.id, { status: "processing", errorMessage: undefined });
-            setProgressText(`Inageuza ${i + 1} / ${currentItems.length}: ${item.name}`);
+            setProgressText(t.notices.convertingProgress(i + 1, currentItems.length, item.name));
             setProgressPct(Math.round((i / currentItems.length) * 88));
 
             const { blob, hasPptxNote } = await convertItemsToPdf(
@@ -522,7 +555,7 @@ export function HatiSafiWorkspace() {
               name: outName,
               blob,
               orig: item.size,
-              note: hasPptxNote ? "Slaid ya PPTX imerahisishwa kwa kivinjari." : undefined,
+              note: hasPptxNote ? t.notices.pptxNoteShort : undefined,
             });
             await nextTick();
           }
@@ -536,7 +569,7 @@ export function HatiSafiWorkspace() {
               outputs[0].note
             );
           } else if (multiDownloadMode === "zip") {
-            setProgressText("Inafunga faili za ZIP...");
+            setProgressText(t.notices.zipping);
             setProgressPct(94);
             const zipBlob = await bundleFilesAsZip(outputs);
             const zipName = `${sanitizeFileName(pdfOptions.outputName, "hatisafi-pdf")}.zip`;
@@ -558,7 +591,7 @@ export function HatiSafiWorkspace() {
           setProgressPct(100);
           setNotice({
             kind: "success",
-            text: `Faili ${outputs.length} za PDF zimekamilika${autoDownload ? " na upakuaji umeanza." : "."}`,
+            text: t.notices.pdfSeparateDone(outputs.length, autoDownload),
           });
         }
       } else if (tool === "picha") {
@@ -567,7 +600,7 @@ export function HatiSafiWorkspace() {
           if (cancelRef.current) throw new Error("CANCELLED");
           const item = currentItems[i];
           updateRowStatus("picha", item.id, { status: "processing", errorMessage: undefined });
-          setProgressText(`Inabadili ${i + 1} / ${currentItems.length}: ${item.name}`);
+          setProgressText(t.notices.convertingProgress(i + 1, currentItems.length, item.name));
           setProgressPct(Math.round((i / currentItems.length) * 88));
 
           const result = await transformImageFile(item.file, {
@@ -585,7 +618,7 @@ export function HatiSafiWorkspace() {
         if (outputs.length === 1) {
           await recordAndMaybeDownload(outputs[0].blob, outputs[0].name, outputs[0].orig, 1);
         } else if (multiDownloadMode === "zip") {
-          setProgressText("Inatengeneza ZIP...");
+          setProgressText(t.notices.zipping);
           setProgressPct(94);
           const zipBlob = await bundleFilesAsZip(outputs);
           const zipName = `hatisafi-picha-${imageOptions.format}.zip`;
@@ -600,10 +633,9 @@ export function HatiSafiWorkspace() {
         setProgressPct(100);
         setNotice({
           kind: "success",
-          text: `Picha ${outputs.length} zimebadilishwa kuwa ${imageOptions.format.toUpperCase()}${autoDownload ? " na upakuaji umeanza." : "."}`,
+          text: t.notices.imageDone(outputs.length, imageOptions.format.toUpperCase(), autoDownload),
         });
       } else {
-        // Compress images & PDFs
         const outputs: Array<{ name: string; blob: Blob; orig: number; note?: string }> = [];
         let totalOutBytes = 0;
 
@@ -611,14 +643,14 @@ export function HatiSafiWorkspace() {
           if (cancelRef.current) throw new Error("CANCELLED");
           const item = currentItems[i];
           updateRowStatus("banana", item.id, { status: "processing", errorMessage: undefined });
-          setProgressText(`Inabana ${i + 1} / ${currentItems.length}: ${item.name}`);
+          setProgressText(t.notices.convertingProgress(i + 1, currentItems.length, item.name));
           setProgressPct(Math.round((i / currentItems.length) * 88));
 
           if (item.kind === "pdf") {
             const res = await compressPdfFile(item.file, compressOptions, (msg) =>
               setProgressText(msg)
             );
-            const outName = `${sanitizeFileName(stripExtension(item.name))}-imebanwa.pdf`;
+            const outName = `${sanitizeFileName(stripExtension(item.name))}-compressed.pdf`;
             updateRowStatus("banana", item.id, { status: "done", resultSize: res.blob.size });
             outputs.push({ name: outName, blob: res.blob, orig: item.size, note: res.note });
             totalOutBytes += res.blob.size;
@@ -639,21 +671,24 @@ export function HatiSafiWorkspace() {
               backgroundColor: "#ffffff",
             });
 
-            // Keep original if user kept original format and compression wasn't smaller
             const keepOrig =
               compressOptions.outputFormat === "original" &&
               res.blob.size >= item.size &&
               compressOptions.maxDimension === 0;
             const finalBlob = keepOrig ? item.file : res.blob;
-            const outExt = keepOrig ? item.ext || mimeToExtension(res.mimeType) : targetFmt === "jpeg" ? "jpg" : targetFmt;
-            const outName = `${sanitizeFileName(stripExtension(item.name))}-imebanwa.${outExt}`;
+            const outExt = keepOrig
+              ? item.ext || mimeToExtension(res.mimeType)
+              : targetFmt === "jpeg"
+              ? "jpg"
+              : targetFmt;
+            const outName = `${sanitizeFileName(stripExtension(item.name))}-compressed.${outExt}`;
 
             updateRowStatus("banana", item.id, { status: "done", resultSize: finalBlob.size });
             outputs.push({
               name: outName,
               blob: finalBlob,
               orig: item.size,
-              note: keepOrig ? "Faili asili tayari lilikuwa dogo zaidi." : undefined,
+              note: keepOrig ? t.notices.keepOriginalNote : undefined,
             });
             totalOutBytes += finalBlob.size;
           }
@@ -670,10 +705,10 @@ export function HatiSafiWorkspace() {
             outputs[0].note
           );
         } else if (multiDownloadMode === "zip") {
-          setProgressText("Inatengeneza ZIP...");
+          setProgressText(t.notices.zipping);
           setProgressPct(94);
           const zipBlob = await bundleFilesAsZip(outputs);
-          await recordAndMaybeDownload(zipBlob, "hatisafi-zimebanwa.zip", totalOrigBytes, outputs.length);
+          await recordAndMaybeDownload(zipBlob, "hatisafi-compressed.zip", totalOrigBytes, outputs.length);
         } else {
           for (const out of outputs) {
             await recordAndMaybeDownload(out.blob, out.name, out.orig, 1, out.note, false);
@@ -686,14 +721,18 @@ export function HatiSafiWorkspace() {
           kind: "success",
           text:
             totalSavedPct > 0
-              ? `Ubanaji umekamilika: ${formatBytes(totalOrigBytes)} → ${formatBytes(totalOutBytes)} (umeokoa ${totalSavedPct}%).`
-              : `Ubanaji umekamilika (${formatBytes(totalOutBytes)}).`,
+              ? t.notices.compressDoneSaved(
+                  formatBytes(totalOrigBytes),
+                  formatBytes(totalOutBytes),
+                  totalSavedPct
+                )
+              : t.notices.compressDone(formatBytes(totalOutBytes)),
         });
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Hitilafu isiyotarajiwa imetokea.";
+      const msg = err instanceof Error ? err.message : t.notices.unknownError;
       if (msg === "CANCELLED") {
-        setNotice({ kind: "info", text: "Uchakataji umesitishwa." });
+        setNotice({ kind: "info", text: t.notices.cancelled });
       } else {
         setNotice({ kind: "error", text: msg });
       }
@@ -709,525 +748,650 @@ export function HatiSafiWorkspace() {
     setHistory([]);
   }, []);
 
-  const segBtn = (active: boolean) =>
-    `inline-flex h-9 items-center justify-center rounded-md px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
-      active
-        ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm border border-[var(--border-hairline)]"
-        : "text-[var(--ink-secondary)] border border-transparent hover:text-[var(--ink)]"
-    }`;
+  const primaryCtaLabel =
+    activeTool === "pdf"
+      ? pdfOptions.exportMode === "merge"
+        ? t.sidebar.ctaPdfMerge
+        : t.sidebar.ctaPdfSeparate
+      : activeTool === "picha"
+      ? t.sidebar.ctaImage(imageOptions.format.toUpperCase())
+      : t.sidebar.ctaCompress;
 
   const smallOptBtn = (active: boolean) =>
-    `flex-1 inline-flex h-8 items-center justify-center rounded-md px-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
+    `flex-1 inline-flex h-8 min-w-0 items-center justify-center rounded-md px-2 text-xs font-medium whitespace-nowrap shrink-0 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] active:scale-[0.97] ${
       active
-        ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm border border-[var(--border-hairline)]"
+        ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-[var(--border-hairline)]"
         : "text-[var(--ink-secondary)] border border-transparent hover:text-[var(--ink)]"
     }`;
 
-  return (
-    <div className="flex min-h-screen flex-col">
-      <TopBar
-        activeTool={activeTool}
-        onSelectTool={handleSelectTool}
-        isDark={isDark}
-        onToggleTheme={handleToggleTheme}
-      />
+  const renderSettingsContent = () => (
+    <>
+      {activeTool === "pdf" && (
+        <div className="space-y-5">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
+              {t.sidebar.exportMode}
+            </label>
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--surface-subtle)] p-1">
+              <button
+                type="button"
+                onClick={() => setPdfOptions((p) => ({ ...p, exportMode: "merge" }))}
+                className={smallOptBtn(pdfOptions.exportMode === "merge")}
+              >
+                <span className="truncate">{t.sidebar.mergeOnePdf}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPdfOptions((p) => ({ ...p, exportMode: "separate" }))}
+                className={smallOptBtn(pdfOptions.exportMode === "separate")}
+              >
+                <span className="truncate">{t.sidebar.separatePdfs}</span>
+              </button>
+            </div>
+          </div>
 
-      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-10 pb-20 sm:px-6 lg:px-8 lg:pt-14">
-        {/* Editorial Hero Header */}
-        <section className="max-w-2xl">
-          <p className="text-xs font-medium text-[var(--ink-muted)] tracking-wide">
-            Inachakata ndani ya kivinjari · Faragha kamili · Bila matangazo
-          </p>
-          <h1 className="mt-2.5 font-display text-[clamp(2rem,4vw,3.1rem)] font-semibold leading-[1.08] tracking-tight text-[var(--ink)] text-balance">
-            {activeMeta.heading}
-          </h1>
-          <p className="mt-3 text-[15px] sm:text-base leading-relaxed text-[var(--ink-secondary)]">
-            {activeMeta.subtitle}
-          </p>
-        </section>
-
-        {/* Workspace Toolbar: Tool Switcher + Auto-Download Control */}
-        <section id="zana" aria-label="Eneo la kazi" className="mt-8 scroll-mt-20">
-          <div className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div
-              role="tablist"
-              aria-label="Chagua zana"
-              className="inline-flex w-full sm:w-auto items-center gap-1 rounded-lg bg-[var(--surface-subtle)] p-1 overflow-x-auto"
+          <div>
+            <label
+              htmlFor="pdf-output-name"
+              className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]"
             >
-              {TOOL_ORDER.map((id) => (
+              {t.sidebar.outputName}
+            </label>
+            <div className="flex items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-3 transition-colors focus-within:border-[var(--ink)] focus-within:ring-2 focus-within:ring-[var(--ink)]/15">
+              <input
+                id="pdf-output-name"
+                type="text"
+                value={pdfOptions.outputName}
+                onChange={(e) =>
+                  setPdfOptions((p) => ({ ...p, outputName: e.target.value }))
+                }
+                className="h-9 flex-1 min-w-0 bg-transparent text-xs text-[var(--ink)] outline-none"
+                placeholder={t.sidebar.outputPlaceholder}
+              />
+              <span className="font-mono text-xs text-[var(--ink-muted)] shrink-0">
+                {pdfOptions.exportMode === "separate" &&
+                currentItems.length > 1 &&
+                multiDownloadMode === "zip"
+                  ? ".zip"
+                  : ".pdf"}
+              </span>
+            </div>
+          </div>
+
+          <div className="h-px bg-[var(--border-hairline)]" />
+
+          <LayoutControls
+            globalLayout={globalLayout}
+            selectedItem={selectedItem}
+            selectedIndex={selectedIndex}
+            scope={layoutScope}
+            onScopeChange={setLayoutScope}
+            onUpdateLayout={handleUpdateLayout}
+            onResetFileOverride={handleResetFileOverride}
+            backgroundColor={pdfOptions.backgroundColor}
+            onBackgroundColorChange={(color) =>
+              setPdfOptions((p) => ({ ...p, backgroundColor: color }))
+            }
+            t={t}
+          />
+        </div>
+      )}
+
+      {activeTool === "picha" && (
+        <div className="space-y-5">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
+              {t.sidebar.imageOutputFormat}
+            </label>
+            <div className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--surface-subtle)] p-1">
+              {(
+                [
+                  { v: "webp", label: "WEBP" },
+                  { v: "jpeg", label: "JPG / JPEG" },
+                  { v: "png", label: "PNG" },
+                ] as Array<{ v: ImageOutputFormat; label: string }>
+              ).map(({ v, label }) => (
                 <button
-                  key={id}
+                  key={v}
                   type="button"
-                  role="tab"
-                  aria-selected={activeTool === id}
-                  onClick={() => handleSelectTool(id)}
-                  className={`${segBtn(activeTool === id)} flex-1 sm:flex-initial`}
+                  onClick={() => setImageOptions((p) => ({ ...p, format: v }))}
+                  className={smallOptBtn(imageOptions.format === v)}
                 >
-                  {TOOL_SEO[id].shortLabel}
+                  {label}
                 </button>
               ))}
             </div>
-
-            <div className="flex flex-wrap items-center gap-4 text-xs">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--ink-secondary)] select-none whitespace-nowrap">
-                <input
-                  type="checkbox"
-                  checked={autoDownload}
-                  onChange={(e) => handleToggleAutoDownload(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded accent-zinc-900 dark:accent-zinc-100"
-                />
-                <span>Pakua kiotomatiki</span>
-              </label>
-
-              <div className="flex items-center gap-1.5 text-[var(--ink-muted)]">
-                <FileArchive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <select
-                  aria-label="Namna ya kupakua faili nyingi"
-                  value={multiDownloadMode}
-                  onChange={(e) => handleMultiDownloadChange(e.target.value as MultiDownloadMode)}
-                  className="bg-transparent text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] rounded"
-                >
-                  <option value="zip" className="bg-[var(--surface)] text-[var(--ink)]">
-                    Nyingi: ZIP moja
-                  </option>
-                  <option value="sequential" className="bg-[var(--surface)] text-[var(--ink)]">
-                    Nyingi: Moja moja
-                  </option>
-                </select>
-              </div>
-            </div>
           </div>
 
-          {/* Primary 2-Column Workspace Split */}
-          <div className="mt-7 grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-            {/* Left Column: DropZone + Queue */}
-            <div className="space-y-5 lg:col-span-7 xl:col-span-8">
-              <DropZone
-                tool={activeTool}
-                compact={currentItems.length > 0}
-                onFilesAdded={handleFilesAdded}
-              />
-
-              {hasPptxInQueue && (
-                <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] px-4 py-3 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <p>
-                    Kumbuka: Faili za PowerPoint (.pptx) hubadilishwa ndani ya kivinjari
-                    kwa kusoma maandishi na picha za kila slaidi. Chati changamano, SmartArt,
-                    au uhuishaji vinaweza kuonekana vimerahisishwa.
-                  </p>
-                </div>
-              )}
-
-              <FileQueue
-                items={currentItems}
-                selectedId={selectedItem?.id ?? null}
-                onSelect={(id) =>
-                  setSelectedIds((prev) => ({ ...prev, [activeTool]: id }))
+          {imageOptions.format !== "png" && (
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label
+                  htmlFor="img-quality"
+                  className="text-xs font-medium text-[var(--ink-secondary)]"
+                >
+                  {t.sidebar.imageQuality}
+                </label>
+                <span className="font-mono text-xs text-[var(--ink-muted)] tabular-nums">
+                  {Math.round(imageOptions.quality * 100)}%
+                </span>
+              </div>
+              <input
+                id="img-quality"
+                type="range"
+                min={0.15}
+                max={1}
+                step={0.01}
+                value={imageOptions.quality}
+                onChange={(e) =>
+                  setImageOptions((p) => ({ ...p, quality: Number(e.target.value) }))
                 }
-                onReorder={handleReorder}
-                onMoveToFirst={handleMoveToFirst}
-                onRemove={handleRemove}
-                onClearAll={handleClearAll}
-                onSort={handleSort}
-                showLayoutAction={activeTool === "pdf"}
-                onEditFileLayout={(id) => {
-                  setSelectedIds((prev) => ({ ...prev, pdf: id }));
-                  setLayoutScope("file");
-                }}
-                disabled={isProcessing}
+                className="range-luxury"
               />
-
-              {notice && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className={`flex items-start gap-2.5 rounded-lg border px-4 py-3 text-xs leading-relaxed ${
-                    notice.kind === "success"
-                      ? "border-emerald-600/25 bg-emerald-500/[0.06] text-emerald-800 dark:text-emerald-300"
-                      : notice.kind === "error"
-                      ? "border-red-600/25 bg-red-500/[0.06] text-red-800 dark:text-red-300"
-                      : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]"
-                  }`}
-                >
-                  {notice.kind === "success" ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  )}
-                  <p>{notice.text}</p>
-                </div>
-              )}
             </div>
+          )}
 
-            {/* Right Column: Contextual Tool Settings + Primary Action */}
-            <aside
-              aria-label="Mipangilio ya zana"
-              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5 lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24"
-            >
-              {activeTool === "pdf" && (
-                <div className="space-y-5">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
-                      Hali ya kuhamisha
-                    </label>
-                    <div className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--surface-subtle)] p-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPdfOptions((p) => ({ ...p, exportMode: "merge" }))
-                        }
-                        className={smallOptBtn(pdfOptions.exportMode === "merge")}
-                      >
-                        Unganisha PDF moja
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPdfOptions((p) => ({ ...p, exportMode: "separate" }))
-                        }
-                        className={smallOptBtn(pdfOptions.exportMode === "separate")}
-                      >
-                        PDF tofauti
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="pdf-output-name"
-                      className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]"
-                    >
-                      Jina la faili la mwisho
-                    </label>
-                    <div className="flex items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-3 focus-within:ring-2 focus-within:ring-[var(--ink)]">
-                      <input
-                        id="pdf-output-name"
-                        type="text"
-                        value={pdfOptions.outputName}
-                        onChange={(e) =>
-                          setPdfOptions((p) => ({ ...p, outputName: e.target.value }))
-                        }
-                        className="h-9 flex-1 bg-transparent text-xs text-[var(--ink)] outline-none"
-                        placeholder="hati-hatisafi"
-                      />
-                      <span className="font-mono text-xs text-[var(--ink-muted)]">
-                        {pdfOptions.exportMode === "separate" && currentItems.length > 1 && multiDownloadMode === "zip"
-                          ? ".zip"
-                          : ".pdf"}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="h-px bg-[var(--border-hairline)]" />
-
-                  <LayoutControls
-                    globalLayout={globalLayout}
-                    selectedItem={selectedItem}
-                    selectedIndex={selectedIndex}
-                    scope={layoutScope}
-                    onScopeChange={setLayoutScope}
-                    onUpdateLayout={handleUpdateLayout}
-                    onResetFileOverride={handleResetFileOverride}
-                    backgroundColor={pdfOptions.backgroundColor}
-                    onBackgroundColorChange={(color) =>
-                      setPdfOptions((p) => ({ ...p, backgroundColor: color }))
-                    }
-                  />
-                </div>
-              )}
-
-              {activeTool === "picha" && (
-                <div className="space-y-5">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
-                      Muundo mpya wa picha
-                    </label>
-                    <div className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--surface-subtle)] p-1">
-                      {(
-                        [
-                          { v: "webp", label: "WEBP" },
-                          { v: "jpeg", label: "JPG / JPEG" },
-                          { v: "png", label: "PNG" },
-                        ] as Array<{ v: ImageOutputFormat; label: string }>
-                      ).map(({ v, label }) => (
-                        <button
-                          key={v}
-                          type="button"
-                          onClick={() => setImageOptions((p) => ({ ...p, format: v }))}
-                          className={smallOptBtn(imageOptions.format === v)}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {imageOptions.format !== "png" && (
-                    <div>
-                      <div className="mb-2 flex items-center justify-between">
-                        <label
-                          htmlFor="img-quality"
-                          className="text-xs font-medium text-[var(--ink-secondary)]"
-                        >
-                          Ubora wa picha
-                        </label>
-                        <span className="font-mono text-xs text-[var(--ink-muted)] tabular-nums">
-                          {Math.round(imageOptions.quality * 100)}%
-                        </span>
-                      </div>
-                      <input
-                        id="img-quality"
-                        type="range"
-                        min={0.15}
-                        max={1}
-                        step={0.01}
-                        value={imageOptions.quality}
-                        onChange={(e) =>
-                          setImageOptions((p) => ({ ...p, quality: Number(e.target.value) }))
-                        }
-                        className="range-luxury"
-                      />
-                    </div>
-                  )}
-
-                  {imageOptions.format === "jpeg" && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[var(--ink-secondary)]">
-                        Rangi ya uwazi (PNG → JPG)
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {["#ffffff", "#f4f4f5", "#09090b"].map((c) => (
-                          <button
-                            key={c}
-                            type="button"
-                            aria-label={`Rangi ${c}`}
-                            onClick={() =>
-                              setImageOptions((p) => ({ ...p, backgroundColor: c }))
-                            }
-                            className={`h-6 w-6 rounded-full border ${
-                              imageOptions.backgroundColor === c
-                                ? "border-[var(--ink)] ring-2 ring-[var(--ink)]/20"
-                                : "border-[var(--border-strong)]"
-                            }`}
-                            style={{ backgroundColor: c }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
-                    Picha moja inapakuliwa moja kwa moja. Picha nyingi zinafungwa kwenye
-                    faili moja la ZIP au zinapakuliwa moja baada ya nyingine kulingana na
-                    chaguo lako.
-                  </p>
-                </div>
-              )}
-
-              {activeTool === "banana" && (
-                <div className="space-y-5">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
-                      Muundo wa picha baada ya kubana
-                    </label>
-                    <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-[var(--surface-subtle)] p-1">
-                      {(
-                        [
-                          { v: "original", label: "Asili" },
-                          { v: "webp", label: "WEBP" },
-                          { v: "jpeg", label: "JPG" },
-                          { v: "png", label: "PNG" },
-                        ] as Array<{ v: CompressOutputFormat; label: string }>
-                      ).map(({ v, label }) => (
-                        <button
-                          key={v}
-                          type="button"
-                          onClick={() =>
-                            setCompressOptions((p) => ({ ...p, outputFormat: v }))
-                          }
-                          className={smallOptBtn(compressOptions.outputFormat === v)}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="mb-2 flex items-center justify-between">
-                      <label
-                        htmlFor="compress-quality"
-                        className="text-xs font-medium text-[var(--ink-secondary)]"
-                      >
-                        Kiwango cha ubora
-                      </label>
-                      <span className="font-mono text-xs text-[var(--ink-muted)] tabular-nums">
-                        {Math.round(compressOptions.imageQuality * 100)}%
-                      </span>
-                    </div>
-                    <input
-                      id="compress-quality"
-                      type="range"
-                      min={0.15}
-                      max={0.95}
-                      step={0.01}
-                      value={compressOptions.imageQuality}
-                      onChange={(e) =>
-                        setCompressOptions((p) => ({
-                          ...p,
-                          imageQuality: Number(e.target.value),
-                        }))
-                      }
-                      className="range-luxury"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="max-dimension"
-                      className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]"
-                    >
-                      Upeo wa ukubwa wa picha (hiari)
-                    </label>
-                    <select
-                      id="max-dimension"
-                      value={compressOptions.maxDimension}
-                      onChange={(e) =>
-                        setCompressOptions((p) => ({
-                          ...p,
-                          maxDimension: Number(e.target.value),
-                        }))
-                      }
-                      className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-3 text-xs text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
-                    >
-                      <option value={0}>Weka vipimo vya awali</option>
-                      <option value={2560}>Upeo 2560 px (2K)</option>
-                      <option value={1920}>Upeo 1920 px (Full HD)</option>
-                      <option value={1280}>Upeo 1280 px (Wavuti)</option>
-                      <option value={800}>Upeo 800 px (Ndogo)</option>
-                    </select>
-                  </div>
-
-                  <div className="h-px bg-[var(--border-hairline)]" />
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
-                      Hali ya kubana PDF
-                    </label>
-                    <div className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--surface-subtle)] p-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCompressOptions((p) => ({ ...p, pdfMode: "balanced" }))
-                        }
-                        className={smallOptBtn(compressOptions.pdfMode === "balanced")}
-                      >
-                        Wastani (Ndogo zaidi)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCompressOptions((p) => ({ ...p, pdfMode: "lossless" }))
-                        }
-                        className={smallOptBtn(compressOptions.pdfMode === "lossless")}
-                      >
-                        Ubora halisi
-                      </button>
-                    </div>
-                    <p className="mt-2 text-[11px] leading-relaxed text-[var(--ink-muted)]">
-                      Mfumo huchagua faili ndogo zaidi kila wakati ili usipokee PDF kubwa
-                      kuliko ya awali.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Primary Action CTA & Progress */}
-              <div className="mt-6 border-t border-[var(--border-hairline)] pt-5">
-                {isProcessing ? (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-2 text-[var(--ink)] truncate">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
-                        <span className="truncate">{progressText || "Inachakata…"}</span>
-                      </span>
-                      <span className="font-mono text-[var(--ink-muted)] tabular-nums shrink-0">
-                        {progressPct}%
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                      <div
-                        className="h-full bg-[var(--ink)] transition-transform duration-150 origin-left"
-                        style={{ transform: `scaleX(${Math.max(0.05, progressPct / 100)})` }}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        cancelRef.current = true;
-                      }}
-                      className="h-9 w-full rounded-lg border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors"
-                    >
-                      Sitisha
-                    </button>
-                  </div>
-                ) : (
+          {imageOptions.format === "jpeg" && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--ink-secondary)]">
+                {t.sidebar.flattenColor}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {["#ffffff", "#f4f4f5", "#09090b"].map((c) => (
                   <button
+                    key={c}
                     type="button"
-                    disabled={currentItems.length === 0}
-                    onClick={handleRunConversion}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--ink)] px-5 text-sm font-medium text-[var(--canvas)] transition-opacity hover:opacity-90 disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
-                  >
-                    <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>
-                      {activeTool === "pdf"
-                        ? pdfOptions.exportMode === "merge"
-                          ? "Geuza na pakua PDF"
-                          : "Geuza PDF tofauti"
-                        : activeTool === "picha"
-                        ? `Badili kuwa ${imageOptions.format.toUpperCase()}`
-                        : "Banana na pakua"}
-                    </span>
-                  </button>
-                )}
+                    aria-label={c}
+                    onClick={() => setImageOptions((p) => ({ ...p, backgroundColor: c }))}
+                    className={`h-6 w-6 rounded-full border transition-transform ${
+                      imageOptions.backgroundColor === c
+                        ? "border-[var(--ink)] scale-110 ring-2 ring-[var(--ink)]/20"
+                        : "border-[var(--border-strong)] hover:scale-105"
+                    }`}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
               </div>
-            </aside>
+            </div>
+          )}
+
+          <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+            {t.sidebar.imageHelp}
+          </p>
+        </div>
+      )}
+
+      {activeTool === "banana" && (
+        <div className="space-y-5">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
+              {t.sidebar.compressFormat}
+            </label>
+            <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-[var(--surface-subtle)] p-1">
+              {(
+                [
+                  { v: "original", label: t.sidebar.originalFormat },
+                  { v: "webp", label: "WEBP" },
+                  { v: "jpeg", label: "JPG" },
+                  { v: "png", label: "PNG" },
+                ] as Array<{ v: CompressOutputFormat; label: string }>
+              ).map(({ v, label }) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setCompressOptions((p) => ({ ...p, outputFormat: v }))}
+                  className={smallOptBtn(compressOptions.outputFormat === v)}
+                >
+                  <span className="truncate">{label}</span>
+                </button>
+              ))}
+            </div>
           </div>
-        </section>
 
-        {/* Session Conversion History with manual re-download */}
-        <HistoryPanel entries={history} onClearHistory={handleClearHistory} />
-
-        {/* Swahili SEO Editorial Content + FAQ */}
-        <SeoContentSection onSelectTool={handleSelectTool} />
-      </main>
-
-      <footer className="border-t border-[var(--border-hairline)] bg-[var(--canvas)]">
-        <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-4 px-4 py-8 text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-display font-semibold text-[var(--ink)]">
-              {SITE_NAME}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>Faili zako hazitoki kwenye kifaa chako.</span>
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <label
+                htmlFor="compress-quality"
+                className="text-xs font-medium text-[var(--ink-secondary)]"
+              >
+                {t.sidebar.qualityLevel}
+              </label>
+              <span className="font-mono text-xs text-[var(--ink-muted)] tabular-nums">
+                {Math.round(compressOptions.imageQuality * 100)}%
+              </span>
+            </div>
+            <input
+              id="compress-quality"
+              type="range"
+              min={0.15}
+              max={0.95}
+              step={0.01}
+              value={compressOptions.imageQuality}
+              onChange={(e) =>
+                setCompressOptions((p) => ({
+                  ...p,
+                  imageQuality: Number(e.target.value),
+                }))
+              }
+              className="range-luxury"
+            />
           </div>
-          <div className="flex items-center gap-5">
-            <a href="#pdf" onClick={() => handleSelectTool("pdf")} className="hover:text-[var(--ink)]">
-              Geuza PDF
-            </a>
-            <a href="#picha" onClick={() => handleSelectTool("picha")} className="hover:text-[var(--ink)]">
-              Badili Picha
-            </a>
-            <a href="#banana" onClick={() => handleSelectTool("banana")} className="hover:text-[var(--ink)]">
-              Banana Faili
-            </a>
-            <a href="#maswali" className="hover:text-[var(--ink)]">
-              Maswali
-            </a>
+
+          <div>
+            <label
+              htmlFor="max-dimension"
+              className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]"
+            >
+              {t.sidebar.maxDimension}
+            </label>
+            <select
+              id="max-dimension"
+              value={compressOptions.maxDimension}
+              onChange={(e) =>
+                setCompressOptions((p) => ({
+                  ...p,
+                  maxDimension: Number(e.target.value),
+                }))
+              }
+              className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-3 text-xs text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
+            >
+              <option value={0}>{t.sidebar.keepOriginalDims}</option>
+              <option value={2560}>{t.sidebar.maxPx(2560, "2K")}</option>
+              <option value={1920}>{t.sidebar.maxPx(1920, "Full HD")}</option>
+              <option value={1280}>{t.sidebar.maxPx(1280, "Web")}</option>
+              <option value={800}>{t.sidebar.maxPx(800, "Small")}</option>
+            </select>
+          </div>
+
+          <div className="h-px bg-[var(--border-hairline)]" />
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
+              {t.sidebar.pdfCompressMode}
+            </label>
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--surface-subtle)] p-1">
+              <button
+                type="button"
+                onClick={() => setCompressOptions((p) => ({ ...p, pdfMode: "balanced" }))}
+                className={smallOptBtn(compressOptions.pdfMode === "balanced")}
+              >
+                <span className="truncate">{t.sidebar.pdfBalanced}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCompressOptions((p) => ({ ...p, pdfMode: "lossless" }))}
+                className={smallOptBtn(compressOptions.pdfMode === "lossless")}
+              >
+                <span className="truncate">{t.sidebar.pdfLossless}</span>
+              </button>
+            </div>
+            <p className="mt-2 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+              {t.sidebar.pdfCompressNote}
+            </p>
           </div>
         </div>
-      </footer>
+      )}
+    </>
+  );
+
+  const renderPrimaryAction = () => (
+    <div className="mt-6 border-t border-[var(--border-hairline)] pt-5">
+      {isProcessing ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2.5 text-xs">
+            <span className="inline-flex min-w-0 items-center gap-2.5 text-[var(--ink)]">
+              <ProgressRing percent={progressPct} size={20} strokeWidth={2.25} />
+              <span className="truncate">{progressText || t.sidebar.working}</span>
+            </span>
+            <span className="font-mono text-[var(--ink-muted)] tabular-nums shrink-0">
+              {progressPct}%
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+            <div
+              className="h-full origin-left bg-[var(--ink)] transition-transform duration-200 ease-out"
+              style={{ transform: `scaleX(${Math.max(0.04, progressPct / 100)})` }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              cancelRef.current = true;
+            }}
+            className="h-9 w-full rounded-lg border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors"
+          >
+            {t.sidebar.cancel}
+          </button>
+        </div>
+      ) : (
+        <motion.button
+          whileTap={{ scale: 0.985 }}
+          whileHover={{ y: currentItems.length > 0 ? -1 : 0 }}
+          transition={{ type: "spring", stiffness: 520, damping: 32 }}
+          type="button"
+          disabled={currentItems.length === 0}
+          onClick={handleRunConversion}
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-5 text-sm font-medium text-[var(--canvas)] shadow-[0_8px_20px_-10px_rgba(9,9,11,0.35)] dark:shadow-none transition-opacity hover:opacity-92 disabled:opacity-35 disabled:cursor-not-allowed disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
+        >
+          <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{primaryCtaLabel}</span>
+        </motion.button>
+      )}
     </div>
+  );
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-screen flex-col overflow-x-clip">
+        <TopBar
+          activeTool={activeTool}
+          onSelectTool={handleSelectTool}
+          isDark={isDark}
+          onToggleTheme={handleToggleTheme}
+          locale={locale}
+          onSelectLocale={handleSelectLocale}
+          t={t}
+        />
+
+        <main className="mx-auto w-full max-w-[1220px] flex-1 px-4 pt-9 pb-28 sm:px-6 lg:px-8 lg:pt-14 lg:pb-20">
+          {/* Editorial Hero Header with subtle crossfade */}
+          <section className="max-w-2xl min-h-[126px] sm:min-h-[138px]">
+            <p className="text-xs font-medium text-[var(--ink-muted)] tracking-wide">
+              {t.hero.kicker}
+            </p>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={`${activeTool}-${locale}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <h1 className="mt-2.5 font-display text-[clamp(1.9rem,4vw,3.15rem)] font-semibold leading-[1.07] tracking-[-0.03em] text-[var(--ink)] text-balance">
+                  {activeMeta.heading}
+                </h1>
+                <p className="mt-3 text-[15px] sm:text-base leading-relaxed text-[var(--ink-secondary)]">
+                  {activeMeta.subtitle}
+                </p>
+              </motion.div>
+            </AnimatePresence>
+          </section>
+
+          {/* Workspace Toolbar */}
+          <section id="zana" aria-label={t.toolbar.sectionAria} className="mt-8 scroll-mt-20">
+            <div className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-4 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                role="tablist"
+                aria-label={t.toolbar.toolTabsAria}
+                className="no-scrollbar inline-flex w-full sm:w-auto items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/90 p-1 overflow-x-auto"
+              >
+                {TOOL_ORDER.map((id) => {
+                  const active = activeTool === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => handleSelectTool(id)}
+                      className={`relative inline-flex h-9 flex-1 sm:flex-initial items-center justify-center rounded-lg px-3.5 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
+                        active
+                          ? "text-[var(--ink)]"
+                          : "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="activeToolTabBg"
+                          transition={TAB_SPRING}
+                          className="absolute inset-0 rounded-[7px] bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
+                        />
+                      )}
+                      <span className="relative z-10">{t.tools[id].shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-xs">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--ink-secondary)] select-none whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={autoDownload}
+                    onChange={(e) => handleToggleAutoDownload(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded accent-zinc-900 dark:accent-zinc-100"
+                  />
+                  <span>{t.toolbar.autoDownload}</span>
+                </label>
+
+                <div className="flex items-center gap-1.5 text-[var(--ink-muted)]">
+                  <FileArchive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <select
+                    aria-label={t.toolbar.multiAria}
+                    value={multiDownloadMode}
+                    onChange={(e) =>
+                      handleMultiDownloadChange(e.target.value as MultiDownloadMode)
+                    }
+                    className="bg-transparent text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] rounded"
+                  >
+                    <option value="zip" className="bg-[var(--surface)] text-[var(--ink)]">
+                      {t.toolbar.multiZip}
+                    </option>
+                    <option value="sequential" className="bg-[var(--surface)] text-[var(--ink)]">
+                      {t.toolbar.multiSeq}
+                    </option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* 2-Column Workspace Grid */}
+            <div className="mt-7 grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+              <div className="min-w-0 space-y-5 lg:col-span-7 xl:col-span-8">
+                <DropZone
+                  tool={activeTool}
+                  compact={currentItems.length > 0}
+                  onFilesAdded={handleFilesAdded}
+                  t={t}
+                />
+
+                <AnimatePresence initial={false}>
+                  {hasPptxInQueue && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.2 }}
+                      className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] px-4 py-3 text-xs leading-relaxed text-amber-800 dark:text-amber-300"
+                    >
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      <p>{t.notices.pptxAdvisory}</p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <FileQueue
+                  items={currentItems}
+                  selectedId={selectedItem?.id ?? null}
+                  onSelect={(id) =>
+                    setSelectedIds((prev) => ({ ...prev, [activeTool]: id }))
+                  }
+                  onReorder={handleReorder}
+                  onMoveToFirst={handleMoveToFirst}
+                  onRemove={handleRemove}
+                  onClearAll={handleClearAll}
+                  onSort={handleSort}
+                  showLayoutAction={activeTool === "pdf"}
+                  onEditFileLayout={(id) => {
+                    setSelectedIds((prev) => ({ ...prev, pdf: id }));
+                    setLayoutScope("file");
+                    if (window.innerWidth < 1024) {
+                      setMobileDrawerOpen(true);
+                    }
+                  }}
+                  disabled={isProcessing}
+                  t={t}
+                />
+
+                <AnimatePresence initial={false}>
+                  {notice && (
+                    <motion.div
+                      key={notice.text}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                      role="status"
+                      aria-live="polite"
+                      className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs leading-relaxed ${
+                        notice.kind === "success"
+                          ? "border-emerald-600/25 bg-emerald-500/[0.06] text-emerald-800 dark:text-emerald-300"
+                          : notice.kind === "error"
+                          ? "border-red-600/25 bg-red-500/[0.06] text-red-800 dark:text-red-300"
+                          : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]"
+                      }`}
+                    >
+                      {notice.kind === "success" ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      )}
+                      <p>{notice.text}</p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Desktop Sticky Settings Panel */}
+              <aside
+                aria-label={t.sidebar.aria}
+                className="hidden lg:block surface-luxury rounded-2xl p-5 lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24"
+              >
+                {renderSettingsContent()}
+                {renderPrimaryAction()}
+              </aside>
+            </div>
+          </section>
+
+          <HistoryPanel entries={history} onClearHistory={handleClearHistory} t={t} />
+          <SeoContentSection onSelectTool={handleSelectTool} t={t} />
+        </main>
+
+        <footer className="border-t border-[var(--border-hairline)] bg-[var(--canvas)]">
+          <div className="mx-auto flex max-w-[1220px] flex-col items-start justify-between gap-4 px-4 pt-8 pb-24 text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center sm:px-6 lg:px-8 lg:pb-8">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-display font-semibold text-[var(--ink)]">
+                {SITE_NAME}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{t.footer.privacy}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-5">
+              {(["pdf", "picha", "banana"] as ToolId[]).map((id) => (
+                <a
+                  key={id}
+                  href={`#${id}`}
+                  onClick={() => handleSelectTool(id)}
+                  className="hover:text-[var(--ink)] transition-colors"
+                >
+                  {t.tools[id].shortLabel}
+                </a>
+              ))}
+              <a href="#maswali" className="hover:text-[var(--ink)] transition-colors">
+                {t.nav.faq}
+              </a>
+            </div>
+          </div>
+        </footer>
+
+        {/* Compact Sticky Mobile Action Bar (< lg only, ~60px height — well within 15% cap) */}
+        <div className="surface-glass fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-hairline)] px-4 py-2.5 lg:hidden">
+          <div className="mx-auto flex max-w-[640px] items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              aria-label={t.sidebar.mobileOpenSettings}
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink)] whitespace-nowrap shrink-0 active:scale-[0.97] transition-transform"
+            >
+              <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t.sidebar.mobileOpenSettings}</span>
+            </button>
+
+            {isProcessing ? (
+              <button
+                type="button"
+                onClick={() => {
+                  cancelRef.current = true;
+                }}
+                className="inline-flex h-11 flex-1 items-center justify-center gap-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-xs font-medium text-[var(--ink)] whitespace-nowrap"
+              >
+                <ProgressRing percent={progressPct} size={18} strokeWidth={2.2} />
+                <span className="font-mono tabular-nums">{progressPct}%</span>
+                <span aria-hidden="true" className="text-[var(--ink-muted)]">·</span>
+                <span>{t.sidebar.cancel}</span>
+              </button>
+            ) : (
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                type="button"
+                disabled={currentItems.length === 0}
+                onClick={handleRunConversion}
+                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-4 text-xs sm:text-sm font-medium text-[var(--canvas)] whitespace-nowrap truncate disabled:opacity-35 disabled:cursor-not-allowed"
+              >
+                <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{primaryCtaLabel}</span>
+              </motion.button>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile Bottom Sheet Settings Drawer */}
+        <AnimatePresence>
+          {mobileDrawerOpen && (
+            <div
+              className="fixed inset-0 z-50 lg:hidden"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t.sidebar.aria}
+            >
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                onClick={() => setMobileDrawerOpen(false)}
+                className="absolute inset-0 bg-black/45 backdrop-blur-xs"
+              />
+              <motion.div
+                initial={{ y: "100%" }}
+                animate={{ y: 0 }}
+                exit={{ y: "100%" }}
+                transition={SHEET_SPRING}
+                className="absolute inset-x-0 bottom-0 flex max-h-[84dvh] flex-col rounded-t-2xl border-t border-[var(--border-hairline)] bg-[var(--surface)] shadow-2xl"
+              >
+                <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-5 py-3.5">
+                  <span className="font-display text-sm font-semibold text-[var(--ink)]">
+                    {t.sidebar.mobileOpenSettings}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    aria-label={t.sidebar.mobileCloseSettings}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="overflow-y-auto px-5 py-5">
+                  {renderSettingsContent()}
+                  {renderPrimaryAction()}
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   );
 }

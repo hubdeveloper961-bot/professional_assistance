@@ -20,6 +20,7 @@ import type {
   RotationDeg,
   VerticalAlign,
 } from "@/lib/types";
+import type { Translations } from "@/lib/i18n";
 import { LiveMiniPreview } from "./LiveMiniPreview";
 
 interface LayoutControlsProps {
@@ -32,14 +33,8 @@ interface LayoutControlsProps {
   onResetFileOverride: () => void;
   backgroundColor: string;
   onBackgroundColorChange: (color: string) => void;
+  t: Translations;
 }
-
-const BG_SWATCHES = [
-  { color: "#ffffff", label: "Nyeupe" },
-  { color: "#f4f4f5", label: "Kijivu hafifu" },
-  { color: "#fafaf9", label: "Ivory" },
-  { color: "#09090b", label: "Nyeusi" },
-];
 
 export function LayoutControls({
   globalLayout,
@@ -51,18 +46,28 @@ export function LayoutControls({
   onResetFileOverride,
   backgroundColor,
   onBackgroundColorChange,
+  t,
 }: LayoutControlsProps) {
   const isFileScope = scope === "file" && selectedItem !== null;
   const effective: LayoutConfig =
     isFileScope && selectedItem?.layoutOverride
       ? { ...globalLayout, ...selectedItem.layoutOverride }
       : globalLayout;
-  const hasOverride = Boolean(selectedItem?.layoutOverride && Object.keys(selectedItem.layoutOverride).length > 0);
+  const hasOverride = Boolean(
+    selectedItem?.layoutOverride && Object.keys(selectedItem.layoutOverride).length > 0
+  );
+
+  const bgSwatches = [
+    { color: "#ffffff", label: t.layout.colors.white },
+    { color: "#f4f4f5", label: t.layout.colors.mist },
+    { color: "#fafaf9", label: t.layout.colors.ivory },
+    { color: "#09090b", label: t.layout.colors.black },
+  ];
 
   const btnCls = (active: boolean) =>
-    `flex-1 inline-flex h-8 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
+    `flex-1 inline-flex h-8 min-w-0 items-center justify-center gap-1 rounded-md px-1.5 text-[11.5px] font-medium whitespace-nowrap shrink-0 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] active:scale-[0.97] ${
       active
-        ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm border border-[var(--border-hairline)]"
+        ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-[var(--border-hairline)]"
         : "text-[var(--ink-secondary)] border border-transparent hover:text-[var(--ink)]"
     }`;
 
@@ -72,7 +77,7 @@ export function LayoutControls({
       <div className="flex items-center justify-between gap-2">
         <div
           role="tablist"
-          aria-label="Wigo wa mipangilio"
+          aria-label={t.layout.scopeAria}
           className="flex flex-1 items-center gap-1 rounded-lg bg-[var(--surface-subtle)] p-1"
         >
           <button
@@ -82,7 +87,7 @@ export function LayoutControls({
             onClick={() => onScopeChange("global")}
             className={btnCls(!isFileScope)}
           >
-            Jumla
+            {t.layout.global}
           </button>
           <button
             type="button"
@@ -92,7 +97,7 @@ export function LayoutControls({
             onClick={() => onScopeChange("file")}
             className={`${btnCls(isFileScope)} disabled:opacity-40 disabled:cursor-not-allowed`}
           >
-            {selectedItem ? `Faili #${selectedIndex + 1}` : "Faili Hii"}
+            {selectedItem ? t.layout.fileN(selectedIndex + 1) : t.layout.thisFile}
           </button>
         </div>
 
@@ -100,11 +105,11 @@ export function LayoutControls({
           <button
             type="button"
             onClick={onResetFileOverride}
-            title="Rudisha mipangilio ya jumla"
-            className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink)] whitespace-nowrap shrink-0"
+            title={t.layout.resetTitle}
+            className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink)] whitespace-nowrap shrink-0 transition-colors"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Rudisha</span>
+            <span>{t.layout.reset}</span>
           </button>
         )}
       </div>
@@ -115,7 +120,8 @@ export function LayoutControls({
         item={selectedItem}
         itemIndex={selectedIndex}
         backgroundColor={backgroundColor}
-        scopeLabel={isFileScope ? "Binafsi" : "Jumla"}
+        scopeLabel={isFileScope ? t.layout.scopeCustom : t.layout.scopeGlobal}
+        t={t}
       />
 
       <div className="h-px bg-[var(--border-hairline)]" />
@@ -124,14 +130,14 @@ export function LayoutControls({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
-            Mlalo
+            {t.layout.horizontal}
           </label>
           <div className="flex items-center gap-0.5 rounded-lg bg-[var(--surface-subtle)] p-1">
             {(
               [
-                { v: "left", label: "Kushoto", Icon: AlignStartHorizontal },
-                { v: "center", label: "Katikati", Icon: AlignCenterHorizontal },
-                { v: "right", label: "Kulia", Icon: AlignEndHorizontal },
+                { v: "left", label: t.layout.left, Icon: AlignStartHorizontal },
+                { v: "center", label: t.layout.center, Icon: AlignCenterHorizontal },
+                { v: "right", label: t.layout.right, Icon: AlignEndHorizontal },
               ] as Array<{ v: HorizontalAlign; label: string; Icon: typeof AlignStartHorizontal }>
             ).map(({ v, label, Icon }) => (
               <button
@@ -150,14 +156,14 @@ export function LayoutControls({
 
         <div>
           <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
-            Wima
+            {t.layout.vertical}
           </label>
           <div className="flex items-center gap-0.5 rounded-lg bg-[var(--surface-subtle)] p-1">
             {(
               [
-                { v: "top", label: "Juu", Icon: AlignStartVertical },
-                { v: "middle", label: "Kati", Icon: AlignCenterVertical },
-                { v: "bottom", label: "Chini", Icon: AlignEndVertical },
+                { v: "top", label: t.layout.top, Icon: AlignStartVertical },
+                { v: "middle", label: t.layout.middle, Icon: AlignCenterVertical },
+                { v: "bottom", label: t.layout.bottom, Icon: AlignEndVertical },
               ] as Array<{ v: VerticalAlign; label: string; Icon: typeof AlignStartVertical }>
             ).map(({ v, label, Icon }) => (
               <button
@@ -178,15 +184,15 @@ export function LayoutControls({
       {/* Fit / Scale Mode */}
       <div>
         <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
-          Ukubwa ndani ya ukurasa
+          {t.layout.fitLabel}
         </label>
         <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-[var(--surface-subtle)] p-1">
           {(
             [
-              { v: "fit", label: "Toshea" },
-              { v: "fill", label: "Jaza/Kata" },
-              { v: "stretch", label: "Vuta" },
-              { v: "original", label: "Asili" },
+              { v: "fit", label: t.layout.fit },
+              { v: "fill", label: t.layout.fill },
+              { v: "stretch", label: t.layout.stretch },
+              { v: "original", label: t.layout.original },
             ] as Array<{ v: FitMode; label: string }>
           ).map(({ v, label }) => (
             <button
@@ -195,7 +201,7 @@ export function LayoutControls({
               onClick={() => onUpdateLayout({ fitMode: v })}
               className={btnCls(effective.fitMode === v)}
             >
-              {label}
+              <span className="truncate">{label}</span>
             </button>
           ))}
         </div>
@@ -205,14 +211,14 @@ export function LayoutControls({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
-            Saizi ya ukurasa
+            {t.layout.pageSize}
           </label>
           <div className="flex items-center gap-0.5 rounded-lg bg-[var(--surface-subtle)] p-1">
             {(
               [
                 { v: "a4", label: "A4" },
                 { v: "letter", label: "Letter" },
-                { v: "auto", label: "Oto" },
+                { v: "auto", label: t.layout.auto },
               ] as Array<{ v: PageSize; label: string }>
             ).map(({ v, label }) => (
               <button
@@ -229,14 +235,14 @@ export function LayoutControls({
 
         <div>
           <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
-            Mwelekeo
+            {t.layout.orientation}
           </label>
           <div className="flex items-center gap-0.5 rounded-lg bg-[var(--surface-subtle)] p-1">
             {(
               [
-                { v: "portrait", label: "Wima" },
-                { v: "landscape", label: "Mlalo" },
-                { v: "auto", label: "Oto" },
+                { v: "portrait", label: t.layout.portrait },
+                { v: "landscape", label: t.layout.landscape },
+                { v: "auto", label: t.layout.auto },
               ] as Array<{ v: PageOrientation; label: string }>
             ).map(({ v, label }) => (
               <button
@@ -245,7 +251,7 @@ export function LayoutControls({
                 onClick={() => onUpdateLayout({ orientation: v })}
                 className={btnCls(effective.orientation === v)}
               >
-                {label}
+                <span className="truncate">{label}</span>
               </button>
             ))}
           </div>
@@ -256,7 +262,7 @@ export function LayoutControls({
       <div>
         <div className="mb-1.5 flex items-center justify-between">
           <label className="text-xs font-medium text-[var(--ink-secondary)]">
-            Mzunguko
+            {t.layout.rotation}
           </label>
           <button
             type="button"
@@ -265,10 +271,10 @@ export function LayoutControls({
                 rotation: (((effective.rotation + 90) % 360) as RotationDeg),
               })
             }
-            className="inline-flex items-center gap-1 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink)] whitespace-nowrap"
+            className="inline-flex items-center gap-1 text-xs text-[var(--ink-secondary)] hover:text-[var(--ink)] whitespace-nowrap transition-colors"
           >
             <RotateCw className="h-3 w-3" aria-hidden="true" />
-            <span>Zungusha 90°</span>
+            <span>{t.layout.rotate90}</span>
           </button>
         </div>
         <div className="grid grid-cols-4 gap-0.5 rounded-lg bg-[var(--surface-subtle)] p-1">
@@ -292,7 +298,7 @@ export function LayoutControls({
             htmlFor="margin-slider"
             className="text-xs font-medium text-[var(--ink-secondary)]"
           >
-            Pambizo (Margins)
+            {t.layout.margins}
           </label>
           <span className="font-mono text-xs text-[var(--ink-muted)] tabular-nums">
             {effective.marginPt} pt
@@ -313,17 +319,17 @@ export function LayoutControls({
       {/* Page background color */}
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-[var(--ink-secondary)]">
-          Rangi ya ukurasa
+          {t.layout.pageColor}
         </span>
         <div className="flex items-center gap-2">
-          {BG_SWATCHES.map((swatch) => (
+          {bgSwatches.map((swatch) => (
             <button
               key={swatch.color}
               type="button"
               title={swatch.label}
-              aria-label={`Rangi ${swatch.label}`}
+              aria-label={swatch.label}
               onClick={() => onBackgroundColorChange(swatch.color)}
-              className={`h-6 w-6 rounded-full border transition-transform ${
+              className={`h-6 w-6 rounded-full border transition-transform duration-150 ${
                 backgroundColor.toLowerCase() === swatch.color
                   ? "border-[var(--ink)] scale-110 ring-2 ring-[var(--ink)]/20"
                   : "border-[var(--border-strong)] hover:scale-105"

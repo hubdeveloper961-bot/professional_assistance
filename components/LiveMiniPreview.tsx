@@ -1,6 +1,8 @@
 "use client";
 
+import { motion } from "framer-motion";
 import type { LayoutConfig, QueueItem } from "@/lib/types";
+import type { Translations } from "@/lib/i18n";
 import { computePageDimensions } from "@/lib/pdfEngine";
 
 interface LiveMiniPreviewProps {
@@ -9,6 +11,7 @@ interface LiveMiniPreviewProps {
   itemIndex: number;
   backgroundColor: string;
   scopeLabel: string;
+  t: Translations;
 }
 
 export function LiveMiniPreview({
@@ -17,13 +20,13 @@ export function LiveMiniPreview({
   itemIndex,
   backgroundColor,
   scopeLabel,
+  t,
 }: LiveMiniPreviewProps) {
   const dims = computePageDimensions(layout, item?.width, item?.height);
   const ratio = dims.width / dims.height;
 
-  // Compute display box dimensions inside a 210x210 stage
-  const maxStageW = 200;
-  const maxStageH = 190;
+  const maxStageW = 212;
+  const maxStageH = 192;
   let pageW = maxStageW;
   let pageH = maxStageW / ratio;
   if (pageH > maxStageH) {
@@ -73,18 +76,17 @@ export function LiveMiniPreview({
 
   const orientationLabel =
     layout.orientation === "landscape"
-      ? "Mlalo"
+      ? t.layout.landscape
       : layout.orientation === "auto"
-      ? "Otomatiki"
-      : "Wima";
+      ? t.layout.auto
+      : t.layout.portrait;
   const pageSizeLabel =
     layout.pageSize === "letter"
       ? "Letter"
       : layout.pageSize === "auto"
-      ? "Otomatiki"
+      ? t.layout.auto
       : "A4";
 
-  // Rotation preview adjustments inside the safe inner area
   const rot = layout.rotation;
   const isSwapped = rot === 90 || rot === 270;
 
@@ -92,7 +94,7 @@ export function LiveMiniPreview({
     <div className="flex flex-col items-center">
       <div className="flex w-full items-center justify-between gap-2 pb-2.5">
         <span className="text-xs font-medium text-[var(--ink-secondary)]">
-          Hakikisho la ukurasa
+          {t.layout.previewLabel}
         </span>
         <span className="text-xs text-[var(--ink-muted)] truncate">
           {scopeLabel}
@@ -100,16 +102,17 @@ export function LiveMiniPreview({
         </span>
       </div>
 
-      <div className="flex h-[220px] w-full items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3">
-        <div
-          className="relative overflow-hidden shadow-sm border border-[var(--border-strong)]/60 transition-[width,height] duration-150"
+      <div className="flex h-[222px] w-full items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3">
+        <motion.div
+          layout
+          transition={{ type: "spring", stiffness: 360, damping: 32 }}
+          className="relative overflow-hidden shadow-[0_8px_24px_-12px_rgba(0,0,0,0.22)] border border-[var(--border-strong)]"
           style={{
             width: `${Math.round(pageW)}px`,
             height: `${Math.round(pageH)}px`,
             backgroundColor: backgroundColor || "#ffffff",
           }}
         >
-          {/* Margin inner box */}
           <div
             className="absolute inset-0 flex overflow-hidden"
             style={{
@@ -153,6 +156,7 @@ export function LiveMiniPreview({
                         ? `rotate(${rot}deg)${isSwapped && layout.fitMode === "fit" ? " scale(0.76)" : ""}`
                         : undefined,
                       transformOrigin: "center center",
+                      transition: "transform 220ms cubic-bezier(0.16, 1, 0.3, 1)",
                     }}
                   />
                 </div>
@@ -178,24 +182,19 @@ export function LiveMiniPreview({
                   className="flex h-1/2 w-2/3 flex-col items-center justify-center rounded-[3px] border border-zinc-400/50 bg-zinc-200/70 text-[10px] font-medium text-zinc-600"
                   style={{
                     transform: rot ? `rotate(${rot}deg)` : undefined,
+                    transition: "transform 220ms cubic-bezier(0.16, 1, 0.3, 1)",
                   }}
                 >
-                  {layout.fitMode === "stretch"
-                    ? "Vuta"
-                    : layout.fitMode === "fill"
-                    ? "Jaza"
-                    : layout.fitMode === "original"
-                    ? "Asili"
-                    : "Picha"}
+                  {t.layout.previewPlaceholder(layout.fitMode)}
                 </div>
               )}
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
 
       <p className="mt-2.5 text-center font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
-        {pageSizeLabel} · {orientationLabel} · Pambizo {layout.marginPt}pt · {layout.rotation}°
+        {pageSizeLabel} · {orientationLabel} · {t.layout.margins} {layout.marginPt}pt · {layout.rotation}°
       </p>
     </div>
   );

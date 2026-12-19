@@ -149,9 +149,9 @@ export function loadImageDimensions(url: string): Promise<{ width: number; heigh
   });
 }
 
-export function formatTimeShort(timestamp: number): string {
+export function formatTimeShort(timestamp: number, intlLocale = "sw-TZ"): string {
   try {
-    return new Intl.DateTimeFormat("sw-TZ", {
+    return new Intl.DateTimeFormat(intlLocale, {
       hour: "2-digit",
       minute: "2-digit",
     }).format(new Date(timestamp));

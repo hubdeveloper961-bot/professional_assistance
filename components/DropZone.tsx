@@ -1,21 +1,23 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { motion } from "framer-motion";
 import { Upload } from "lucide-react";
 import type { ToolId } from "@/lib/types";
-import { TOOL_SEO } from "@/lib/seo";
+import type { Translations } from "@/lib/i18n";
 import { getAcceptString } from "@/lib/utils";
 
 interface DropZoneProps {
   tool: ToolId;
   compact?: boolean;
   onFilesAdded: (files: FileList | File[]) => void;
+  t: Translations;
 }
 
-export function DropZone({ tool, compact = false, onFilesAdded }: DropZoneProps) {
+export function DropZone({ tool, compact = false, onFilesAdded, t }: DropZoneProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
-  const meta = TOOL_SEO[tool];
+  const meta = t.tools[tool];
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -46,10 +48,13 @@ export function DropZone({ tool, compact = false, onFilesAdded }: DropZoneProps)
   };
 
   return (
-    <div
+    <motion.div
       role="button"
       tabIndex={0}
-      aria-label="Pakia faili kwa kuvuta na kudondosha au kubonyeza"
+      aria-label={t.dropzone.aria}
+      whileTap={{ scale: 0.994 }}
+      animate={{ scale: dragging ? 1.008 : 1 }}
+      transition={{ type: "spring", stiffness: 420, damping: 32 }}
       onClick={() => inputRef.current?.click()}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -60,12 +65,12 @@ export function DropZone({ tool, compact = false, onFilesAdded }: DropZoneProps)
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`group relative flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
-        compact ? "px-6 py-6" : "px-6 py-14 sm:py-16"
+      className={`group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
+        compact ? "px-5 py-6 sm:px-6" : "px-6 py-14 sm:py-18"
       } ${
         dragging
-          ? "border-[var(--ink)] bg-[var(--surface-subtle)]"
-          : "border-[var(--border-strong)] bg-[var(--surface)] hover:border-[var(--ink)]"
+          ? "border-[var(--ink)] bg-[var(--surface-subtle)] shadow-[var(--elevation-lift)]"
+          : "border-[var(--border-strong)] bg-[var(--surface)]/90 shadow-[var(--elevation-soft)] hover:border-[var(--ink)] hover:bg-[var(--surface)]"
       }`}
     >
       <input
@@ -76,32 +81,34 @@ export function DropZone({ tool, compact = false, onFilesAdded }: DropZoneProps)
         onChange={handleChange}
         className="sr-only"
       />
-      <div
-        className={`flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink)] transition-transform duration-150 group-hover:-translate-y-0.5 ${
-          compact ? "mb-2.5 h-9 w-9" : "mb-4 h-11 w-11"
+      <motion.div
+        animate={{ y: dragging ? -4 : 0 }}
+        transition={{ type: "spring", stiffness: 480, damping: 28 }}
+        className={`flex items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink)] transition-transform duration-200 group-hover:-translate-y-0.5 ${
+          compact ? "mb-2.5 h-9 w-9" : "mb-4 h-12 w-12"
         }`}
       >
         <Upload className={compact ? "h-4 w-4" : "h-5 w-5"} aria-hidden="true" />
-      </div>
+      </motion.div>
       <p
-        className={`font-display font-medium text-[var(--ink)] ${
-          compact ? "text-sm" : "text-base"
+        className={`font-display font-medium tracking-tight text-[var(--ink)] ${
+          compact ? "text-sm" : "text-[15px] sm:text-base"
         }`}
       >
         {dragging
-          ? "Achilia faili zako hapa"
+          ? t.dropzone.dragging
           : compact
-          ? "Ongeza faili zaidi kwa kuvuta au kubonyeza"
-          : "Vuta na udondoshe faili hapa, au bonyeza kuchagua"}
+          ? t.dropzone.compactPrompt
+          : t.dropzone.prompt}
       </p>
-      <p className="mt-1.5 text-xs text-[var(--ink-muted)] tracking-wide">
+      <p className="mt-1.5 font-mono text-[11px] text-[var(--ink-muted)] tracking-wide">
         {meta.acceptedHint}
       </p>
       {!compact && (
-        <p className="mt-3 text-xs text-[var(--ink-secondary)]">
-          Unaweza kuchagua faili nyingi kwa pamoja na kupanga mpangilio wake baadaye.
+        <p className="mt-3 max-w-md text-xs leading-relaxed text-[var(--ink-secondary)]">
+          {t.dropzone.hint}
         </p>
       )}
-    </div>
+    </motion.div>
   );
 }

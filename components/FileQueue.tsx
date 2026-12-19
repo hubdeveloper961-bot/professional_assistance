@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDown,
   ArrowUp,
@@ -15,7 +16,8 @@ import {
   X,
 } from "lucide-react";
 import type { QueueItem } from "@/lib/types";
-import { calcSavedPercent, formatBytes, kindLabelSwahili } from "@/lib/utils";
+import type { Translations } from "@/lib/i18n";
+import { calcSavedPercent, formatBytes } from "@/lib/utils";
 
 export type SortMode = "name-asc" | "name-desc" | "size-asc" | "size-desc" | "newest";
 
@@ -31,12 +33,15 @@ interface FileQueueProps {
   onEditFileLayout?: (id: string) => void;
   showLayoutAction?: boolean;
   disabled?: boolean;
+  t: Translations;
 }
+
+const ROW_SPRING = { type: "spring" as const, stiffness: 460, damping: 36, mass: 0.75 };
 
 function FileGlyph({ item }: { item: QueueItem }) {
   if (item.kind === "image" && item.previewUrl) {
     return (
-      <div className="transparency-grid relative h-11 w-11 shrink-0 overflow-hidden rounded-md border border-[var(--border-hairline)]">
+      <div className="transparency-grid relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-[var(--border-hairline)]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={item.previewUrl}
@@ -55,7 +60,7 @@ function FileGlyph({ item }: { item: QueueItem }) {
   else if (item.kind === "docx") Icon = FileSpreadsheet;
 
   return (
-    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
+    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
       <Icon className="h-4.5 w-4.5" aria-hidden="true" />
     </div>
   );
@@ -73,6 +78,7 @@ export function FileQueue({
   onEditFileLayout,
   showLayoutAction = false,
   disabled = false,
+  t,
 }: FileQueueProps) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
@@ -91,12 +97,12 @@ export function FileQueue({
   };
 
   return (
-    <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] overflow-hidden">
+    <div className="surface-luxury rounded-2xl overflow-hidden">
       {/* Queue header toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2 text-xs">
           <span className="font-medium text-[var(--ink)] tabular-nums">
-            Faili {items.length}
+            {t.queue.filesCount(items.length)}
           </span>
           <span aria-hidden="true" className="text-[var(--ink-muted)]">·</span>
           <span className="text-[var(--ink-muted)] font-mono tabular-nums">
@@ -104,9 +110,9 @@ export function FileQueue({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <label htmlFor="queue-sort" className="sr-only">
-            Panga orodha
+            {t.queue.sortAria}
           </label>
           <select
             id="queue-sort"
@@ -117,243 +123,265 @@ export function FileQueue({
               if (val) onSort(val);
               e.target.value = "";
             }}
-            className="h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--canvas)] px-2.5 text-xs text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] disabled:opacity-50"
+            className="h-8 rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-2.5 text-xs text-[var(--ink)] transition-colors hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] disabled:opacity-50"
           >
             <option value="" disabled>
-              Panga kwa...
+              {t.queue.sortPlaceholder}
             </option>
-            <option value="name-asc">Jina (A–Z)</option>
-            <option value="name-desc">Jina (Z–A)</option>
-            <option value="size-asc">Ndogo kwanza</option>
-            <option value="size-desc">Kubwa kwanza</option>
-            <option value="newest">Mpya kwanza</option>
+            <option value="name-asc">{t.queue.sortNameAsc}</option>
+            <option value="name-desc">{t.queue.sortNameDesc}</option>
+            <option value="size-asc">{t.queue.sortSizeAsc}</option>
+            <option value="size-desc">{t.queue.sortSizeDesc}</option>
+            <option value="newest">{t.queue.sortNewest}</option>
           </select>
 
           <button
             type="button"
             disabled={disabled}
             onClick={onClearAll}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[var(--border-hairline)] px-2.5 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink)] whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] px-2.5 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink)] whitespace-nowrap shrink-0 disabled:opacity-50"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Futa yote</span>
+            <span>{t.queue.clearAll}</span>
           </button>
         </div>
       </div>
 
-      {/* Queue rows separated by clean hairline dividers */}
+      {/* Animated queue rows separated by 1px hairline dividers */}
       <ul className="divide-y divide-[var(--border-hairline)]" role="list">
-        {items.map((item, idx) => {
-          const isSelected = item.id === selectedId;
-          const isOver = overIndex === idx && dragIndex !== null && dragIndex !== idx;
-          const hasOverride =
-            Boolean(item.layoutOverride && Object.keys(item.layoutOverride).length > 0);
-          const savedPct =
-            typeof item.resultSize === "number"
-              ? calcSavedPercent(item.size, item.resultSize)
-              : null;
+        <AnimatePresence initial={false}>
+          {items.map((item, idx) => {
+            const isSelected = item.id === selectedId;
+            const isOver = overIndex === idx && dragIndex !== null && dragIndex !== idx;
+            const hasOverride = Boolean(
+              item.layoutOverride && Object.keys(item.layoutOverride).length > 0
+            );
+            const savedPct =
+              typeof item.resultSize === "number"
+                ? calcSavedPercent(item.size, item.resultSize)
+                : null;
+            const loadingDims = item.kind === "image" && (!item.width || !item.height);
 
-          return (
-            <li
-              key={item.id}
-              draggable={!disabled}
-              onDragStart={(e) => {
-                setDragIndex(idx);
-                e.dataTransfer.effectAllowed = "move";
-                e.dataTransfer.setData("text/plain", String(idx));
-              }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.dataTransfer.dropEffect = "move";
-                if (overIndex !== idx) setOverIndex(idx);
-              }}
-              onDragLeave={() => {
-                if (overIndex === idx) setOverIndex(null);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                const from = dragIndex ?? parseInt(e.dataTransfer.getData("text/plain"), 10);
-                setDragIndex(null);
-                setOverIndex(null);
-                if (Number.isFinite(from) && from !== idx) {
-                  onReorder(from, idx);
-                }
-              }}
-              onDragEnd={() => {
-                setDragIndex(null);
-                setOverIndex(null);
-              }}
-              onClick={() => onSelect(item.id)}
-              className={`group flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between transition-colors cursor-pointer ${
-                isSelected ? "bg-[var(--surface-subtle)]/90" : "hover:bg-[var(--surface-subtle)]/50"
-              } ${isOver ? "ring-1 ring-inset ring-[var(--ink)]" : ""} ${
-                dragIndex === idx ? "opacity-50" : ""
-              }`}
-            >
-              {/* Left cluster: Drag handle + editable order # + thumb + metadata */}
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <span
-                  aria-hidden="true"
-                  className="hidden sm:inline-flex cursor-grab active:cursor-grabbing text-[var(--ink-muted)] hover:text-[var(--ink)]"
-                  title="Vuta kupanga upya"
-                >
-                  <GripVertical className="h-4 w-4" />
-                </span>
-
-                <input
-                  type="number"
-                  min={1}
-                  max={items.length}
-                  disabled={disabled}
-                  aria-label={`Namba ya mpangilio ya ${item.name}`}
-                  value={
-                    editingOrder && editingOrder.id === item.id
-                      ? editingOrder.value
-                      : String(idx + 1)
+            return (
+              <motion.li
+                key={item.id}
+                layout="position"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: dragIndex === idx ? 0.45 : 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                transition={ROW_SPRING}
+                draggable={!disabled}
+                onDragStart={(e) => {
+                  const ev = e as unknown as React.DragEvent;
+                  setDragIndex(idx);
+                  if (ev.dataTransfer) {
+                    ev.dataTransfer.effectAllowed = "move";
+                    ev.dataTransfer.setData("text/plain", String(idx));
                   }
-                  onClick={(e) => e.stopPropagation()}
-                  onFocus={() => setEditingOrder({ id: item.id, value: String(idx + 1) })}
-                  onChange={(e) => setEditingOrder({ id: item.id, value: e.target.value })}
-                  onBlur={(e) => commitOrderNumber(idx, e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      (e.target as HTMLInputElement).blur();
-                    } else if (e.key === "Escape") {
-                      setEditingOrder(null);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+                  if (overIndex !== idx) setOverIndex(idx);
+                }}
+                onDragLeave={() => {
+                  if (overIndex === idx) setOverIndex(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const from =
+                    dragIndex ?? parseInt(e.dataTransfer?.getData("text/plain") || "", 10);
+                  setDragIndex(null);
+                  setOverIndex(null);
+                  if (Number.isFinite(from) && from !== idx) {
+                    onReorder(from, idx);
+                  }
+                }}
+                onDragEnd={() => {
+                  setDragIndex(null);
+                  setOverIndex(null);
+                }}
+                onClick={() => onSelect(item.id)}
+                className={`group flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5 transition-colors cursor-pointer ${
+                  isSelected
+                    ? "bg-[var(--surface-subtle)]/85"
+                    : "hover:bg-[var(--surface-subtle)]/45"
+                } ${isOver ? "ring-1 ring-inset ring-[var(--ink)]" : ""}`}
+              >
+                {/* Left cluster: Drag handle + editable order # + thumb + metadata */}
+                <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-8 w-5 items-center justify-center cursor-grab active:cursor-grabbing text-[var(--ink-muted)] hover:text-[var(--ink)] touch-none shrink-0"
+                    title={t.queue.dragTitle}
+                  >
+                    <GripVertical className="h-4 w-4" />
+                  </span>
+
+                  <input
+                    type="number"
+                    min={1}
+                    max={items.length}
+                    disabled={disabled}
+                    aria-label={t.queue.orderAria(item.name)}
+                    value={
+                      editingOrder && editingOrder.id === item.id
+                        ? editingOrder.value
+                        : String(idx + 1)
                     }
-                  }}
-                  className="h-7 w-11 shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--canvas)] text-center font-mono text-xs font-medium text-[var(--ink)] tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
-                />
+                    onClick={(e) => e.stopPropagation()}
+                    onFocus={() => setEditingOrder({ id: item.id, value: String(idx + 1) })}
+                    onChange={(e) => setEditingOrder({ id: item.id, value: e.target.value })}
+                    onBlur={(e) => commitOrderNumber(idx, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        (e.target as HTMLInputElement).blur();
+                      } else if (e.key === "Escape") {
+                        setEditingOrder(null);
+                      }
+                    }}
+                    className="h-8 w-11 shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--canvas)] text-center font-mono text-xs font-medium text-[var(--ink)] tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
+                  />
 
-                <FileGlyph item={item} />
+                  <FileGlyph item={item} />
 
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-[var(--ink)]">
-                    {item.name}
-                  </p>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--ink-muted)]">
-                    <span>{kindLabelSwahili(item.kind, item.ext)}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">{formatBytes(item.size)}</span>
-                    {item.width && item.height ? (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">
-                          {item.width}×{item.height}
-                        </span>
-                      </>
-                    ) : null}
-                    {idx === 0 && items.length > 1 ? (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-medium text-[var(--ink)]">Inaanza kwanza</span>
-                      </>
-                    ) : null}
-                    {hasOverride && showLayoutAction ? (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-[var(--ink-secondary)]">Mpangilio binafsi</span>
-                      </>
-                    ) : null}
-                    {typeof item.resultSize === "number" && savedPct !== null ? (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span
-                          className={`font-mono tabular-nums font-medium ${
-                            savedPct > 0
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-[var(--ink-secondary)]"
-                          }`}
-                        >
-                          → {formatBytes(item.resultSize)}
-                          {savedPct > 0 ? ` (-${savedPct}%)` : ""}
-                        </span>
-                      </>
-                    ) : null}
-                    {item.status === "processing" ? (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-[var(--ink)]">Inachakatwa…</span>
-                      </>
-                    ) : null}
-                    {item.status === "error" && item.errorMessage ? (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-red-600 dark:text-red-400">
-                          {item.errorMessage}
-                        </span>
-                      </>
-                    ) : null}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-[var(--ink)]">
+                      {item.name}
+                    </p>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--ink-muted)]">
+                      <span>{t.queue.kindLabel(item.kind, item.ext)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">{formatBytes(item.size)}</span>
+                      {loadingDims ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="shimmer-bar inline-block h-3 w-14 rounded align-middle" />
+                        </>
+                      ) : item.width && item.height ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">
+                            {item.width}×{item.height}
+                          </span>
+                        </>
+                      ) : null}
+                      {idx === 0 && items.length > 1 ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-medium text-[var(--ink)]">
+                            {t.queue.startsFirst}
+                          </span>
+                        </>
+                      ) : null}
+                      {hasOverride && showLayoutAction ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[var(--ink-secondary)]">
+                            {t.queue.customLayout}
+                          </span>
+                        </>
+                      ) : null}
+                      {typeof item.resultSize === "number" && savedPct !== null ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span
+                            className={`font-mono tabular-nums font-medium ${
+                              savedPct > 0
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-[var(--ink-secondary)]"
+                            }`}
+                          >
+                            → {formatBytes(item.resultSize)}
+                            {savedPct > 0 ? ` (-${savedPct}%)` : ""}
+                          </span>
+                        </>
+                      ) : null}
+                      {item.status === "processing" ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[var(--ink)]">{t.queue.processing}</span>
+                        </>
+                      ) : null}
+                      {item.status === "error" && item.errorMessage ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-red-600 dark:text-red-400">
+                            {item.errorMessage}
+                          </span>
+                        </>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Right cluster: reorder & utility actions */}
-              <div
-                className="flex items-center justify-end gap-1 shrink-0"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {showLayoutAction && onEditFileLayout && (
+                {/* Right cluster: touch-friendly reorder & utility actions */}
+                <div
+                  className="flex items-center justify-end gap-1 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {showLayoutAction && onEditFileLayout && (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => onEditFileLayout(item.id)}
+                      className="h-8 rounded-md px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface)] hover:text-[var(--ink)] whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      {t.queue.layoutBtn}
+                    </button>
+                  )}
+
+                  {idx > 0 && (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      title={t.queue.setFirstTitle}
+                      aria-label={t.queue.setFirstTitle}
+                      onClick={() => onMoveToFirst(idx)}
+                      className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface)] hover:text-[var(--ink)] whitespace-nowrap shrink-0 transition-colors disabled:opacity-40"
+                    >
+                      <ArrowUpToLine className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="hidden lg:inline">{t.queue.setFirstShort}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={disabled || idx === 0}
+                    title={t.queue.moveUpTitle}
+                    aria-label={t.queue.moveUpTitle}
+                    onClick={() => onReorder(idx, idx - 1)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--surface)] hover:text-[var(--ink)] transition-colors disabled:opacity-30"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={disabled || idx === items.length - 1}
+                    title={t.queue.moveDownTitle}
+                    aria-label={t.queue.moveDownTitle}
+                    onClick={() => onReorder(idx, idx + 1)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--surface)] hover:text-[var(--ink)] transition-colors disabled:opacity-30"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+
                   <button
                     type="button"
                     disabled={disabled}
-                    onClick={() => onEditFileLayout(item.id)}
-                    className="h-7 rounded-md px-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface)] hover:text-[var(--ink)] whitespace-nowrap shrink-0"
+                    title={t.queue.removeTitle}
+                    aria-label={t.queue.removeTitle}
+                    onClick={() => onRemove(item.id)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-red-600 dark:hover:text-red-400 transition-colors disabled:opacity-30"
                   >
-                    Mpangilio
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
-                )}
-
-                {idx > 0 && (
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    title="Weka #1 (ianze kwanza)"
-                    aria-label={`Weka ${item.name} ianze kwanza`}
-                    onClick={() => onMoveToFirst(idx)}
-                    className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface)] hover:text-[var(--ink)] whitespace-nowrap shrink-0 disabled:opacity-40"
-                  >
-                    <ArrowUpToLine className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="hidden lg:inline">Weka #1</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  disabled={disabled || idx === 0}
-                  title="Sogeza juu"
-                  aria-label={`Sogeza ${item.name} juu`}
-                  onClick={() => onReorder(idx, idx - 1)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:opacity-30"
-                >
-                  <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-
-                <button
-                  type="button"
-                  disabled={disabled || idx === items.length - 1}
-                  title="Sogeza chini"
-                  aria-label={`Sogeza ${item.name} chini`}
-                  onClick={() => onReorder(idx, idx + 1)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:opacity-30"
-                >
-                  <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-
-                <button
-                  type="button"
-                  disabled={disabled}
-                  title="Ondoa faili"
-                  aria-label={`Ondoa ${item.name}`}
-                  onClick={() => onRemove(item.id)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-red-600 dark:hover:text-red-400 disabled:opacity-30"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </li>
-          );
-        })}
+                </div>
+              </motion.li>
+            );
+          })}
+        </AnimatePresence>
       </ul>
     </div>
   );
