@@ -96,7 +96,14 @@ export function isFileAcceptedForTool(kind: SupportedFileKind, tool: ToolId): bo
   if (tool === "pdf") {
     return ["image", "docx", "pptx", "txt", "html"].includes(kind);
   }
-  if (tool === "picha" || tool === "crop" || tool === "ocr" || tool === "bg") {
+  if (
+    tool === "picha" ||
+    tool === "crop" ||
+    tool === "ocr" ||
+    tool === "bg" ||
+    tool === "enhance" ||
+    tool === "print-grid"
+  ) {
     return kind === "image";
   }
   if (tool === "banana" || tool === "watermark") {
@@ -115,7 +122,14 @@ export function getAcceptString(tool: ToolId): string {
   if (tool === "pdf") {
     return ".jpg,.jpeg,.png,.webp,.docx,.pptx,.txt,.html,.htm,image/jpeg,image/png,image/webp,text/plain,text/html,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation";
   }
-  if (tool === "picha" || tool === "crop" || tool === "ocr" || tool === "bg") {
+  if (
+    tool === "picha" ||
+    tool === "crop" ||
+    tool === "ocr" ||
+    tool === "bg" ||
+    tool === "enhance" ||
+    tool === "print-grid"
+  ) {
     return ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
   }
   if (tool === "merge-split" || tool === "pdf-images") {

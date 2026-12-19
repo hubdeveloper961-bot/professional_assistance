@@ -6,7 +6,9 @@ export type ToolId =
   | "pdf-images"
   | "ocr"
   | "bg"
+  | "enhance"
   | "crop"
+  | "print-grid"
   | "watermark"
   | "media"
   | "qr";

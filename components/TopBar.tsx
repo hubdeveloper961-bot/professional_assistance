@@ -36,7 +36,7 @@ export function TopBar({
   };
 
   return (
-    <header className="surface-glass sticky top-0 z-40 w-full border-b border-[var(--border-hairline)]">
+    <header className="surface-glass sticky top-0 z-40 w-full border-b border-[var(--border-hairline)] print:hidden">
       <div className="mx-auto flex h-15 sm:h-16 max-w-[1220px] items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 lg:px-8">
         {/* Zone 1: Locked static NagaFile logo + single-line wordmark */}
         <a

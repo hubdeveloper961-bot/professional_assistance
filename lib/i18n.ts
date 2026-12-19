@@ -300,14 +300,34 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           "Kila ukurasa wa PDF unageuzwa kuwa picha safi ya JPG au PNG tayari kwa kushiriki.",
         acceptedHint: "PDF",
       },
-      crop: {
-        shortLabel: "Kata / Pima",
-        title: "NagaFile – Kata Picha na Pima Ukubwa (Pasipoti, Social, Web)",
+      enhance: {
+        shortLabel: "Usiku / Mwanga",
+        title: "NagaFile – Fufua Picha za Usiku na Okoa Maandishi",
         description:
-          "Kata picha kwa ukubwa wa Pasipoti/ID, Mitandao ya Kijamii, au Wavuti kwa hakikisho la papo hapo.",
-        heading: "Kata na pima picha",
+          "Boresha picha za giza na mwanga hafifu kwa shadow recovery, denoise, sharpening, na mode ya kuokoa maandishi hafifu kuwa safi.",
+        heading: "Fufua picha za usiku na maandishi",
         subtitle:
-          "Chagua ukubwa tayari (Pasipoti, Social, Web) au rekebisha kwa mkono na hakikisho la papo hapo.",
+          "Ondoa giza na chenga kwenye picha za usiku au okoa maandishi hafifu kuwa safi tayari kwa OCR.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      crop: {
+        shortLabel: "Pasipoti & Print",
+        title: "NagaFile – Studio ya Pasipoti (35×45mm, 2×2 in, 51×51mm) & Print",
+        description:
+          "Kata picha za pasipoti na ID kwa mwongozo wa uso, zungusha, boresha mwanga, na unda karatasi ya kuchapisha yenye nakala 4–12 (150/300 DPI).",
+        heading: "Studio ya pasipoti na uchapishaji",
+        subtitle:
+          "Kata vipimo vya pasipoti na uunde karatasi tayari kuchapisha (A4, Letter, 4R, 6R) au pakua PNG/PDF.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      "print-grid": {
+        shortLabel: "Grid Print",
+        title: "NagaFile – Mpangaji wa Gridi ya Picha na Kurasa Nyingi",
+        description:
+          "Panga picha nyingi kwenye gridi (1×2, 2×2, 2×3, 3×3, 3×4, au maalum) kwenye A4, Letter, Legal, 4R, au 6R na hamisha PDF au chapisha.",
+        heading: "Mpangaji wa gridi ya picha",
+        subtitle:
+          "Panga picha nyingi kwenye kurasa za gridi zenye mipaka, maelezo mafupi, na PDF tayari kuchapisha.",
         acceptedHint: "JPG · JPEG · PNG · WEBP",
       },
       watermark: {
@@ -734,14 +754,34 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           "Turn each page of your PDF into a high-resolution JPG or PNG image.",
         acceptedHint: "PDF",
       },
-      crop: {
-        shortLabel: "Crop & Resize",
-        title: "NagaFile – Smart Image Crop & Resize (Passport, Social, Web)",
+      enhance: {
+        shortLabel: "Night Enhance",
+        title: "NagaFile – Night & Low-Light Image Recovery + Text Rescue",
         description:
-          "Crop photos to Passport/ID, Social Square, Story, or Web presets with live zoom and pan preview.",
-        heading: "Crop & resize images",
+          "Recover dark photos with shadow lift, gamma, edge-preserving denoise, sharpening, and OCR-ready Document/Text Rescue.",
+        heading: "Night & low-light recovery",
         subtitle:
-          "Pick a ready-made preset (Passport, Social, Web) or fine-tune zoom and position live.",
+          "Lift shadows, cut low-light noise, sharpen details, or rescue faint document text for OCR.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      crop: {
+        shortLabel: "Passport Studio",
+        title: "NagaFile – Passport Photo & Print Studio (35×45mm, 2×2 in, 51×51mm)",
+        description:
+          "Crop to passport presets with head/eye guides, rotate, polish lighting, and print 4/6/8/12 copy sheets at 150 or 300 DPI.",
+        heading: "Passport photo & print studio",
+        subtitle:
+          "Align and polish ID photos, build cut-mark print sheets (A4, Letter, 4R, 6R), and print or export PNG/PDF.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      "print-grid": {
+        shortLabel: "Grid Print",
+        title: "NagaFile – Grid & Multi-Page Photo Print Planner",
+        description:
+          "Arrange multiple photos into customizable grids (1×2, 2×2, 2×3, 3×3, 3×4, custom) with multi-page overflow, captions, and PDF/print export.",
+        heading: "Grid & multi-page print planner",
+        subtitle:
+          "Lay out multiple photos across print-ready pages with borders, captions, page reordering, and PDF export.",
         acceptedHint: "JPG · JPEG · PNG · WEBP",
       },
       watermark: {
@@ -1168,14 +1208,34 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           "Transformez chaque page de votre PDF en image JPG ou PNG nette.",
         acceptedHint: "PDF",
       },
-      crop: {
-        shortLabel: "Recadrer",
-        title: "NagaFile – Recadrer et Redimensionner (Passeport, Social, Web)",
+      enhance: {
+        shortLabel: "Nuit / Clarté",
+        title: "NagaFile – Récupération Photo Nocturne & Texte (OCR)",
         description:
-          "Recadrez vos photos aux formats Passeport/ID, Réseaux Sociaux ou Web avec aperçu en direct.",
-        heading: "Recadrer et redimensionner",
+          "Récupérez les photos sombres : ombres, gamma, réduction de bruit, netteté et mode Document/Texte prêt pour l'OCR.",
+        heading: "Récupération nuit & basse lumière",
         subtitle:
-          "Choisissez un format prédéfini (Passeport, Social, Web) ou ajustez le cadrage manuellement.",
+          "Débouchez les ombres, réduisez le bruit nocturne ou rendez les textes sombres parfaitement lisibles.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      crop: {
+        shortLabel: "Studio Passeport",
+        title: "NagaFile – Studio Photo Passeport & Impression (35×45mm, 2×2 in, 51×51mm)",
+        description:
+          "Recadrez aux normes passeport avec repères visage, ajustez la lumière et imprimez des planches de 4 à 12 copies (150/300 DPI).",
+        heading: "Studio passeport et impression",
+        subtitle:
+          "Cadrez vos photos d'identité et générez des planches A4, Letter, 4R ou 6R prêtes à imprimer.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      "print-grid": {
+        shortLabel: "Grille Print",
+        title: "NagaFile – Planificateur de Grille Photo Multi-Pages",
+        description:
+          "Disposez plusieurs photos en grilles (1×2, 2×2, 2×3, 3×3, 3×4, perso) sur A4, Letter, Legal, 4R ou 6R avec export PDF.",
+        heading: "Planificateur de grille multi-pages",
+        subtitle:
+          "Assemblez vos photos sur plusieurs pages avec marges, bordures, légendes et export PDF ou impression.",
         acceptedHint: "JPG · JPEG · PNG · WEBP",
       },
       watermark: {

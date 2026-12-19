@@ -90,10 +90,12 @@ import { ProgressRing } from "./ProgressRing";
 import { CommandBar } from "./CommandBar";
 import { SmartInsightsBar } from "./SmartInsightsBar";
 import { QrStudio } from "./QrStudio";
-import { CropPreview } from "./CropPreview";
 import { OcrStudio } from "./OcrStudio";
 import { BackgroundStudio } from "./BackgroundStudio";
 import { MediaStudio } from "./MediaStudio";
+import { PassportStudio } from "./PassportStudio";
+import { GridPrintStudio } from "./GridPrintStudio";
+import { NightEnhanceStudio } from "./NightEnhanceStudio";
 import { NagaFileLogo } from "./NagaFileLogo";
 
 const TOOL_ORDER: ToolId[] = [
@@ -104,12 +106,14 @@ const TOOL_ORDER: ToolId[] = [
   "pdf-images",
   "ocr",
   "bg",
+  "enhance",
   "crop",
+  "print-grid",
   "watermark",
   "media",
   "qr",
 ];
-const STANDALONE_TOOLS = new Set<ToolId>(["qr", "ocr", "bg", "media"]);
+const STANDALONE_TOOLS = new Set<ToolId>(["qr", "ocr", "bg", "enhance", "crop", "print-grid", "media"]);
 const TAB_SPRING = { type: "spring" as const, stiffness: 500, damping: 38, mass: 0.7 };
 const SHEET_SPRING = { type: "spring" as const, stiffness: 380, damping: 36, mass: 0.85 };
 
@@ -149,7 +153,9 @@ const EMPTY_QUEUES: Record<ToolId, QueueItem[]> = {
   "pdf-images": [],
   ocr: [],
   bg: [],
+  enhance: [],
   crop: [],
+  "print-grid": [],
   watermark: [],
   media: [],
   qr: [],
@@ -163,7 +169,9 @@ const EMPTY_SELECTED: Record<ToolId, string | null> = {
   "pdf-images": null,
   ocr: null,
   bg: null,
+  enhance: null,
   crop: null,
+  "print-grid": null,
   watermark: null,
   media: null,
   qr: null,
@@ -2014,9 +2022,9 @@ export function NagaFileWorkspace() {
           t={t}
         />
 
-        <main className="mx-auto w-full max-w-[1220px] flex-1 px-4 pt-9 pb-28 sm:px-6 lg:px-8 lg:pt-14 lg:pb-20">
+        <main className="mx-auto w-full max-w-[1220px] flex-1 px-4 pt-9 pb-28 sm:px-6 lg:px-8 lg:pt-14 lg:pb-20 print:max-w-none print:p-0">
           {/* Editorial Hero Header */}
-          <section className="max-w-2xl min-h-[120px] sm:min-h-[132px]">
+          <section className="max-w-2xl min-h-[120px] sm:min-h-[132px] print:hidden">
             <p className="text-xs font-medium text-[var(--ink-muted)] tracking-wide">
               {t.hero.kicker}
             </p>
@@ -2039,8 +2047,8 @@ export function NagaFileWorkspace() {
           </section>
 
           {/* Workspace Toolbar */}
-          <section id="zana" aria-label={t.toolbar.sectionAria} className="mt-8 scroll-mt-20">
-            <div className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-4">
+          <section id="zana" aria-label={t.toolbar.sectionAria} className="mt-8 scroll-mt-20 print:mt-0">
+            <div className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-4 print:hidden">
               <div
                 role="tablist"
                 aria-label={t.toolbar.toolTabsAria}
@@ -2143,37 +2151,55 @@ export function NagaFileWorkspace() {
               </div>
             )}
 
-            {/* Standalone Mini-Studios */}
+            {/* Standalone Studios */}
             {activeTool === "qr" && (
-              <div className="mt-6">
+              <div className="mt-6 print:hidden">
                 <QrStudio extra={extra} onNotify={(msg) => setNotice({ kind: "success", text: msg })} />
               </div>
             )}
             {activeTool === "ocr" && (
-              <div className="mt-6">
+              <div className="mt-6 print:hidden">
                 <OcrStudio locale={locale} onNotify={(text, kind = "info") => setNotice({ kind, text })} />
               </div>
             )}
             {activeTool === "bg" && (
-              <div className="mt-6">
+              <div className="mt-6 print:hidden">
                 <BackgroundStudio locale={locale} onNotify={(text, kind = "info") => setNotice({ kind, text })} />
               </div>
             )}
+            {activeTool === "enhance" && (
+              <div className="mt-6 print:hidden">
+                <NightEnhanceStudio locale={locale} onNotify={(text, kind = "info") => setNotice({ kind, text })} />
+              </div>
+            )}
+            {activeTool === "crop" && (
+              <div className="mt-6 print:mt-0">
+                <PassportStudio
+                  locale={locale}
+                  autoDownload={autoDownload}
+                  onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                />
+              </div>
+            )}
+            {activeTool === "print-grid" && (
+              <div className="mt-6 print:mt-0">
+                <GridPrintStudio
+                  locale={locale}
+                  onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                />
+              </div>
+            )}
             {activeTool === "media" && (
-              <div className="mt-6">
+              <div className="mt-6 print:hidden">
                 <MediaStudio locale={locale} onNotify={(text, kind = "info") => setNotice({ kind, text })} />
               </div>
             )}
 
             {/* Standard 2-Column Queue Workspace */}
             {!isStandalone && (
-              <div className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+              <div className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-12 print:hidden">
                 <div className="min-w-0 space-y-5 lg:col-span-7 xl:col-span-8">
                   <DropZone tool={activeTool} compact={currentItems.length > 0} onFilesAdded={handleFilesAdded} t={t} />
-
-                  {activeTool === "crop" && (
-                    <CropPreview item={selectedItem} options={cropOptions} extra={extra} />
-                  )}
 
                   <SmartInsightsBar
                     suggestions={smartSuggestions}
@@ -2253,11 +2279,13 @@ export function NagaFileWorkspace() {
             </AnimatePresence>
           </section>
 
-          <HistoryPanel entries={history} onClearHistory={handleClearHistory} t={t} />
-          <SeoContentSection onSelectTool={handleSelectTool} t={t} />
+          <div className="print:hidden">
+            <HistoryPanel entries={history} onClearHistory={handleClearHistory} t={t} />
+            <SeoContentSection onSelectTool={handleSelectTool} t={t} />
+          </div>
         </main>
 
-        <footer className="border-t border-[var(--border-hairline)] bg-[var(--canvas)]">
+        <footer className="border-t border-[var(--border-hairline)] bg-[var(--canvas)] print:hidden">
           <div className="mx-auto flex max-w-[1220px] flex-col items-start justify-between gap-4 px-4 pt-8 pb-24 text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center sm:px-6 lg:px-8 lg:pb-8">
             <div className="flex flex-wrap items-center gap-2.5">
               <NagaFileLogo size={20} />
@@ -2277,7 +2305,7 @@ export function NagaFileWorkspace() {
         </footer>
 
         {!isStandalone && (
-          <div className="surface-glass fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-hairline)] px-4 py-2.5 lg:hidden">
+          <div className="surface-glass fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-hairline)] px-4 py-2.5 lg:hidden print:hidden">
             <div className="mx-auto flex max-w-[640px] items-center gap-2.5">
               <button
                 type="button"
