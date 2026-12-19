@@ -21,10 +21,9 @@ export const TOOL_SEO: Record<ToolId, ToolSeoMeta> = {
     shortLabel: "Geuza PDF",
     title: "NagaFile – Geuza Picha, Word, PPTX na TXT kuwa PDF",
     description:
-      "Geuza picha za JPG, PNG, WEBP, nyaraka za Word (.docx), PPTX, TXT na HTML kuwa PDF safi ndani ya kivinjari chako kwa mapendekezo ya akili na faragha.",
+      "Geuza picha za JPG, PNG, WEBP, nyaraka za Word (.docx), PPTX, TXT na HTML kuwa PDF safi ndani ya kivinjari chako.",
     heading: "Geuza faili kuwa PDF",
-    subtitle:
-      "Unganisha picha, nyaraka za Word, slaidi za PowerPoint, na maandishi kuwa PDF moja au tofauti kwa mpangilio wa akili bila kupakia kwenye seva.",
+    subtitle: "Unganisha picha, Word, PowerPoint, na maandishi kuwa PDF safi kwa mbofyo mmoja.",
     acceptedHint: "JPG · JPEG · PNG · WEBP · DOCX · PPTX · TXT · HTML",
   },
   picha: {
@@ -33,10 +32,9 @@ export const TOOL_SEO: Record<ToolId, ToolSeoMeta> = {
     shortLabel: "Badili Picha",
     title: "NagaFile – Badili Muundo wa Picha (JPG, PNG, WEBP)",
     description:
-      "Badilisha muundo wa picha nyingi kwa pamoja kati ya JPG, JPEG, PNG na WEBP ndani ya kivinjari chako na upakue faili moja au ZIP papo hapo.",
+      "Badilisha muundo wa picha nyingi kwa pamoja kati ya JPG, JPEG, PNG na WEBP ndani ya kivinjari chako.",
     heading: "Badili muundo wa picha",
-    subtitle:
-      "Badilisha picha nyingi kwa mpigo kati ya JPG, JPEG, PNG, na WEBP kwa ubora unaodhibiti mwenyewe na upakuaji wa haraka wa ZIP.",
+    subtitle: "Badilisha picha nyingi kati ya JPG, JPEG, PNG, na WEBP kwa ubora unaodhibiti.",
     acceptedHint: "JPG · JPEG · PNG · WEBP",
   },
   banana: {
@@ -45,11 +43,65 @@ export const TOOL_SEO: Record<ToolId, ToolSeoMeta> = {
     shortLabel: "Banana Faili",
     title: "NagaFile – Banana Picha na Punguza Ukubwa wa PDF",
     description:
-      "Punguza ukubwa wa picha na PDF kwa malengo maalum (barua pepe, wavuti, au uchapishaji) moja kwa moja kwenye kivinjari chako.",
+      "Punguza ukubwa wa picha na PDF kwa malengo tayari (Barua Pepe, Wavuti, Kuchapisha) moja kwa moja kwenye kivinjari.",
     heading: "Banana picha na PDF",
-    subtitle:
-      "Punguza ukubwa wa faili zako kwa malengo tayari ya ubanaji, dhibiti ubora na vipimo vya juu zaidi, na uone makadirio ya akiba papo hapo.",
+    subtitle: "Punguza ukubwa wa faili haraka bila kupoteza muonekano.",
     acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
+  },
+  "merge-split": {
+    id: "merge-split",
+    hash: "merge-split",
+    shortLabel: "Unganisha / Kata",
+    title: "NagaFile – Unganisha na Kata Kurasa za PDF",
+    description:
+      "Unganisha faili nyingi za PDF au toa kurasa maalum (k.m. 1-3, 5) ndani ya kivinjari chako bila kupakia kwenye seva.",
+    heading: "Unganisha au kata PDF",
+    subtitle: "Changanya PDF nyingi kuwa moja au chagua kurasa unazohitaji pekee.",
+    acceptedHint: "PDF",
+  },
+  "pdf-images": {
+    id: "pdf-images",
+    hash: "pdf-images",
+    shortLabel: "PDF → Picha",
+    title: "NagaFile – Geuza Kurasa za PDF kuwa Picha JPG / PNG",
+    description:
+      "Hamisha kurasa zote za PDF kuwa picha safi za JPG au PNG na upakue zote pamoja ndani ya ZIP.",
+    heading: "Geuza PDF kuwa picha",
+    subtitle: "Kila ukurasa wa PDF utageuzwa kuwa picha safi ya JPG au PNG.",
+    acceptedHint: "PDF",
+  },
+  crop: {
+    id: "crop",
+    hash: "crop",
+    shortLabel: "Kata / Pima",
+    title: "NagaFile – Kata Picha na Pima Ukubwa (Passport, Social, Web)",
+    description:
+      "Kata picha kwa ukubwa wa Pasipoti/ID, Mitandao ya Kijamii, au Wavuti kwa hakikisho la papo hapo.",
+    heading: "Kata na pima picha",
+    subtitle: "Chagua ukubwa tayari (Pasipoti, Social, Web) au kata kwa mkono.",
+    acceptedHint: "JPG · JPEG · PNG · WEBP",
+  },
+  watermark: {
+    id: "watermark",
+    hash: "watermark",
+    shortLabel: "Alama",
+    title: "NagaFile – Weka Alama au Logo kwenye PDF na Picha",
+    description:
+      "Weka muhuri wa maandishi au logo yako maalum kwenye PDF na picha kwa faragha kamili ndani ya kivinjari.",
+    heading: "Weka alama au logo",
+    subtitle: "Linda nyaraka na picha zako kwa muhuri wa maandishi au logo yako.",
+    acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
+  },
+  qr: {
+    id: "qr",
+    hash: "qr",
+    shortLabel: "QR Code",
+    title: "NagaFile – Tengeneza QR Code ya Binafsi (URL, WhatsApp, Wi-Fi, vCard)",
+    description:
+      "Tengeneza QR Code safi kwa tovuti, WhatsApp, Wi-Fi, kadi ya mawasiliano, au maandishi yenye logo yako na upakue PNG au SVG.",
+    heading: "Tengeneza QR Code",
+    subtitle: "Unda QR Code ya URL, WhatsApp, Wi-Fi, au kadi ya mawasiliano yenye logo yako.",
+    acceptedHint: "PNG · SVG",
   },
 };
 
@@ -62,32 +114,22 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Je, faili zangu zinatumwa kwenye seva yoyote?",
     answer:
-      "Hapana. Ubadilishaji, uchambuzi wa akili, na ubanaji wote unafanyika ndani ya kivinjari chako pekee. Faili zako haziondoki kwenye kifaa chako.",
+      "Hapana. Zana zote ikiwemo QR Code, PDF, picha, na ubanaji zinafanya kazi ndani ya kivinjari chako pekee.",
   },
   {
-    question: "Ninawezaje kuchagua picha au faili itakayoanza ya kwanza kwenye PDF?",
+    question: "Ninawezaje kuweka logo yangu mwenyewe kwenye NagaFile?",
     answer:
-      "Tumia mpini wa kuvuta na kudondosha (drag-and-drop), vitufe vya Juu/Chini, kitufe cha Weka #1, au andika namba ya mpangilio (1, 2, 3...) moja kwa moja kwenye kila safu.",
+      "Bonyeza alama ya logo iliyo kando ya jina la NagaFile juu ya ukurasa ili kupakia PNG, SVG, au WEBP yako, au weka njia ya faili kama /nagafile-logo.png.",
   },
   {
-    question: "Upau wa Amri za Haraka (Command Bar) unafanya kazi vipi?",
+    question: "Je, QR Code yenye logo inasomwa vizuri na simu?",
     answer:
-      "Andika au chagua amri fupi kama 'merge all as A4 center', 'compress under 500KB', au 'badili kuwa JPG' na NagaFile itasanidi zana na mipangilio papo hapo.",
+      "Ndiyo. NagaFile hupandisha kiwango cha kurekebisha makosa (Error Correction) kwenda H kiotomatiki kila unapoweka logo katikati.",
   },
   {
-    question: "Je, ubadilishaji wa PowerPoint (.pptx) kwenda PDF unafanya kazi vipi?",
+    question: "Tofauti kati ya Hali Rahisi (Simple) na Pro Controls ni nini?",
     answer:
-      "NagaFile husoma maandishi na picha zilizomo ndani ya slaidi za .pptx moja kwa moja kwenye kivinjari na kuziunda kuwa kurasa za PDF. Chati changamano au SmartArt zinaweza kuonekana zimerahisishwa.",
-  },
-  {
-    question: "Ni nini hutokea nikipakia faili nyingi au zenye mwelekeo mchanganyiko?",
-    answer:
-      "NagaFile hugundua picha za wima na mlalo, nakala, au faili tupu na kupendekeza mwelekeo wa otomatiki, pambizo safi, au kuondoa nakala kwa mbofyo mmoja.",
-  },
-  {
-    question: "Je, NagaFile inafanya kazi kwenye simu na kompyuta bila malipo?",
-    answer:
-      "Ndiyo. Inafanya kazi kwenye vivinjari vyote vya kisasa vya simu na kompyuta, bila matangazo na bila usajili.",
+      "Hali Rahisi inaficha chaguo za kitaalamu ili mtu yeyote aanze haraka kwa mbofyo mmoja. Pro Controls hufungua upau wa amri (⌘K), mpangilio wa kila faili, na udhibiti wa kina.",
   },
 ];
 
@@ -109,12 +151,13 @@ export function buildJsonLd() {
         priceCurrency: "USD",
       },
       featureList: [
-        "Smart file detection and auto-routing",
-        "Natural-language quick command bar",
-        "Mixed orientation, duplicate, and corrupt file diagnostics",
-        "Smart compression presets and target-size compression",
+        "Custom brand logo slot and subtle export watermarking",
+        "Personal QR Code generator (URL, WhatsApp, Wi-Fi, vCard, Text) with center logo",
+        "PDF Merge and page-range Split",
+        "PDF pages to JPG/PNG images with ZIP export",
+        "Smart image crop and Passport/Social/Web resize presets",
+        "Text and logo Watermark/Stamp for PDFs and images",
         "Images, DOCX, PPTX, TXT, and HTML to PDF conversion",
-        "Batch JPG, PNG, WEBP format conversion with ZIP export",
       ],
     },
     {

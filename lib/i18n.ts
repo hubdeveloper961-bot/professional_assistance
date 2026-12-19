@@ -280,6 +280,56 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           "Punguza ukubwa wa faili zako kwa malengo tayari ya ubanaji, dhibiti ubora na vipimo vya juu zaidi, na uone makadirio ya akiba papo hapo.",
         acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
       },
+      "merge-split": {
+        shortLabel: "Unganisha / Kata",
+        title: "NagaFile – Unganisha na Kata Kurasa za PDF",
+        description:
+          "Unganisha faili nyingi za PDF au toa kurasa maalum (1-3, 5) ndani ya kivinjari chako bila kupakia kwenye seva.",
+        heading: "Unganisha au kata PDF",
+        subtitle:
+          "Changanya PDF nyingi kuwa faili moja au chagua kurasa mahususi unazohitaji pekee.",
+        acceptedHint: "PDF",
+      },
+      "pdf-images": {
+        shortLabel: "PDF → Picha",
+        title: "NagaFile – Geuza Kurasa za PDF kuwa JPG / PNG",
+        description:
+          "Hamisha kurasa zote za PDF kuwa picha safi za JPG au PNG na upakue zote pamoja ndani ya ZIP.",
+        heading: "Geuza PDF kuwa picha",
+        subtitle:
+          "Kila ukurasa wa PDF unageuzwa kuwa picha safi ya JPG au PNG tayari kwa kushiriki.",
+        acceptedHint: "PDF",
+      },
+      crop: {
+        shortLabel: "Kata / Pima",
+        title: "NagaFile – Kata Picha na Pima Ukubwa (Pasipoti, Social, Web)",
+        description:
+          "Kata picha kwa ukubwa wa Pasipoti/ID, Mitandao ya Kijamii, au Wavuti kwa hakikisho la papo hapo.",
+        heading: "Kata na pima picha",
+        subtitle:
+          "Chagua ukubwa tayari (Pasipoti, Social, Web) au rekebisha kwa mkono na hakikisho la papo hapo.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      watermark: {
+        shortLabel: "Alama",
+        title: "NagaFile – Weka Alama au Logo kwenye PDF na Picha",
+        description:
+          "Weka muhuri wa maandishi au logo yako maalum kwenye PDF na picha kwa faragha kamili ndani ya kivinjari.",
+        heading: "Weka alama au logo",
+        subtitle:
+          "Linda nyaraka na picha zako kwa muhuri wa maandishi au logo ya chapa yako.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
+      },
+      qr: {
+        shortLabel: "QR Code",
+        title: "NagaFile – Tengeneza QR Code ya Binafsi",
+        description:
+          "Tengeneza QR Code safi kwa URL, WhatsApp, Wi-Fi, vCard, au maandishi yenye logo yako na upakue PNG au SVG.",
+        heading: "Tengeneza QR Code",
+        subtitle:
+          "Unda QR Code ya URL, WhatsApp, Wi-Fi, au kadi ya mawasiliano yenye logo yako katikati.",
+        acceptedHint: "PNG · SVG",
+      },
     },
     toolbar: {
       sectionAria: "Eneo la kazi",
@@ -634,6 +684,56 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           "Reduce file sizes with intelligent presets, target byte budgets, and real-time estimated savings before you export.",
         acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
       },
+      "merge-split": {
+        shortLabel: "Merge / Split",
+        title: "NagaFile – Merge & Split PDF Pages",
+        description:
+          "Combine multiple PDFs into one file or extract exact page ranges (1-3, 5) privately inside your browser.",
+        heading: "Merge or split PDFs",
+        subtitle:
+          "Combine multiple PDF files in order or extract only the exact pages you need.",
+        acceptedHint: "PDF",
+      },
+      "pdf-images": {
+        shortLabel: "PDF → Images",
+        title: "NagaFile – Export PDF Pages as JPG or PNG",
+        description:
+          "Convert every page of a PDF into sharp JPG or PNG images with instant ZIP download.",
+        heading: "Convert PDF to images",
+        subtitle:
+          "Turn each page of your PDF into a high-resolution JPG or PNG image.",
+        acceptedHint: "PDF",
+      },
+      crop: {
+        shortLabel: "Crop & Resize",
+        title: "NagaFile – Smart Image Crop & Resize (Passport, Social, Web)",
+        description:
+          "Crop photos to Passport/ID, Social Square, Story, or Web presets with live zoom and pan preview.",
+        heading: "Crop & resize images",
+        subtitle:
+          "Pick a ready-made preset (Passport, Social, Web) or fine-tune zoom and position live.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      watermark: {
+        shortLabel: "Watermark",
+        title: "NagaFile – Add Text or Logo Watermark to PDF & Images",
+        description:
+          "Stamp clean text or your custom brand logo onto PDFs and images locally with opacity and placement control.",
+        heading: "Add watermark or stamp",
+        subtitle:
+          "Protect PDFs and images with a crisp text stamp or your uploaded brand logo.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
+      },
+      qr: {
+        shortLabel: "QR Code",
+        title: "NagaFile – Personal QR Code Generator (URL, WhatsApp, Wi-Fi, vCard)",
+        description:
+          "Create crisp QR codes for links, WhatsApp, Wi-Fi, contact cards, or text with an optional center logo in PNG or SVG.",
+        heading: "Create a QR code",
+        subtitle:
+          "Generate sharp QR codes for URLs, WhatsApp, Wi-Fi, or contacts with your logo in the center.",
+        acceptedHint: "PNG · SVG",
+      },
     },
     toolbar: {
       sectionAria: "Workspace",
@@ -987,6 +1087,56 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         subtitle:
           "Allégez vos fichiers avec des cibles intelligentes, un budget de taille et une estimation immédiate avant l'export.",
         acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
+      },
+      "merge-split": {
+        shortLabel: "Fusion / Diviser",
+        title: "NagaFile – Fusionner et Diviser des PDF",
+        description:
+          "Combinez plusieurs PDF en un seul document ou extrayez des pages précises (1-3, 5) localement.",
+        heading: "Fusionner ou diviser des PDF",
+        subtitle:
+          "Assemblez plusieurs PDF dans l'ordre ou extrayez uniquement les pages souhaitées.",
+        acceptedHint: "PDF",
+      },
+      "pdf-images": {
+        shortLabel: "PDF → Images",
+        title: "NagaFile – Convertir PDF en JPG ou PNG",
+        description:
+          "Exportez chaque page d'un PDF en images JPG ou PNG haute qualité avec téléchargement ZIP.",
+        heading: "Convertir un PDF en images",
+        subtitle:
+          "Transformez chaque page de votre PDF en image JPG ou PNG nette.",
+        acceptedHint: "PDF",
+      },
+      crop: {
+        shortLabel: "Recadrer",
+        title: "NagaFile – Recadrer et Redimensionner (Passeport, Social, Web)",
+        description:
+          "Recadrez vos photos aux formats Passeport/ID, Réseaux Sociaux ou Web avec aperçu en direct.",
+        heading: "Recadrer et redimensionner",
+        subtitle:
+          "Choisissez un format prédéfini (Passeport, Social, Web) ou ajustez le cadrage manuellement.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP",
+      },
+      watermark: {
+        shortLabel: "Filigrane",
+        title: "NagaFile – Ajouter un Filigrane ou Logo (PDF & Images)",
+        description:
+          "Ajoutez un tampon texte ou votre logo de marque sur vos PDF et images localement.",
+        heading: "Ajouter un filigrane",
+        subtitle:
+          "Protégez vos PDF et images avec un tampon texte ou votre logo de marque.",
+        acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
+      },
+      qr: {
+        shortLabel: "Code QR",
+        title: "NagaFile – Générateur de Code QR Personnel",
+        description:
+          "Créez des codes QR pour liens, WhatsApp, Wi-Fi, contacts ou texte avec logo central en PNG ou SVG.",
+        heading: "Créer un code QR",
+        subtitle:
+          "Générez des codes QR nets pour URL, WhatsApp, Wi-Fi ou contacts avec votre logo.",
+        acceptedHint: "PNG · SVG",
       },
     },
     toolbar: {

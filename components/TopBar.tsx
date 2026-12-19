@@ -13,10 +13,14 @@ interface TopBarProps {
   onToggleTheme: () => void;
   locale: Locale;
   onSelectLocale: (locale: Locale) => void;
+  brandLogoSrc: string | null;
+  onOpenBrandModal: () => void;
+  brandOpenAria: string;
   t: Translations;
 }
 
 const SPRING_FAST = { type: "spring" as const, stiffness: 520, damping: 38, mass: 0.7 };
+const NAV_TOOLS: ToolId[] = ["pdf", "merge-split", "qr"];
 
 export function TopBar({
   activeTool,
@@ -25,6 +29,9 @@ export function TopBar({
   onToggleTheme,
   locale,
   onSelectLocale,
+  brandLogoSrc,
+  onOpenBrandModal,
+  brandOpenAria,
   t,
 }: TopBarProps) {
   const selectAndScroll = (e: React.MouseEvent<HTMLAnchorElement>, tool: ToolId) => {
@@ -36,21 +43,52 @@ export function TopBar({
   return (
     <header className="surface-glass sticky top-0 z-40 w-full border-b border-[var(--border-hairline)]">
       <div className="mx-auto flex h-15 sm:h-16 max-w-[1220px] items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 lg:px-8">
-        {/* Zone 1: Single-line brand wordmark */}
-        <a
-          href={`#${activeTool}`}
-          onClick={(e) => selectAndScroll(e, "pdf")}
-          className="font-display text-[17px] sm:text-lg font-semibold tracking-[-0.025em] text-[var(--ink)] whitespace-nowrap shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
-        >
-          {SITE_NAME}
-        </a>
+        {/* Zone 1: Custom logo slot + single-line wordmark */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenBrandModal}
+            aria-label={brandOpenAria}
+            title={brandOpenAria}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
+          >
+            {brandLogoSrc ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={brandLogoSrc}
+                alt="NagaFile"
+                className="h-7 w-7 object-contain"
+              />
+            ) : (
+              <svg
+                viewBox="0 0 32 32"
+                className="h-7 w-7"
+                aria-hidden="true"
+              >
+                <rect width="32" height="32" rx="7" fill="var(--ink)" />
+                <path
+                  d="M9.5 22.5V9.5h2.9l7.1 8.8V9.5h3v13h-2.9l-7.1-8.8v8.8H9.5z"
+                  fill="var(--canvas)"
+                />
+              </svg>
+            )}
+          </button>
 
-        {/* Zone 2: Clean single-line navigation links with gliding indicator */}
+          <a
+            href="#pdf"
+            onClick={(e) => selectAndScroll(e, "pdf")}
+            className="font-display text-[17px] sm:text-lg font-semibold tracking-[-0.025em] text-[var(--ink)] whitespace-nowrap shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
+          >
+            {SITE_NAME}
+          </a>
+        </div>
+
+        {/* Zone 2: Clean single-line navigation links */}
         <nav
           aria-label={t.nav.ariaLabel}
           className="hidden md:flex items-center gap-7 text-[13.5px] font-medium"
         >
-          {(["pdf", "picha", "banana"] as ToolId[]).map((toolId) => {
+          {NAV_TOOLS.map((toolId) => {
             const active = activeTool === toolId;
             return (
               <a
@@ -82,7 +120,7 @@ export function TopBar({
           </a>
         </nav>
 
-        {/* Zone 3: Language Switcher + Theme Toggle */}
+        {/* Zone 3: Language Switcher + Dark/Light Toggle */}
         <div className="flex items-center gap-2 shrink-0">
           <div
             role="group"

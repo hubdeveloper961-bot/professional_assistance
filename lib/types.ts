@@ -1,4 +1,14 @@
-export type ToolId = "pdf" | "picha" | "banana";
+export type ToolId =
+  | "pdf"
+  | "picha"
+  | "banana"
+  | "merge-split"
+  | "pdf-images"
+  | "crop"
+  | "watermark"
+  | "qr";
+
+export type UxMode = "simple" | "pro";
 
 export type HorizontalAlign = "left" | "center" | "right";
 export type VerticalAlign = "top" | "middle" | "bottom";
