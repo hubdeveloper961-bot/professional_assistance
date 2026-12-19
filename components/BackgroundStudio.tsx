@@ -9,10 +9,12 @@ import {
 } from "@/lib/bgRemover";
 import { sanitizeFileName, stripExtension, triggerDownload } from "@/lib/utils";
 import type { Locale } from "@/lib/i18n";
+import type { ScanGatePhase } from "./HolographicScanGate";
 
 interface BackgroundStudioProps {
   locale: Locale;
   onNotify: (msg: string, kind?: "success" | "error" | "info") => void;
+  onRunScan?: (phase: ScanGatePhase, action: () => void, label?: string) => void;
 }
 
 const BG_COPY: Record<
@@ -104,7 +106,7 @@ const BG_COPY: Record<
   },
 };
 
-export function BackgroundStudio({ locale, onNotify }: BackgroundStudioProps) {
+export function BackgroundStudio({ locale, onNotify, onRunScan }: BackgroundStudioProps) {
   const c = BG_COPY[locale];
   const fileRef = useRef<HTMLInputElement | null>(null);
   const bgFileRef = useRef<HTMLInputElement | null>(null);
@@ -257,11 +259,16 @@ export function BackgroundStudio({ locale, onNotify }: BackgroundStudioProps) {
       { mode: bgMode, solidColor, gradientFrom, gradientTo, bgImageUrl },
       format
     );
-    const url = URL.createObjectURL(blob);
     const ext = format === "jpeg" ? "jpg" : "png";
-    triggerDownload(url, `${sanitizeFileName(stripExtension(sourceFile.name))}-bg.${ext}`);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    onNotify(c.done, "success");
+    const fileName = `${sanitizeFileName(stripExtension(sourceFile.name))}-bg.${ext}`;
+    const exec = () => {
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, fileName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      onNotify(c.done, "success");
+    };
+    if (onRunScan) onRunScan("bg", exec, fileName);
+    else exec();
   };
 
   const optBtn = (active: boolean) =>
@@ -282,7 +289,11 @@ export function BackgroundStudio({ locale, onNotify }: BackgroundStudioProps) {
           className="sr-only"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) setSourceFile(f);
+            if (f) {
+              const apply = () => setSourceFile(f);
+              if (onRunScan) onRunScan("bg", apply, f.name);
+              else apply();
+            }
             e.target.value = "";
           }}
         />
@@ -479,7 +490,11 @@ export function BackgroundStudio({ locale, onNotify }: BackgroundStudioProps) {
                   if (f) {
                     const reader = new FileReader();
                     reader.onload = () => {
-                      if (typeof reader.result === "string") setBgImageUrl(reader.result);
+                      if (typeof reader.result === "string") {
+                        const url = reader.result;
+                        if (onRunScan) onRunScan("bg", () => setBgImageUrl(url), f.name);
+                        else setBgImageUrl(url);
+                      }
                     };
                     reader.readAsDataURL(f);
                   }

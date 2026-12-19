@@ -29,11 +29,13 @@ import {
 } from "@/lib/passportStudio";
 import { formatBytes, sanitizeFileName, stripExtension, triggerDownload } from "@/lib/utils";
 import { ProgressRing } from "./ProgressRing";
+import type { ScanGatePhase } from "./HolographicScanGate";
 
 interface PassportStudioProps {
   locale: Locale;
   autoDownload: boolean;
   onNotify: (msg: string, kind?: "success" | "error" | "info") => void;
+  onRunScan?: (phase: ScanGatePhase, action: () => void, label?: string) => void;
 }
 
 const COPY: Record<
@@ -223,7 +225,7 @@ const COPY: Record<
 
 const BG_SWATCHES = ["#ffffff", "#f1f5f9", "#e0f2fe", "#dbeafe", "#fef3c7", "#e5e7eb"];
 
-export function PassportStudio({ locale, autoDownload, onNotify }: PassportStudioProps) {
+export function PassportStudio({ locale, autoDownload, onNotify, onRunScan }: PassportStudioProps) {
   const c = COPY[locale];
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cropCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -250,10 +252,14 @@ export function PassportStudio({ locale, autoDownload, onNotify }: PassportStudi
   }, [options]);
 
   const handleFilePick = (file: File) => {
-    if (sourceUrl) URL.revokeObjectURL(sourceUrl);
-    setSourceFile(file);
-    setSourceUrl(URL.createObjectURL(file));
-    setOptions((prev) => ({ ...prev, panX: 0.5, panY: 0.45, zoom: 1, rotationDeg: 0, baseQuarterTurn: 0 }));
+    const apply = () => {
+      if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+      setSourceFile(file);
+      setSourceUrl(URL.createObjectURL(file));
+      setOptions((prev) => ({ ...prev, panX: 0.5, panY: 0.45, zoom: 1, rotationDeg: 0, baseQuarterTurn: 0 }));
+    };
+    if (onRunScan) onRunScan("passport", apply, file.name);
+    else apply();
   };
 
   // Render live cropped preview canvas
@@ -330,15 +336,19 @@ export function PassportStudio({ locale, autoDownload, onNotify }: PassportStudi
   };
 
   const triggerAuto = useCallback(
-    (blob: Blob, name: string) => {
+    (blob: Blob, name: string, phase: ScanGatePhase = "passport") => {
       if (!autoDownload) {
-        // Still download on explicit studio action buttons so users never lose clicks
+        // Explicit download action still proceeds so users never lose clicks
       }
-      const url = URL.createObjectURL(blob);
-      triggerDownload(url, name);
-      window.setTimeout(() => URL.revokeObjectURL(url), 1800);
+      const exec = () => {
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, name);
+        window.setTimeout(() => URL.revokeObjectURL(url), 1800);
+      };
+      if (onRunScan) onRunScan(phase, exec, name);
+      else exec();
     },
-    [autoDownload]
+    [autoDownload, onRunScan]
   );
 
   const handleDownloadTile = async () => {
@@ -420,10 +430,14 @@ export function PassportStudio({ locale, autoDownload, onNotify }: PassportStudi
         const canvas = await renderPassportTileCanvas(sourceUrl, options);
         dataUrl = canvas.toDataURL("image/png");
       }
-      setPrintDataUrl(dataUrl);
-      window.setTimeout(() => {
-        window.print();
-      }, 120);
+      const openPrint = () => {
+        setPrintDataUrl(dataUrl);
+        window.setTimeout(() => {
+          window.print();
+        }, 120);
+      };
+      if (onRunScan) onRunScan("print", openPrint, "Passport print sheet");
+      else openPrint();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : "Print preview failed.", "error");
     } finally {

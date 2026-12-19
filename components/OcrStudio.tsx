@@ -5,10 +5,12 @@ import { Check, Copy, Download, ScanText, Upload } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
 import { sanitizeFileName, stripExtension, triggerDownload } from "@/lib/utils";
 import { ProgressRing } from "./ProgressRing";
+import type { ScanGatePhase } from "./HolographicScanGate";
 
 interface OcrStudioProps {
   locale: Locale;
   onNotify: (msg: string, kind?: "success" | "error" | "info") => void;
+  onRunScan?: (phase: ScanGatePhase, action: () => void, label?: string) => void;
 }
 
 const OCR_COPY: Record<
@@ -72,7 +74,7 @@ const OCR_COPY: Record<
   },
 };
 
-export function OcrStudio({ locale, onNotify }: OcrStudioProps) {
+export function OcrStudio({ locale, onNotify, onRunScan }: OcrStudioProps) {
   const c = OCR_COPY[locale];
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -86,13 +88,17 @@ export function OcrStudio({ locale, onNotify }: OcrStudioProps) {
   const [copied, setCopied] = useState(false);
 
   const handleSelectFile = (f: File) => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setFile(f);
-    setPreviewUrl(URL.createObjectURL(f));
-    setText("");
+    const apply = () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setFile(f);
+      setPreviewUrl(URL.createObjectURL(f));
+      setText("");
+    };
+    if (onRunScan) onRunScan("upload", apply, f.name);
+    else apply();
   };
 
-  const handleRunOcr = async () => {
+  const executeOcr = async () => {
     if (!file || isRunning) return;
     setIsRunning(true);
     setProgress(8);
@@ -120,6 +126,12 @@ export function OcrStudio({ locale, onNotify }: OcrStudioProps) {
     }
   };
 
+  const handleRunOcr = () => {
+    if (!file || isRunning) return;
+    if (onRunScan) onRunScan("ocr", () => void executeOcr(), file.name);
+    else void executeOcr();
+  };
+
   const handleCopy = async () => {
     if (!text) return;
     await navigator.clipboard.writeText(text).catch(() => {});
@@ -129,11 +141,16 @@ export function OcrStudio({ locale, onNotify }: OcrStudioProps) {
 
   const handleDownloadTxt = () => {
     if (!text) return;
-    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
     const base = file ? sanitizeFileName(stripExtension(file.name)) : "nagafile-ocr";
-    triggerDownload(url, `${base}.txt`);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const fileName = `${base}.txt`;
+    const exec = () => {
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, fileName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    if (onRunScan) onRunScan("download", exec, fileName);
+    else exec();
   };
 
   return (

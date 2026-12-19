@@ -15,10 +15,12 @@ import {
 } from "@/lib/imageEnhance";
 import { formatBytes, sanitizeFileName, stripExtension, triggerDownload } from "@/lib/utils";
 import { ProgressRing } from "./ProgressRing";
+import type { ScanGatePhase } from "./HolographicScanGate";
 
 interface NightEnhanceStudioProps {
   locale: Locale;
   onNotify: (msg: string, kind?: "success" | "error" | "info") => void;
+  onRunScan?: (phase: ScanGatePhase, action: () => void, label?: string) => void;
 }
 
 const COPY: Record<
@@ -150,7 +152,7 @@ const COPY: Record<
   },
 };
 
-export function NightEnhanceStudio({ locale, onNotify }: NightEnhanceStudioProps) {
+export function NightEnhanceStudio({ locale, onNotify, onRunScan }: NightEnhanceStudioProps) {
   const c = COPY[locale];
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const splitBoxRef = useRef<HTMLDivElement | null>(null);
@@ -252,15 +254,17 @@ export function NightEnhanceStudio({ locale, onNotify }: NightEnhanceStudioProps
     try {
       const blob = await enhanceImageToBlob(sourceFile, options, format, 0.94);
       const ext = format === "jpeg" ? "jpg" : format;
-      const url = URL.createObjectURL(blob);
-      triggerDownload(
-        url,
-        `${sanitizeFileName(stripExtension(sourceFile.name))}-${
-          options.docMode !== "off" ? "doc-rescue" : "night-enhanced"
-        }.${ext}`
-      );
-      window.setTimeout(() => URL.revokeObjectURL(url), 1800);
-      onNotify(c.done(formatBytes(blob.size)), "success");
+      const fileName = `${sanitizeFileName(stripExtension(sourceFile.name))}-${
+        options.docMode !== "off" ? "doc-rescue" : "night-enhanced"
+      }.${ext}`;
+      const exec = () => {
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, fileName);
+        window.setTimeout(() => URL.revokeObjectURL(url), 1800);
+        onNotify(c.done(formatBytes(blob.size)), "success");
+      };
+      if (onRunScan) onRunScan("enhance", exec, fileName);
+      else exec();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : "Enhancement failed.", "error");
     } finally {
@@ -300,7 +304,10 @@ export function NightEnhanceStudio({ locale, onNotify }: NightEnhanceStudioProps
           className="sr-only"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) handleFilePick(f);
+            if (f) {
+              if (onRunScan) onRunScan("enhance", () => handleFilePick(f), f.name);
+              else handleFilePick(f);
+            }
             e.target.value = "";
           }}
         />

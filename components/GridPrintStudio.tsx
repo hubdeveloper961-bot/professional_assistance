@@ -34,10 +34,12 @@ import {
 import { bundleFilesAsZip } from "@/lib/zipHelper";
 import { createUid, formatBytes, triggerDownload } from "@/lib/utils";
 import { ProgressRing } from "./ProgressRing";
+import type { ScanGatePhase } from "./HolographicScanGate";
 
 interface GridPrintStudioProps {
   locale: Locale;
   onNotify: (msg: string, kind?: "success" | "error" | "info") => void;
+  onRunScan?: (phase: ScanGatePhase, action: () => void, label?: string) => void;
 }
 
 const COPY: Record<
@@ -218,7 +220,7 @@ const PRESET_LIST: Array<{ id: GridPresetId; label: string }> = [
   { id: "custom", label: "Custom" },
 ];
 
-export function GridPrintStudio({ locale, onNotify }: GridPrintStudioProps) {
+export function GridPrintStudio({ locale, onNotify, onRunScan }: GridPrintStudioProps) {
   const c = COPY[locale];
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -266,7 +268,12 @@ export function GridPrintStudio({ locale, onNotify }: GridPrintStudioProps) {
         alignY: 0.5,
       };
     });
-    setItems((prev) => [...prev, ...added]);
+    const apply = () => setItems((prev) => [...prev, ...added]);
+    if (onRunScan) {
+      onRunScan("grid", apply, `${added.length} photo${added.length === 1 ? "" : "s"}`);
+    } else {
+      apply();
+    }
   };
 
   // Render live canvas preview of active page
@@ -323,10 +330,15 @@ export function GridPrintStudio({ locale, onNotify }: GridPrintStudioProps) {
     setBusy(true);
     try {
       const blob = await exportGridPagesPdf(pages, options);
-      const url = URL.createObjectURL(blob);
-      triggerDownload(url, `nagafile-grid-${options.cols}x${options.rows}-${pages.length}p.pdf`);
-      window.setTimeout(() => URL.revokeObjectURL(url), 2000);
-      onNotify(c.pdfDone(pages.length, formatBytes(blob.size)), "success");
+      const fileName = `nagafile-grid-${options.cols}x${options.rows}-${pages.length}p.pdf`;
+      const exec = () => {
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, fileName);
+        window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+        onNotify(c.pdfDone(pages.length, formatBytes(blob.size)), "success");
+      };
+      if (onRunScan) onRunScan("grid", exec, fileName);
+      else exec();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : "PDF export failed.", "error");
     } finally {
@@ -345,10 +357,15 @@ export function GridPrintStudio({ locale, onNotify }: GridPrintStudioProps) {
         files.push({ name: `grid-page-${String(i + 1).padStart(2, "0")}.png`, blob });
       }
       const zip = await bundleFilesAsZip(files);
-      const url = URL.createObjectURL(zip);
-      triggerDownload(url, `nagafile-grid-pages.zip`);
-      window.setTimeout(() => URL.revokeObjectURL(url), 2000);
-      onNotify(c.zipDone(pages.length), "success");
+      const fileName = `nagafile-grid-pages.zip`;
+      const exec = () => {
+        const url = URL.createObjectURL(zip);
+        triggerDownload(url, fileName);
+        window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+        onNotify(c.zipDone(pages.length), "success");
+      };
+      if (onRunScan) onRunScan("grid", exec, fileName);
+      else exec();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : "ZIP export failed.", "error");
     } finally {
@@ -368,10 +385,15 @@ export function GridPrintStudio({ locale, onNotify }: GridPrintStudioProps) {
         options.dpi
       );
       const blob = await canvasToPngBlob(canvas);
-      const url = URL.createObjectURL(blob);
-      triggerDownload(url, `nagafile-grid-page-${safeActivePage + 1}.png`);
-      window.setTimeout(() => URL.revokeObjectURL(url), 1800);
-      onNotify(c.pngDone(safeActivePage + 1), "success");
+      const fileName = `nagafile-grid-page-${safeActivePage + 1}.png`;
+      const exec = () => {
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, fileName);
+        window.setTimeout(() => URL.revokeObjectURL(url), 1800);
+        onNotify(c.pngDone(safeActivePage + 1), "success");
+      };
+      if (onRunScan) onRunScan("grid", exec, fileName);
+      else exec();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : "PNG export failed.", "error");
     } finally {
@@ -388,8 +410,12 @@ export function GridPrintStudio({ locale, onNotify }: GridPrintStudioProps) {
         const canvas = await renderGridPageCanvas(pages[i], i, pages.length, options, options.dpi);
         urls.push(canvas.toDataURL("image/png"));
       }
-      setPrintPageUrls(urls);
-      window.setTimeout(() => window.print(), 140);
+      const openPrint = () => {
+        setPrintPageUrls(urls);
+        window.setTimeout(() => window.print(), 140);
+      };
+      if (onRunScan) onRunScan("print", openPrint, `${pages.length} print page${pages.length === 1 ? "" : "s"}`);
+      else openPrint();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : "Print failed.", "error");
     } finally {

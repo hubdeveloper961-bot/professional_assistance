@@ -41,15 +41,15 @@ export const metadata: Metadata = {
   },
   description: TOOL_SEO.pdf.description,
   keywords: [
-    "geuza faili",
-    "picha kwenda PDF",
-    "JPG kwenda PDF",
-    "Word kwenda PDF",
-    "PPTX kwenda PDF",
-    "banana picha",
-    "punguza ukubwa wa PDF",
-    "badili muundo wa picha",
-    "WEBP kwenda PNG",
+    "file converter",
+    "images to PDF",
+    "JPG to PDF",
+    "Word to PDF",
+    "PPTX to PDF",
+    "compress PDF",
+    "image format converter",
+    "WEBP to PNG",
+    "passport photo studio",
     "NagaFile",
   ],
   alternates: {
@@ -57,7 +57,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    locale: "sw_TZ",
+    locale: "en_US",
     siteName: SITE_NAME,
     url: SITE_URL,
     title: TOOL_SEO.pdf.title,
@@ -98,7 +98,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
   return (
     <html
-      lang="sw"
+      lang="en"
       suppressHydrationWarning
       className={`${plusJakarta.variable} ${dmSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >

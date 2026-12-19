@@ -9,10 +9,11 @@ import { formatBytes, formatTimeShort, triggerDownload } from "@/lib/utils";
 interface HistoryPanelProps {
   entries: HistoryEntry[];
   onClearHistory: () => void;
+  onRedownload?: (entry: HistoryEntry) => void;
   t: Translations;
 }
 
-export function HistoryPanel({ entries, onClearHistory, t }: HistoryPanelProps) {
+export function HistoryPanel({ entries, onClearHistory, onRedownload, t }: HistoryPanelProps) {
   if (entries.length === 0) return null;
 
   return (
@@ -91,7 +92,10 @@ export function HistoryPanel({ entries, onClearHistory, t }: HistoryPanelProps) 
                 <motion.button
                   whileTap={{ scale: 0.96 }}
                   type="button"
-                  onClick={() => triggerDownload(entry.blobUrl, entry.fileName)}
+                  onClick={() => {
+                    if (onRedownload) onRedownload(entry);
+                    else triggerDownload(entry.blobUrl, entry.fileName);
+                  }}
                   className="hover-lift inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-3.5 text-xs font-medium text-[var(--ink)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />

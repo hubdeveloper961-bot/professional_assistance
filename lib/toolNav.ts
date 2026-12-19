@@ -12,7 +12,7 @@ export interface ToolCategoryDef {
 export const TOOL_CATEGORIES: ToolCategoryDef[] = [
   {
     id: "documents",
-    tools: ["pdf", "merge-split", "pdf-images", "banana"],
+    tools: ["pdf-suite", "office-suite", "pdf", "merge-split", "pdf-images", "banana"],
     labels: {
       sw: "Nyaraka & PDF",
       en: "Documents & PDF",
@@ -21,7 +21,7 @@ export const TOOL_CATEGORIES: ToolCategoryDef[] = [
   },
   {
     id: "photos",
-    tools: ["picha", "crop", "print-grid", "bg", "enhance"],
+    tools: ["image-suite", "id-photo-suite", "picha", "crop", "print-grid", "bg", "enhance"],
     labels: {
       sw: "Picha & Studio",
       en: "Photos & Studio",
@@ -59,7 +59,7 @@ export const TOOL_CATEGORIES: ToolCategoryDef[] = [
 
 export const ALL_TOOL_IDS: ToolId[] = TOOL_CATEGORIES.flatMap((c) => c.tools);
 
-export const DEFAULT_PINNED_TOOLS: ToolId[] = ["pdf", "banana", "crop", "qr"];
+export const DEFAULT_PINNED_TOOLS: ToolId[] = ["pdf-suite", "pdf", "banana", "crop"];
 
 export interface ToolNavCopy {
   allTools: string;
@@ -140,8 +140,12 @@ export const TOOL_NAV_COPY: Record<Locale, ToolNavCopy> = {
 export const TOOL_SEARCH_KEYWORDS: Record<ToolId, string[]> = {
   pdf: ["pdf", "word", "docx", "pptx", "powerpoint", "txt", "html", "convert", "geuza", "document"],
   picha: ["image", "photo", "picha", "jpg", "jpeg", "png", "webp", "convert", "format", "batch"],
+  "image-suite": ["image studio", "40", "avif", "heic", "svg", "gif", "base64", "target kb", "resize", "crop", "rotate", "flip", "border", "rounded", "upscale", "sharpen", "blur", "bg remover", "transparency", "pixelate", "restore", "filters", "brightness", "contrast", "saturation", "hue", "grayscale", "watermark", "screenshot", "metadata", "exif", "duplicate", "compare", "heatmap"],
+  "id-photo-suite": ["id photo", "passport", "visa", "student id", "employee id", "custom size", "mm", "cm", "inch", "dpi", "face guide", "oval", "a4 photo", "4r", "5r", "6r", "cut marks", "print preview", "quality checker", "blur", "laplacian", "pasipoti", "kitambulisho"],
+  "office-suite": ["office", "word", "excel", "spreadsheet", "formulas", "powerpoint", "pptx", "txt", "rtf", "markdown", "html", "csv", "json", "xml", "converter", "merger", "compare", "diff", "page counter", "word counter", "character counter", "case converter", "text formatter", "lorem ipsum", "resume", "cv", "cover letter", "invoice", "receipt", "quotation", "business letter", "certificate"],
   banana: ["compress", "shrink", "reduce", "size", "banana", "punguza", "compresser", "kb", "mb", "pdf", "image"],
   "merge-split": ["merge", "split", "combine", "rotate", "reorder", "page numbers", "unganisha", "kata", "pdf"],
+  "pdf-suite": ["pdf suite", "45", "word", "excel", "powerpoint", "pptx", "xlsx", "epub", "markdown", "csv", "html", "heic", "crop", "delete", "extract", "duplicate", "page size", "protect", "unlock", "repair", "flatten", "redact", "metadata", "pdf/a", "header", "footer", "watermark", "ocr", "searchable", "sign", "form", "annotate", "highlight", "compare", "tables"],
   "pdf-images": ["pdf", "images", "jpg", "png", "extract", "export", "pages", "picha"],
   ocr: ["ocr", "text", "read", "scan", "receipt", "maandishi", "soma", "texte", "extract"],
   bg: ["background", "bg", "remove", "transparent", "cutout", "mandhari", "ondoa", "fond"],

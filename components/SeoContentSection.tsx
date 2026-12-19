@@ -4,8 +4,17 @@ import { ArrowUpRight, ChevronDown } from "lucide-react";
 import type { ToolId } from "@/lib/types";
 import type { Locale, Translations } from "@/lib/i18n";
 
+import type { PdfSuiteToolId } from "@/lib/pdfSuiteCatalog";
+import type { ImageSuiteToolId } from "@/lib/imageSuiteCatalog";
+import type { IdPhotoToolId } from "@/lib/idPhotoSuiteCatalog";
+import type { OfficeToolId } from "@/lib/officeSuiteCatalog";
+
 interface SeoContentSectionProps {
   onSelectTool: (tool: ToolId) => void;
+  onSelectPdfSuiteTool?: (pdfToolId: PdfSuiteToolId) => void;
+  onSelectImageSuiteTool?: (imgToolId: ImageSuiteToolId) => void;
+  onSelectIdPhotoTool?: (idToolId: IdPhotoToolId) => void;
+  onSelectOfficeTool?: (officeToolId: OfficeToolId) => void;
   locale: Locale;
   t: Translations;
 }
@@ -13,6 +22,10 @@ interface SeoContentSectionProps {
 interface ServiceCard {
   num: string;
   tool: ToolId;
+  pdfToolId?: PdfSuiteToolId;
+  imgToolId?: ImageSuiteToolId;
+  idToolId?: IdPhotoToolId;
+  officeToolId?: OfficeToolId;
   title: Record<Locale, string>;
   body: Record<Locale, string>;
   cta: Record<Locale, string>;
@@ -21,63 +34,67 @@ interface ServiceCard {
 const SERVICE_FEATURES: ServiceCard[] = [
   {
     num: "01",
-    tool: "pdf",
+    tool: "pdf-suite",
+    pdfToolId: "merge-pdf",
     title: {
-      sw: "Geuza & Zana za PDF",
-      en: "PDF Converter & Toolkit",
-      fr: "Convertisseur & Outils PDF",
+      sw: "Kifurushi cha Zana 45 za PDF",
+      en: "45-Tool PDF Management Suite",
+      fr: "Suite de 45 outils PDF",
     },
     body: {
-      sw: "Picha, DOCX, PPTX, TXT na HTML kuwa PDF; unganisha, kata, zungusha, panga kurasa, weka namba, na PDF → picha.",
-      en: "Images, DOCX, PPTX, TXT, and HTML to PDF; merge, split, rotate, reorder pages, page numbers, and PDF to images.",
-      fr: "Images, DOCX, PPTX, TXT et HTML en PDF ; fusionner, diviser, pivoter, réorganiser, numéroter et PDF → images.",
+      sw: "Office (Word/Excel/PPTX), Picha/HTML/MD/CSV/EPUB, panga kurasa, linda AES-256, ficha taarifa nyeti, OCR, saini, fomu na linganisha PDF.",
+      en: "Office (Word/Excel/PPTX), Images/HTML/MD/CSV/EPUB, page layout, AES-256 protection, redaction, OCR, signing, forms, and diff compare.",
+      fr: "Office (Word/Excel/PPTX), Images/HTML/MD/CSV/EPUB, organisation, protection AES-256, caviardage, OCR, signature, formulaires et comparaison.",
     },
-    cta: { sw: "Fungua PDF", en: "Open PDF Studio", fr: "Ouvrir PDF" },
+    cta: { sw: "Fungua Zana 45", en: "Open 45 PDF Tools", fr: "Ouvrir les 45 outils" },
   },
   {
     num: "02",
-    tool: "banana",
+    tool: "image-suite",
+    imgToolId: "image-converter",
     title: {
-      sw: "Badili Picha & Banana",
-      en: "Image Polish & Compression",
-      fr: "Conversion & Compression",
+      sw: "Studio ya Zana 40 za Picha",
+      en: "40-Tool Image Studio",
+      fr: "Studio de 40 outils photo",
     },
     body: {
-      sw: "Badili JPG/PNG/WEBP, badili majina kwa kundi, ondoa EXIF, na punguza ukubwa kwa makadirio ya moja kwa moja na ZIP.",
-      en: "Convert JPG/PNG/WEBP, batch rename, strip EXIF metadata, and compress with target presets, live estimates, and ZIP.",
-      fr: "Convertissez JPG/PNG/WEBP, renommez par lots, supprimez l'EXIF et compressez avec préréglages et export ZIP.",
+      sw: "AVIF/HEIC/SVG/GIF/Base64, banana hadi KB maalum, kata, upscale, ondoa mandhari, vichujio, screenshot, EXIF, picha pacha na linganisha.",
+      en: "AVIF/HEIC/SVG/GIF/Base64, target-KB compress, resize, upscale, BG removal, filters, screenshot framing, EXIF audit, duplicates & split compare.",
+      fr: "AVIF/HEIC/SVG/GIF/Base64, compression Ko, agrandir, détourer, filtres, captures, audit EXIF, doublons et comparaison.",
     },
-    cta: { sw: "Banana Faili", en: "Open Compressor", fr: "Compresser" },
+    cta: { sw: "Fungua Zana 40", en: "Open 40 Image Tools", fr: "Ouvrir les 40 outils" },
   },
   {
     num: "03",
-    tool: "crop",
+    tool: "id-photo-suite",
+    idToolId: "passport-photo-maker",
     title: {
-      sw: "Pasipoti & Karatasi za Print",
-      en: "Passport & Print Sheets",
-      fr: "Passeport & Impression",
+      sw: "Studio ya Pasipoti & ID (15)",
+      en: "Passport & ID Studio (15)",
+      fr: "Studio Passeport & ID (15)",
     },
     body: {
-      sw: "Vipimo vya 35×45mm, 2×2 in na 51×51mm, mwongozo wa uso, na karatasi za nakala 4–12 (150/300 DPI) na alama za kukata.",
-      en: "35×45mm, 2×2 in, and 51×51mm presets with alignment guides and 4–12 copy sheets (A4, Letter, 4R, 6R) at 150/300 DPI.",
-      fr: "Formats 35×45mm, 2×2 in et 51×51mm avec repères visage et planches 4–12 copies (A4, Letter, 4R, 6R) en 150/300 DPI.",
+      sw: "Zana 15 bila AI: pasipoti/visa/mwanafunzi/mfanyakazi, rangi ya nyuma na brashi, mwongozo wa uso, A4/4R/5R/6R na ukaguzi wa DPI.",
+      en: "15 zero-AI tools: passport, visa, student & employee IDs, custom mm/cm/in/px, solid BG + manual brush, A4/4R/5R/6R & DPI check.",
+      fr: "15 outils sans IA : passeport, visa, étudiant/employé, fond uni + pinceau manuel, guide visage, A4/4R/5R/6R et contrôle DPI.",
     },
-    cta: { sw: "Studio ya Pasipoti", en: "Open Passport Studio", fr: "Studio Passeport" },
+    cta: { sw: "Fungua Zana 15", en: "Open 15 ID Tools", fr: "Ouvrir les 15 outils" },
   },
   {
     num: "04",
-    tool: "print-grid",
+    tool: "office-suite",
+    officeToolId: "word-editor",
     title: {
-      sw: "Gridi ya Kurasa Nyingi",
-      en: "Grid & Multi-Page Print",
-      fr: "Grille Multi-Pages",
+      sw: "Zana za Nyaraka & Ofisi (29)",
+      en: "Document & Office Suite (29)",
+      fr: "Outils Bureautique (29)",
     },
     body: {
-      sw: "Panga picha nyingi (1×2 hadi 3×4 au maalum) kwa kurasa nyingi, maelezo mafupi, mipaka, na PDF au print moja kwa moja.",
-      en: "Arrange multiple images (1×2 to 3×4 or custom rows/cols) with page overflow, captions, cut marks, and batch PDF/print.",
-      fr: "Disposez vos photos en grilles (1×2 à 3×4 ou perso) multi-pages avec légendes, marges et export PDF/impression.",
+      sw: "Zana 29 bila AI: Word/Excel/PPTX/TXT/RTF/MD/HTML, CSV/JSON/XML, diff, hesabu maneno/kurasa na templeti 7 za biashara.",
+      en: "29 zero-AI tools: Word/Excel/PPTX/TXT/RTF/MD/HTML editors, CSV/JSON/XML, doc diff, counters & 7 business/career templates.",
+      fr: "29 outils sans IA : Word/Excel/PPTX/TXT/RTF/MD/HTML, CSV/JSON/XML, comparaison, compteurs et 7 modèles pro.",
     },
-    cta: { sw: "Panga Gridi", en: "Open Grid Planner", fr: "Ouvrir Grille" },
+    cta: { sw: "Fungua Zana 29", en: "Open 29 Office Tools", fr: "Ouvrir les 29 outils" },
   },
   {
     num: "05",
@@ -159,11 +176,35 @@ const SERVICES_HEADING: Record<Locale, { kicker: string; heading: string; lead: 
   },
 };
 
-export function SeoContentSection({ onSelectTool, locale, t }: SeoContentSectionProps) {
+export function SeoContentSection({
+  onSelectTool,
+  onSelectPdfSuiteTool,
+  onSelectImageSuiteTool,
+  onSelectIdPhotoTool,
+  onSelectOfficeTool,
+  locale,
+  t,
+}: SeoContentSectionProps) {
   const sCopy = SERVICES_HEADING[locale];
 
-  const goTo = (tool: ToolId) => {
-    onSelectTool(tool);
+  const goTo = (
+    tool: ToolId,
+    pdfToolId?: PdfSuiteToolId,
+    imgToolId?: ImageSuiteToolId,
+    idToolId?: IdPhotoToolId,
+    officeToolId?: OfficeToolId
+  ) => {
+    if (pdfToolId && onSelectPdfSuiteTool) {
+      onSelectPdfSuiteTool(pdfToolId);
+    } else if (imgToolId && onSelectImageSuiteTool) {
+      onSelectImageSuiteTool(imgToolId);
+    } else if (idToolId && onSelectIdPhotoTool) {
+      onSelectIdPhotoTool(idToolId);
+    } else if (officeToolId && onSelectOfficeTool) {
+      onSelectOfficeTool(officeToolId);
+    } else {
+      onSelectTool(tool);
+    }
     document.getElementById("zana")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -195,7 +236,7 @@ export function SeoContentSection({ onSelectTool, locale, t }: SeoContentSection
             <button
               key={card.num}
               type="button"
-              onClick={() => goTo(card.tool)}
+              onClick={() => goTo(card.tool, card.pdfToolId, card.imgToolId, card.idToolId, card.officeToolId)}
               className="surface-luxury hover-lift group flex flex-col justify-between rounded-2xl p-5 text-left transition-colors hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
             >
               <div>

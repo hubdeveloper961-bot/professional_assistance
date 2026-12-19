@@ -101,12 +101,25 @@ import { NagaFileLogo } from "./NagaFileLogo";
 import { DeveloperFooterCard } from "./DeveloperFooterCard";
 import { ToolNavBar } from "./ToolNavBar";
 import { HolographicAmbient } from "./HolographicAmbient";
-import { ScanGateOverlay, type ScanGatePhase } from "./ScanGateOverlay";
+import { HolographicScanGate, type ScanGatePhase } from "./HolographicScanGate";
 import { CreativeStudio } from "./CreativeStudio";
+import { PdfSuiteStudio } from "./PdfSuiteStudio";
+import { ImageSuiteStudio } from "./ImageSuiteStudio";
+import { IdPhotoSuiteStudio } from "./IdPhotoSuiteStudio";
+import { OfficeSuiteStudio } from "./OfficeSuiteStudio";
+import { isValidPdfSuiteToolId, type PdfSuiteToolId } from "@/lib/pdfSuiteCatalog";
+import { isValidImageSuiteToolId, type ImageSuiteToolId } from "@/lib/imageSuiteCatalog";
+import { isValidIdPhotoToolId, type IdPhotoToolId } from "@/lib/idPhotoSuiteCatalog";
+import { isValidOfficeToolId, type OfficeToolId } from "@/lib/officeSuiteCatalog";
 import { DEFAULT_PINNED_TOOLS, isValidToolId } from "@/lib/toolNav";
+import { ScanLine } from "lucide-react";
 
 const TOOL_ORDER: ToolId[] = [
+  "pdf-suite",
+  "office-suite",
   "pdf",
+  "image-suite",
+  "id-photo-suite",
   "picha",
   "banana",
   "merge-split",
@@ -122,6 +135,10 @@ const TOOL_ORDER: ToolId[] = [
   "qr",
 ];
 const STANDALONE_TOOLS = new Set<ToolId>([
+  "pdf-suite",
+  "office-suite",
+  "image-suite",
+  "id-photo-suite",
   "qr",
   "ocr",
   "bg",
@@ -162,7 +179,11 @@ function updateDocumentSeo(tool: ToolId, locale: Locale) {
 }
 
 const EMPTY_QUEUES: Record<ToolId, QueueItem[]> = {
+  "pdf-suite": [],
+  "office-suite": [],
   pdf: [],
+  "image-suite": [],
+  "id-photo-suite": [],
   picha: [],
   banana: [],
   "merge-split": [],
@@ -179,7 +200,11 @@ const EMPTY_QUEUES: Record<ToolId, QueueItem[]> = {
 };
 
 const EMPTY_SELECTED: Record<ToolId, string | null> = {
+  "pdf-suite": null,
+  "office-suite": null,
   pdf: null,
+  "image-suite": null,
+  "id-photo-suite": null,
   picha: null,
   banana: null,
   "merge-split": null,
@@ -212,7 +237,13 @@ const DEFAULT_CROP: CropOptions = {
 
 export function NagaFileWorkspace() {
   const [activeTool, setActiveTool] = useState<ToolId>("pdf");
-  const [locale, setLocale] = useState<Locale>("sw");
+  const [activePdfSuiteTool, setActivePdfSuiteTool] = useState<PdfSuiteToolId>("merge-pdf");
+  const [pinnedPdfTools, setPinnedPdfTools] = useState<PdfSuiteToolId[]>(["merge-pdf", "compress-pdf", "pdf-to-word"]);
+  const [activeImageSuiteTool, setActiveImageSuiteTool] = useState<ImageSuiteToolId>("image-converter");
+  const [pinnedImageTools, setPinnedImageTools] = useState<ImageSuiteToolId[]>(["image-converter", "compress-target-kb", "heic-converter"]);
+  const [activeIdPhotoTool, setActiveIdPhotoTool] = useState<IdPhotoToolId>("passport-photo-maker");
+  const [activeOfficeTool, setActiveOfficeTool] = useState<OfficeToolId>("word-editor");
+  const [locale, setLocale] = useState<Locale>("en");
   const [isDark, setIsDark] = useState(false);
   const [uxMode, setUxMode] = useState<UxMode>("simple");
   const [stampNagaFile, setStampNagaFile] = useState(false);
@@ -221,7 +252,13 @@ export function NagaFileWorkspace() {
   const [pinnedTools, setPinnedTools] = useState<ToolId[]>(DEFAULT_PINNED_TOOLS);
   const [recentTools, setRecentTools] = useState<ToolId[]>([]);
   const [hologramEnabled, setHologramEnabled] = useState(true);
-  const [scanGate, setScanGate] = useState<{ open: boolean; phase: ScanGatePhase; label?: string }>({
+  const [scanGateEnabled, setScanGateEnabled] = useState(true);
+  const [scanGate, setScanGate] = useState<{
+    open: boolean;
+    phase: ScanGatePhase;
+    label?: string;
+    durationMs?: number;
+  }>({
     open: false,
     phase: "upload",
   });
@@ -296,6 +333,38 @@ export function NagaFileWorkspace() {
   useEffect(() => {
     const syncFromHash = () => {
       const hash = window.location.hash.replace(/^#/, "").toLowerCase();
+      if (hash.startsWith("pdf-suite/")) {
+        const sub = hash.slice("pdf-suite/".length);
+        setActiveTool("pdf-suite");
+        if (isValidPdfSuiteToolId(sub)) {
+          setActivePdfSuiteTool(sub);
+        }
+        return;
+      }
+      if (hash.startsWith("image-suite/")) {
+        const sub = hash.slice("image-suite/".length);
+        setActiveTool("image-suite");
+        if (isValidImageSuiteToolId(sub)) {
+          setActiveImageSuiteTool(sub);
+        }
+        return;
+      }
+      if (hash.startsWith("id-photo-suite/")) {
+        const sub = hash.slice("id-photo-suite/".length);
+        setActiveTool("id-photo-suite");
+        if (isValidIdPhotoToolId(sub)) {
+          setActiveIdPhotoTool(sub);
+        }
+        return;
+      }
+      if (hash.startsWith("office-suite/")) {
+        const sub = hash.slice("office-suite/".length);
+        setActiveTool("office-suite");
+        if (isValidOfficeToolId(sub)) {
+          setActiveOfficeTool(sub);
+        }
+        return;
+      }
       if (TOOL_ORDER.includes(hash as ToolId)) {
         setActiveTool(hash as ToolId);
       }
@@ -334,6 +403,8 @@ export function NagaFileWorkspace() {
         }
         const savedAmbient = localStorage.getItem("nagafile-ambient-mode");
         if (savedAmbient === "calm") setHologramEnabled(false);
+        const savedScan = localStorage.getItem("nagafile-scan-gate");
+        if (savedScan === "off") setScanGateEnabled(false);
       } catch {
         // ignore storage restrictions
       }
@@ -443,6 +514,62 @@ export function NagaFileWorkspace() {
     }
   }, []);
 
+  const handleSelectPdfSuiteTool = useCallback((pdfToolId: PdfSuiteToolId) => {
+    setActivePdfSuiteTool(pdfToolId);
+    setActiveTool("pdf-suite");
+    setNotice(null);
+    setDismissedSuggestions(new Set());
+    if (window.location.hash !== `#pdf-suite/${pdfToolId}`) {
+      window.history.replaceState(null, "", `#pdf-suite/${pdfToolId}`);
+    }
+  }, []);
+
+  const handleTogglePinPdfTool = useCallback((pdfToolId: PdfSuiteToolId) => {
+    setPinnedPdfTools((prev) =>
+      prev.includes(pdfToolId)
+        ? prev.filter((id) => id !== pdfToolId)
+        : [pdfToolId, ...prev].slice(0, 6)
+    );
+  }, []);
+
+  const handleSelectImageSuiteTool = useCallback((imgToolId: ImageSuiteToolId) => {
+    setActiveImageSuiteTool(imgToolId);
+    setActiveTool("image-suite");
+    setNotice(null);
+    setDismissedSuggestions(new Set());
+    if (window.location.hash !== `#image-suite/${imgToolId}`) {
+      window.history.replaceState(null, "", `#image-suite/${imgToolId}`);
+    }
+  }, []);
+
+  const handleTogglePinImageTool = useCallback((imgToolId: ImageSuiteToolId) => {
+    setPinnedImageTools((prev) =>
+      prev.includes(imgToolId)
+        ? prev.filter((id) => id !== imgToolId)
+        : [imgToolId, ...prev].slice(0, 6)
+    );
+  }, []);
+
+  const handleSelectIdPhotoTool = useCallback((idToolId: IdPhotoToolId) => {
+    setActiveIdPhotoTool(idToolId);
+    setActiveTool("id-photo-suite");
+    setNotice(null);
+    setDismissedSuggestions(new Set());
+    if (window.location.hash !== `#id-photo-suite/${idToolId}`) {
+      window.history.replaceState(null, "", `#id-photo-suite/${idToolId}`);
+    }
+  }, []);
+
+  const handleSelectOfficeTool = useCallback((officeToolId: OfficeToolId) => {
+    setActiveOfficeTool(officeToolId);
+    setActiveTool("office-suite");
+    setNotice(null);
+    setDismissedSuggestions(new Set());
+    if (window.location.hash !== `#office-suite/${officeToolId}`) {
+      window.history.replaceState(null, "", `#office-suite/${officeToolId}`);
+    }
+  }, []);
+
   const handleTogglePinTool = useCallback((tool: ToolId) => {
     setPinnedTools((prev) => {
       const exists = prev.includes(tool);
@@ -470,16 +597,28 @@ export function NagaFileWorkspace() {
     });
   }, []);
 
+  const handleToggleScanGate = useCallback(() => {
+    setScanGateEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("nagafile-scan-gate", next ? "on" : "off");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
   const runWithScanGate = useCallback(
-    (phase: ScanGatePhase, action: () => void, label?: string) => {
-      if (!hologramEnabled) {
+    (phase: ScanGatePhase, action: () => void, label?: string, durationMs?: number) => {
+      if (!scanGateEnabled) {
         action();
         return;
       }
       scanActionRef.current = action;
-      setScanGate({ open: true, phase, label });
+      setScanGate({ open: true, phase, label, durationMs });
     },
-    [hologramEnabled]
+    [scanGateEnabled]
   );
 
   const finishScanGate = useCallback(() => {
@@ -693,7 +832,13 @@ export function NagaFileWorkspace() {
     [activeTool]
   );
 
-  const handleMoveToFirst = useCallback((index: number) => handleReorder(index, 0), [handleReorder]);
+  const handleMoveToFirst = useCallback(
+    (index: number) => {
+      const name = queues[activeTool][index]?.name;
+      runWithScanGate("queue", () => handleReorder(index, 0), name, 1200);
+    },
+    [activeTool, handleReorder, queues, runWithScanGate]
+  );
 
   const handleRemove = useCallback(
     (id: string) => {
@@ -964,7 +1109,7 @@ export function NagaFileWorkspace() {
     }
   };
 
-  const handleRunConversion = async () => {
+  const executeConversion = async () => {
     const runnable = currentItems.filter((i) => !i.isCorrupt && i.size > 0);
     if (runnable.length === 0 || isProcessing) return;
 
@@ -1321,6 +1466,20 @@ export function NagaFileWorkspace() {
       setIsProcessing(false);
       setProgressText("");
     }
+  };
+
+  const handleRunConversion = () => {
+    const runnable = currentItems.filter((i) => !i.isCorrupt && i.size > 0);
+    if (runnable.length === 0 || isProcessing) return;
+    const phase: ScanGatePhase =
+      activeTool === "banana"
+        ? "compress"
+        : activeTool === "merge-split" && toolkitMode === "merge"
+        ? "queue"
+        : activeTool === "crop"
+        ? "passport"
+        : "convert";
+    runWithScanGate(phase, () => void executeConversion(), t.tools[activeTool].shortLabel);
   };
 
   const handleQuickCommand = useCallback(
@@ -2114,10 +2273,11 @@ export function NagaFileWorkspace() {
     <MotionConfig reducedMotion="user">
       <div className="relative flex min-h-screen flex-col overflow-x-clip">
         <HolographicAmbient enabled={hologramEnabled} />
-        <ScanGateOverlay
+        <HolographicScanGate
           open={scanGate.open}
           phase={scanGate.phase}
           label={scanGate.label}
+          durationMs={scanGate.durationMs}
           locale={locale}
           onComplete={finishScanGate}
           onSkip={finishScanGate}
@@ -2164,6 +2324,10 @@ export function NagaFileWorkspace() {
               <CommandBar
                 activeTool={activeTool}
                 onSelectTool={handleSelectTool}
+                onSelectPdfSuiteTool={handleSelectPdfSuiteTool}
+                onSelectImageSuiteTool={handleSelectImageSuiteTool}
+                onSelectIdPhotoTool={handleSelectIdPhotoTool}
+                onSelectOfficeTool={handleSelectOfficeTool}
                 onExecute={handleQuickCommand}
                 pinnedTools={pinnedTools}
                 recentTools={recentTools}
@@ -2193,7 +2357,19 @@ export function NagaFileWorkspace() {
                     type="button"
                     onClick={handleToggleHologram}
                     aria-pressed={hologramEnabled}
-                    title={hologramEnabled ? "Switch to Calm mode" : "Switch to Hologram mode"}
+                    title={
+                      locale === "sw"
+                        ? hologramEnabled
+                          ? "Badili kwenda Hali Tulivu"
+                          : "Badili kwenda Hologram"
+                        : locale === "fr"
+                        ? hologramEnabled
+                          ? "Passer en mode Calme"
+                          : "Passer en mode Hologramme"
+                        : hologramEnabled
+                        ? "Switch to Calm background"
+                        : "Switch to Hologram background"
+                    }
                     className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
                       hologramEnabled
                         ? "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)]"
@@ -2201,7 +2377,57 @@ export function NagaFileWorkspace() {
                     }`}
                   >
                     <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{hologramEnabled ? "Hologram" : "Calm"}</span>
+                    <span>
+                      {hologramEnabled
+                        ? locale === "fr"
+                          ? "Hologramme"
+                          : "Hologram"
+                        : locale === "sw"
+                        ? "Tulivu"
+                        : locale === "fr"
+                        ? "Calme"
+                        : "Calm"}
+                    </span>
+                  </button>
+
+                  {/* Scan Animation Toggle */}
+                  <button
+                    type="button"
+                    onClick={handleToggleScanGate}
+                    aria-pressed={scanGateEnabled}
+                    title={
+                      locale === "sw"
+                        ? scanGateEnabled
+                          ? "Zima uhuishaji wa ukaguzi"
+                          : "Washa uhuishaji wa ukaguzi"
+                        : locale === "fr"
+                        ? scanGateEnabled
+                          ? "Désactiver l'animation de scan"
+                          : "Activer l'animation de scan"
+                        : scanGateEnabled
+                        ? "Disable scan animation"
+                        : "Enable scan animation"
+                    }
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
+                      scanGateEnabled
+                        ? "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)]"
+                        : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    <ScanLine className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {locale === "sw"
+                        ? scanGateEnabled
+                          ? "Ukaguzi"
+                          : "Bila ukaguzi"
+                        : locale === "fr"
+                        ? scanGateEnabled
+                          ? "Scan actif"
+                          : "Sans scan"
+                        : scanGateEnabled
+                        ? "Scan on"
+                        : "Scan off"}
+                    </span>
                   </button>
 
                   {/* Simple / Pro Toggle */}
@@ -2266,22 +2492,38 @@ export function NagaFileWorkspace() {
             {/* Standalone Studios */}
             {activeTool === "qr" && (
               <div className="mt-6 print:hidden">
-                <QrStudio extra={extra} onNotify={(msg) => setNotice({ kind: "success", text: msg })} />
+                <QrStudio
+                  extra={extra}
+                  onNotify={(msg) => setNotice({ kind: "success", text: msg })}
+                  onRunScan={runWithScanGate}
+                />
               </div>
             )}
             {activeTool === "ocr" && (
               <div className="mt-6 print:hidden">
-                <OcrStudio locale={locale} onNotify={(text, kind = "info") => setNotice({ kind, text })} />
+                <OcrStudio
+                  locale={locale}
+                  onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                  onRunScan={runWithScanGate}
+                />
               </div>
             )}
             {activeTool === "bg" && (
               <div className="mt-6 print:hidden">
-                <BackgroundStudio locale={locale} onNotify={(text, kind = "info") => setNotice({ kind, text })} />
+                <BackgroundStudio
+                  locale={locale}
+                  onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                  onRunScan={runWithScanGate}
+                />
               </div>
             )}
             {activeTool === "enhance" && (
               <div className="mt-6 print:hidden">
-                <NightEnhanceStudio locale={locale} onNotify={(text, kind = "info") => setNotice({ kind, text })} />
+                <NightEnhanceStudio
+                  locale={locale}
+                  onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                  onRunScan={runWithScanGate}
+                />
               </div>
             )}
             {activeTool === "crop" && (
@@ -2290,6 +2532,7 @@ export function NagaFileWorkspace() {
                   locale={locale}
                   autoDownload={autoDownload}
                   onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                  onRunScan={runWithScanGate}
                 />
               </div>
             )}
@@ -2298,6 +2541,7 @@ export function NagaFileWorkspace() {
                 <GridPrintStudio
                   locale={locale}
                   onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                  onRunScan={runWithScanGate}
                 />
               </div>
             )}
@@ -2306,14 +2550,83 @@ export function NagaFileWorkspace() {
                 <CreativeStudio
                   locale={locale}
                   autoDownload={autoDownload}
-                  onBeforeDownload={(run, label) => runWithScanGate("download", run, label)}
+                  onBeforeDownload={(run, label) => runWithScanGate("creative", run, label)}
+                  onRunScan={runWithScanGate}
                   onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                />
+              </div>
+            )}
+            {activeTool === "pdf-suite" && (
+              <div className="mt-6 print:hidden">
+                <PdfSuiteStudio
+                  locale={locale}
+                  uxMode={uxMode}
+                  autoDownload={autoDownload}
+                  multiDownloadMode={multiDownloadMode}
+                  activePdfTool={activePdfSuiteTool}
+                  onSelectPdfTool={handleSelectPdfSuiteTool}
+                  onRunScan={(phase, label, onComplete) =>
+                    runWithScanGate(phase, onComplete ?? (() => {}), label)
+                  }
+                  onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                  pinnedPdfTools={pinnedPdfTools}
+                  onTogglePinPdfTool={handleTogglePinPdfTool}
+                />
+              </div>
+            )}
+            {activeTool === "image-suite" && (
+              <div className="mt-6 print:hidden">
+                <ImageSuiteStudio
+                  locale={locale}
+                  uxMode={uxMode}
+                  autoDownload={autoDownload}
+                  multiDownloadMode={multiDownloadMode}
+                  activeImageTool={activeImageSuiteTool}
+                  onSelectImageTool={handleSelectImageSuiteTool}
+                  onRunScan={(phase, label, onComplete) =>
+                    runWithScanGate(phase, onComplete ?? (() => {}), label)
+                  }
+                  onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                  pinnedImageTools={pinnedImageTools}
+                  onTogglePinImageTool={handleTogglePinImageTool}
+                />
+              </div>
+            )}
+            {activeTool === "id-photo-suite" && (
+              <div className="mt-6">
+                <IdPhotoSuiteStudio
+                  locale={locale}
+                  activeIdPhotoTool={activeIdPhotoTool}
+                  onSelectIdPhotoTool={handleSelectIdPhotoTool}
+                  onRunScan={(phase, label, onComplete) =>
+                    runWithScanGate(phase, onComplete ?? (() => {}), label)
+                  }
+                  onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                  autoDownload={autoDownload}
+                />
+              </div>
+            )}
+            {activeTool === "office-suite" && (
+              <div className="mt-6 print:hidden">
+                <OfficeSuiteStudio
+                  locale={locale}
+                  activeOfficeTool={activeOfficeTool}
+                  onSelectOfficeTool={handleSelectOfficeTool}
+                  onRunScan={(phase, label, onComplete) =>
+                    runWithScanGate(phase, onComplete ?? (() => {}), label)
+                  }
+                  onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                  autoDownload={autoDownload}
                 />
               </div>
             )}
             {activeTool === "media" && (
               <div className="mt-6 print:hidden">
-                <MediaStudio locale={locale} onNotify={(text, kind = "info") => setNotice({ kind, text })} />
+                <MediaStudio
+                  locale={locale}
+                  onNotify={(text, kind = "info") => setNotice({ kind, text })}
+                  onRunScan={runWithScanGate}
+                />
               </div>
             )}
 
@@ -2402,8 +2715,27 @@ export function NagaFileWorkspace() {
           </section>
 
           <div className="print:hidden">
-            <HistoryPanel entries={history} onClearHistory={handleClearHistory} t={t} />
-            <SeoContentSection onSelectTool={handleSelectTool} locale={locale} t={t} />
+            <HistoryPanel
+              entries={history}
+              onClearHistory={handleClearHistory}
+              onRedownload={(entry) =>
+                runWithScanGate(
+                  "download",
+                  () => triggerDownload(entry.blobUrl, entry.fileName),
+                  entry.fileName
+                )
+              }
+              t={t}
+            />
+            <SeoContentSection
+              onSelectTool={handleSelectTool}
+              onSelectPdfSuiteTool={handleSelectPdfSuiteTool}
+              onSelectImageSuiteTool={handleSelectImageSuiteTool}
+              onSelectIdPhotoTool={handleSelectIdPhotoTool}
+              onSelectOfficeTool={handleSelectOfficeTool}
+              locale={locale}
+              t={t}
+            />
           </div>
         </main>
 

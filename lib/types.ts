@@ -1,8 +1,12 @@
 export type ToolId =
   | "pdf"
+  | "office-suite"
   | "picha"
+  | "image-suite"
+  | "id-photo-suite"
   | "banana"
   | "merge-split"
+  | "pdf-suite"
   | "pdf-images"
   | "ocr"
   | "bg"

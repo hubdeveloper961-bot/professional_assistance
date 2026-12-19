@@ -20,10 +20,12 @@ import {
 import type { Locale } from "@/lib/i18n";
 import { formatBytes, sanitizeFileName, stripExtension, triggerDownload } from "@/lib/utils";
 import { ProgressRing } from "./ProgressRing";
+import type { ScanGatePhase } from "./HolographicScanGate";
 
 interface MediaStudioProps {
   locale: Locale;
   onNotify: (msg: string, kind?: "success" | "error" | "info") => void;
+  onRunScan?: (phase: ScanGatePhase, action: () => void, label?: string) => void;
 }
 
 const PRESET_ORDER: SafeVoicePresetId[] = [
@@ -248,7 +250,7 @@ const MEDIA_COPY: Record<
   },
 };
 
-export function MediaStudio({ locale, onNotify }: MediaStudioProps) {
+export function MediaStudio({ locale, onNotify, onRunScan }: MediaStudioProps) {
   const c = MEDIA_COPY[locale];
   const [tab, setTab] = useState<"video" | "audio">("audio");
   const [lowRam, setLowRam] = useState(false);
@@ -310,22 +312,30 @@ export function MediaStudio({ locale, onNotify }: MediaStudioProps) {
   }, []);
 
   const handleVideoPick = (f: File) => {
-    if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl);
-    setVideoFile(f);
-    setVideoPreviewUrl(URL.createObjectURL(f));
-    setVTrimStart(0);
-    setVTrimEnd(0);
+    const apply = () => {
+      if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl);
+      setVideoFile(f);
+      setVideoPreviewUrl(URL.createObjectURL(f));
+      setVTrimStart(0);
+      setVTrimEnd(0);
+    };
+    if (onRunScan) onRunScan("video", apply, f.name);
+    else apply();
   };
 
   const handleAudioPick = (f: File) => {
-    if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
-    if (processedPreviewUrl) URL.revokeObjectURL(processedPreviewUrl);
-    setAudioFile(f);
-    setAudioPreviewUrl(URL.createObjectURL(f));
-    setProcessedPreviewUrl(null);
-    setWaveformPeaks([]);
-    setATrimStart(0);
-    setATrimEnd(0);
+    const apply = () => {
+      if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+      if (processedPreviewUrl) URL.revokeObjectURL(processedPreviewUrl);
+      setAudioFile(f);
+      setAudioPreviewUrl(URL.createObjectURL(f));
+      setProcessedPreviewUrl(null);
+      setWaveformPeaks([]);
+      setATrimStart(0);
+      setATrimEnd(0);
+    };
+    if (onRunScan) onRunScan("audio", apply, f.name);
+    else apply();
   };
 
   const selectVoicePreset = (id: SafeVoicePresetId) => {
@@ -380,10 +390,15 @@ export function MediaStudio({ locale, onNotify }: MediaStudioProps) {
         },
         (pct) => setProgress(pct)
       );
-      const url = URL.createObjectURL(blob);
-      triggerDownload(url, `${sanitizeFileName(stripExtension(videoFile.name))}-nagafile.${ext}`);
-      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-      onNotify(c.doneVideo(formatBytes(blob.size)), "success");
+      const fileName = `${sanitizeFileName(stripExtension(videoFile.name))}-nagafile.${ext}`;
+      const exec = () => {
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, fileName);
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        onNotify(c.doneVideo(formatBytes(blob.size)), "success");
+      };
+      if (onRunScan) onRunScan("video", exec, fileName);
+      else exec();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : "Video export failed.", "error");
     } finally {
@@ -405,11 +420,13 @@ export function MediaStudio({ locale, onNotify }: MediaStudioProps) {
       setWaveformPeaks(peaks);
 
       if (downloadAfter) {
-        triggerDownload(
-          url,
-          `${sanitizeFileName(stripExtension(audioFile.name))}-${voicePreset}.${ext}`
-        );
-        onNotify(c.doneAudio(formatBytes(blob.size)), "success");
+        const fileName = `${sanitizeFileName(stripExtension(audioFile.name))}-${voicePreset}.${ext}`;
+        const exec = () => {
+          triggerDownload(url, fileName);
+          onNotify(c.doneAudio(formatBytes(blob.size)), "success");
+        };
+        if (onRunScan) onRunScan("audio", exec, fileName);
+        else exec();
       }
     } catch (err) {
       onNotify(err instanceof Error ? err.message : "Audio processing failed.", "error");
@@ -630,7 +647,10 @@ export function MediaStudio({ locale, onNotify }: MediaStudioProps) {
                 className="sr-only"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) setReplaceAudioFile(f);
+                  if (f) {
+                    if (onRunScan) onRunScan("audio", () => setReplaceAudioFile(f), f.name);
+                    else setReplaceAudioFile(f);
+                  }
                   e.target.value = "";
                 }}
               />

@@ -4,8 +4,8 @@ import type { ParsedCommandAction } from "./smartEngine";
 export type Locale = "sw" | "en" | "fr";
 
 export const LOCALE_OPTIONS: Array<{ id: Locale; code: string; label: string; intl: string }> = [
-  { id: "sw", code: "SW", label: "Kiswahili", intl: "sw-TZ" },
   { id: "en", code: "EN", label: "English", intl: "en-US" },
+  { id: "sw", code: "SW", label: "Kiswahili", intl: "sw-TZ" },
   { id: "fr", code: "FR", label: "Français", intl: "fr-FR" },
 ];
 
@@ -404,6 +404,46 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         subtitle:
           "Unda QR Code ya URL, WhatsApp, Wi-Fi, au kadi ya mawasiliano yenye alama ya NagaFile.",
         acceptedHint: "PNG · SVG",
+      },
+      "pdf-suite": {
+        shortLabel: "PDF Suite (45)",
+        title: "NagaFile – Zana Zote 45 za PDF",
+        description:
+          "Kifurushi kamili cha zana 45 za PDF: geuza Office, picha, panga kurasa, linda/fungua, ficha taarifa nyeti, OCR, saini, fomu na linganisha PDF.",
+        heading: "Zana zote 45 za PDF",
+        subtitle:
+          "Geuza, panga, linda, fanya OCR, saini, jaza fomu na linganisha PDF ndani ya kivinjari chako.",
+        acceptedHint: "PDF · DOCX · XLSX · PPTX · JPG · PNG · HEIC",
+      },
+      "image-suite": {
+        shortLabel: "Image Studio (40)",
+        title: "NagaFile – Zana Zote 40 za Picha",
+        description:
+          "Studio kamili ya zana 40 za picha: geuza miundo (AVIF/HEIC/SVG/GIF/Base64), banana hadi KB maalum, kata, upscale, ondoa mandhari, vichujio, EXIF na picha pacha.",
+        heading: "Studio kamili ya picha (40)",
+        subtitle:
+          "Geuza, banana hadi KB, boresha, paka rangi, kagua EXIF na linganisha picha ndani ya kivinjari chako.",
+        acceptedHint: "JPG · PNG · WEBP · AVIF · HEIC · SVG · GIF",
+      },
+      "id-photo-suite": {
+        shortLabel: "ID Photo Studio (15)",
+        title: "NagaFile – Studio ya Picha za Pasipoti & ID (15)",
+        description:
+          "Zana 15 za kihisabati (bila AI) za picha za pasipoti, visa, mwanafunzi na mfanyakazi, rangi ya mandhari ya nyuma na brashi, karatasi za A4/4R/5R/6R na ukaguzi wa DPI.",
+        heading: "Studio ya Picha za Pasipoti & ID",
+        subtitle:
+          "Panga vipimo halisi (mm/cm/inchi/px), mwongozo wa uso, rangi ya nyuma, karatasi za kuchapisha na ukaguzi wa ubora bila AI.",
+        acceptedHint: "JPG · PNG · WEBP",
+      },
+      "office-suite": {
+        shortLabel: "Office Tools (29)",
+        title: "NagaFile – Zana za Nyaraka & Ofisi (29)",
+        description:
+          "Zana 29 za ofisi (bila AI): wahariri wa Word/Excel/PPTX/TXT/RTF/Markdown/HTML, CSV/JSON/XML, unganisha na linganisha hati, hesabu maneno/kurasa, na templeti za CV, ankara na vyeti.",
+        heading: "Zana za Nyaraka & Ofisi",
+        subtitle:
+          "Hariri hati, jedwali zenye fomula, slaidi, data za CSV/JSON/XML, na templeti za biashara ndani ya kivinjari chako.",
+        acceptedHint: "DOCX · XLSX · CSV · JSON · XML · MD · TXT · PDF",
       },
     },
     toolbar: {
@@ -884,6 +924,46 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           "Generate sharp QR codes for URLs, WhatsApp, Wi-Fi, or contacts with the NagaFile mark.",
         acceptedHint: "PNG · SVG",
       },
+      "pdf-suite": {
+        shortLabel: "PDF Suite (45)",
+        title: "NagaFile – Complete 45-Tool PDF Management Suite",
+        description:
+          "All 45 PDF tools in your browser: Office conversion, image formats, page organization, AES-256 protection, redaction, OCR, signing, forms, and diff compare.",
+        heading: "Complete PDF management suite",
+        subtitle:
+          "Convert, organize, protect, redact, OCR, sign, fill forms, and compare PDFs locally with zero uploads.",
+        acceptedHint: "PDF · DOCX · XLSX · PPTX · JPG · PNG · HEIC",
+      },
+      "image-suite": {
+        shortLabel: "Image Studio (40)",
+        title: "NagaFile – Complete 40-Tool Image Studio",
+        description:
+          "All 40 browser image tools: format conversion (AVIF, HEIC, SVG, GIF, Base64), target-KB compression, resizing, upscaling, BG removal, filters, EXIF tools, duplicate finder, and diff compare.",
+        heading: "Complete image studio",
+        subtitle:
+          "Convert, target-size, frame, polish, color-grade, audit EXIF, and compare images locally.",
+        acceptedHint: "JPG · PNG · WEBP · AVIF · HEIC · SVG · GIF",
+      },
+      "id-photo-suite": {
+        shortLabel: "ID Photo Studio (15)",
+        title: "NagaFile – Passport & ID Photo Studio (15 Tools, No AI)",
+        description:
+          "15 deterministic client-side ID photo tools: passport, visa, student & employee IDs, custom mm/cm/in/px sizes, solid BG swap with manual brush, face guide, A4/4R/5R/6R sheets, print preview, and mathematical quality checker.",
+        heading: "Passport & ID Photo Studio",
+        subtitle:
+          "Format ID dimensions, align manually with face guides, print A4/4R/5R/6R sheets, and check DPI mathematically — zero AI.",
+        acceptedHint: "JPG · PNG · WEBP",
+      },
+      "office-suite": {
+        shortLabel: "Office Tools (29)",
+        title: "NagaFile – Document & Office Tools (29 Tools, No AI)",
+        description:
+          "29 deterministic browser office tools: Word/Excel/PPTX/TXT/RTF/Markdown/HTML editors, CSV/JSON/XML viewers & formatters, doc converter/merger/diff, counters, and 7 business templates.",
+        heading: "Document & Office Tools",
+        subtitle:
+          "Edit docs, formula spreadsheets, slide decks, data formats, and business templates locally — zero AI.",
+        acceptedHint: "DOCX · XLSX · CSV · JSON · XML · MD · TXT · PDF",
+      },
     },
     toolbar: {
       sectionAria: "Workspace",
@@ -1362,6 +1442,46 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         subtitle:
           "Générez des codes QR nets pour URL, WhatsApp, Wi-Fi ou contacts avec le logo NagaFile.",
         acceptedHint: "PNG · SVG",
+      },
+      "pdf-suite": {
+        shortLabel: "Suite PDF (45)",
+        title: "NagaFile – Suite complète de 45 outils PDF",
+        description:
+          "Les 45 outils PDF dans votre navigateur : conversion Office, images, organisation des pages, protection AES-256, caviardage, OCR, signature, formulaires et comparaison.",
+        heading: "Suite complète de gestion PDF",
+        subtitle:
+          "Convertissez, organisez, protégez, caviardez, signez, remplissez et comparez vos PDF localement.",
+        acceptedHint: "PDF · DOCX · XLSX · PPTX · JPG · PNG · HEIC",
+      },
+      "image-suite": {
+        shortLabel: "Studio Photo (40)",
+        title: "NagaFile – Studio complet de 40 outils d'image",
+        description:
+          "Les 40 outils photo : conversion (AVIF, HEIC, SVG, GIF, Base64), compression en Ko, agrandissement, suppression du fond, filtres, EXIF, doublons et comparaison.",
+        heading: "Studio photo complet",
+        subtitle:
+          "Convertissez, compressez, recadrez, retouchez, inspectez les EXIF et comparez vos images localement.",
+        acceptedHint: "JPG · PNG · WEBP · AVIF · HEIC · SVG · GIF",
+      },
+      "id-photo-suite": {
+        shortLabel: "Studio Photo ID (15)",
+        title: "NagaFile – Studio Photo Passeport & ID (15 outils, sans IA)",
+        description:
+          "15 outils photo d'identité déterministes : passeport, visa, étudiant et employé, tailles mm/cm/in/px, fond uni + pinceau manuel, guide visage, planches A4/4R/5R/6R et contrôle DPI.",
+        heading: "Studio Photo Passeport & ID",
+        subtitle:
+          "Préparez vos formats ID, alignez avec le guide visage, imprimez sur A4/4R/5R/6R et vérifiez le DPI sans IA.",
+        acceptedHint: "JPG · PNG · WEBP",
+      },
+      "office-suite": {
+        shortLabel: "Outils Office (29)",
+        title: "NagaFile – Outils Bureautique & Documents (29 outils, sans IA)",
+        description:
+          "29 outils bureautiques locaux : éditeurs Word/Excel/PPTX/TXT/RTF/Markdown/HTML, CSV/JSON/XML, conversion/fusion/comparaison, compteurs et 7 modèles professionnels.",
+        heading: "Outils Bureautique & Documents",
+        subtitle:
+          "Éditez vos docs, tableurs, présentations, formats de données et modèles pros localement sans IA.",
+        acceptedHint: "DOCX · XLSX · CSV · JSON · XML · MD · TXT · PDF",
       },
     },
     toolbar: {

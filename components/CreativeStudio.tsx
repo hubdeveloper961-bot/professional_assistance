@@ -36,6 +36,7 @@ import {
   type StatusGradientId,
 } from "@/lib/creativeEngine";
 import { NagaFileLogo } from "./NagaFileLogo";
+import type { ScanGatePhase } from "./HolographicScanGate";
 
 type CreativeTabId = "meme" | "sticker" | "status" | "wa-compress" | "quote" | "collage";
 
@@ -43,6 +44,7 @@ interface CreativeStudioProps {
   locale: Locale;
   autoDownload: boolean;
   onBeforeDownload?: (runDownload: () => void, label?: string) => void;
+  onRunScan?: (phase: ScanGatePhase, action: () => void, label?: string) => void;
   onNotify: (text: string, kind?: "info" | "success" | "error") => void;
 }
 
@@ -271,6 +273,7 @@ export function CreativeStudio({
   locale,
   autoDownload,
   onBeforeDownload,
+  onRunScan,
   onNotify,
 }: CreativeStudioProps) {
   const copy = STUDIO_COPY[locale];
@@ -350,8 +353,12 @@ export function CreativeStudio({
     if (!file) return;
     try {
       const img = await loadImageElement(file);
-      setMainFile(file);
-      setMainImage(img);
+      const apply = () => {
+        setMainFile(file);
+        setMainImage(img);
+      };
+      if (onRunScan) onRunScan("creative", apply, file.name);
+      else apply();
     } catch {
       onNotify(copy.needPhoto, "error");
     }
@@ -375,7 +382,12 @@ export function CreativeStudio({
       }
     }
     if (loaded.length > 0) {
-      setCollageFiles((prev) => [...prev, ...loaded].slice(0, 4));
+      const apply = () => setCollageFiles((prev) => [...prev, ...loaded].slice(0, 4));
+      if (onRunScan) {
+        onRunScan("creative", apply, `${loaded.length} photo${loaded.length === 1 ? "" : "s"}`);
+      } else {
+        apply();
+      }
     }
   };
 

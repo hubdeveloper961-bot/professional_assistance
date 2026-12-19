@@ -1,14 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { FastForward, ShieldCheck } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
 import { NagaFileLogo } from "./NagaFileLogo";
 
-export type ScanGatePhase = "upload" | "download";
+export type ScanGatePhase =
+  | "upload"
+  | "video"
+  | "audio"
+  | "queue"
+  | "convert"
+  | "compress"
+  | "ocr"
+  | "bg"
+  | "enhance"
+  | "passport"
+  | "grid"
+  | "creative"
+  | "qr"
+  | "print"
+  | "download";
 
-interface ScanGateOverlayProps {
+export interface HolographicScanGateProps {
   open: boolean;
   phase: ScanGatePhase;
   label?: string;
@@ -18,74 +33,246 @@ interface ScanGateOverlayProps {
   onSkip: () => void;
 }
 
-const SCAN_COPY: Record<
-  Locale,
-  {
-    uploadTitle: string;
-    uploadSub: string;
-    downloadTitle: string;
-    downloadSub: string;
-    localBadge: string;
-    skip: string;
-  }
-> = {
-  sw: {
-    uploadTitle: "Inakagua faili ndani ya kifaa",
-    uploadSub: "Inatambua aina, vipimo na mpangilio bora bila kupakia kwenye seva.",
-    downloadTitle: "Inaandaa na kufungua upakuaji",
-    downloadSub: "Inahakiki muundo na ubora wa mwisho kabla ya kuhifadhi kwenye kifaa.",
-    localBadge: "Uchakataji wa ndani · Faragha kamili",
-    skip: "Ruka ukaguzi",
-  },
+interface StageCopy {
+  title: string;
+  sub: string;
+}
+
+const SCAN_COMMON: Record<Locale, { localBadge: string; skip: string }> = {
   en: {
-    uploadTitle: "Scanning files locally",
-    uploadSub: "Checking formats, dimensions, and smart routing on your device.",
-    downloadTitle: "Preparing secure export",
-    downloadSub: "Verifying final integrity and layout before unlocking download.",
     localBadge: "Local browser processing · Zero upload",
     skip: "Skip scan",
   },
+  sw: {
+    localBadge: "Uchakataji wa ndani · Faragha kamili",
+    skip: "Ruka ukaguzi",
+  },
   fr: {
-    uploadTitle: "Analyse locale des fichiers",
-    uploadSub: "Vérification des formats, dimensions et réglages sur votre appareil.",
-    downloadTitle: "Préparation de l'export sécurisé",
-    downloadSub: "Contrôle final de l'intégrité avant le téléchargement.",
     localBadge: "Traitement local · Sans envoi serveur",
     skip: "Passer l'analyse",
   },
 };
 
-/**
- * Luxury Holographic Upload / Download Scan Gate Overlay.
- * Runs a smooth 60fps timed sweep (~1.6s) and unlocks automatically,
- * with a crisp 1-click "Skip scan" action for power users.
- */
-export function ScanGateOverlay({
+const STAGE_COPY: Record<Locale, Record<ScanGatePhase, StageCopy>> = {
+  en: {
+    upload: {
+      title: "Scanning files locally",
+      sub: "Checking formats, dimensions, and smart routing on your device.",
+    },
+    video: {
+      title: "Scanning video stream",
+      sub: "Inspecting resolution, frame rate, and codec readiness locally.",
+    },
+    audio: {
+      title: "Scanning audio track",
+      sub: "Analyzing waveform levels, noise floor, and channel profile.",
+    },
+    queue: {
+      title: "Verifying queue order",
+      sub: "Confirming sequence, layout overrides, and file integrity.",
+    },
+    convert: {
+      title: "Verifying layout & conversion",
+      sub: "Preparing page geometry, fonts, and embedded assets locally.",
+    },
+    compress: {
+      title: "Optimizing target size",
+      sub: "Balancing crisp visual clarity against your compression target.",
+    },
+    ocr: {
+      title: "Scanning document text",
+      sub: "Preparing image contrast and language pack for recognition.",
+    },
+    bg: {
+      title: "Analyzing edge contours",
+      sub: "Mapping foreground separation and backdrop layer locally.",
+    },
+    enhance: {
+      title: "Calibrating low-light recovery",
+      sub: "Balancing shadows, noise reduction, and text legibility.",
+    },
+    passport: {
+      title: "Verifying passport framing",
+      sub: "Checking exact millimeter ratio, DPI density, and cut marks.",
+    },
+    grid: {
+      title: "Verifying print grid layout",
+      sub: "Aligning cells, margins, captions, and page overflow.",
+    },
+    creative: {
+      title: "Rendering creative canvas",
+      sub: "Composing typography, layers, frames, and export resolution.",
+    },
+    qr: {
+      title: "Generating scannable QR",
+      sub: "Verifying payload structure and error correction matrix.",
+    },
+    print: {
+      title: "Preparing print sheet",
+      sub: "Locking DPI, margins, and crisp cut guides for printing.",
+    },
+    download: {
+      title: "Preparing export",
+      sub: "Verifying final integrity and unlocking instant download.",
+    },
+  },
+  sw: {
+    upload: {
+      title: "Inakagua faili ndani ya kifaa",
+      sub: "Inatambua aina, vipimo na mpangilio bora bila kupakia kwenye seva.",
+    },
+    video: {
+      title: "Inakagua mkondo wa video",
+      sub: "Inahakiki ukubwa wa picha, fremu, na codec ndani ya kivinjari.",
+    },
+    audio: {
+      title: "Inakagua sauti",
+      sub: "Inachambua mawimbi ya sauti, kelele za nyuma, na ubora.",
+    },
+    queue: {
+      title: "Inahakiki mpangilio wa orodha",
+      sub: "Inathibitisha mfuatano wa faili na mipangilio ya kila ukurasa.",
+    },
+    convert: {
+      title: "Inahakiki muundo na ugeuzaji",
+      sub: "Inaandaa mpangilio wa kurasa, fonti, na vipengele ndani ya kifaa.",
+    },
+    compress: {
+      title: "Inaboresha ukubwa wa faili",
+      sub: "Inasawazisha ubora wa muonekano na lengo lako la ubanaji.",
+    },
+    ocr: {
+      title: "Inakagua maandishi ya hati",
+      sub: "Inaandaa mwanga wa picha na pakiti ya lugha kwa OCR.",
+    },
+    bg: {
+      title: "Inatambua kingo za picha",
+      sub: "Inatenga mbele na mandhari ya nyuma moja kwa moja kwenye kivinjari.",
+    },
+    enhance: {
+      title: "Inarekebisha mwanga hafifu",
+      sub: "Inasawazisha vivuli, chenga, na uwazi wa maandishi.",
+    },
+    passport: {
+      title: "Inahakiki vipimo vya pasipoti",
+      sub: "Inakagua uwiano wa mm, DPI, na alama za kukata.",
+    },
+    grid: {
+      title: "Inahakiki mpangilio wa gridi",
+      sub: "Inapanga seli, pambizo, maelezo, na kurasa nyingi.",
+    },
+    creative: {
+      title: "Inaunda ubunifu wa mwisho",
+      sub: "Inakusanya maandishi, tabaka, fremu, na ubora wa kupakua.",
+    },
+    qr: {
+      title: "Inatengeneza QR Code",
+      sub: "Inahakiki data na kiwango cha kurekebisha makosa kwa usomaji mzuri.",
+    },
+    print: {
+      title: "Inaandaa karatasi ya kuchapa",
+      sub: "Inafunga DPI, pambizo, na mistari ya kukata kwa print safi.",
+    },
+    download: {
+      title: "Inaandaa upakuaji",
+      sub: "Inahakiki muundo na ubora wa mwisho kabla ya kuhifadhi.",
+    },
+  },
+  fr: {
+    upload: {
+      title: "Analyse locale des fichiers",
+      sub: "Vérification des formats, dimensions et réglages sur votre appareil.",
+    },
+    video: {
+      title: "Analyse du flux vidéo",
+      sub: "Contrôle de la résolution, de la cadence et du codec en local.",
+    },
+    audio: {
+      title: "Analyse de la piste audio",
+      sub: "Mesure du niveau sonore, du bruit de fond et de la dynamique.",
+    },
+    queue: {
+      title: "Vérification de l'ordre",
+      sub: "Validation de la séquence, des mises en page et de l'intégrité.",
+    },
+    convert: {
+      title: "Vérification de la conversion",
+      sub: "Préparation des pages, polices et médias dans le navigateur.",
+    },
+    compress: {
+      title: "Optimisation de la taille",
+      sub: "Équilibre entre netteté visuelle et cible de compression.",
+    },
+    ocr: {
+      title: "Analyse du texte",
+      sub: "Préparation du contraste et du module de langue OCR.",
+    },
+    bg: {
+      title: "Détection des contours",
+      sub: "Séparation du sujet et de l'arrière-plan en local.",
+    },
+    enhance: {
+      title: "Calibration basse lumière",
+      sub: "Équilibrage des ombres, réduction du bruit et netteté du texte.",
+    },
+    passport: {
+      title: "Vérification du cadrage passeport",
+      sub: "Contrôle des dimensions mm, du DPI et des repères de coupe.",
+    },
+    grid: {
+      title: "Vérification de la grille",
+      sub: "Alignement des cases, marges, légendes et sauts de page.",
+    },
+    creative: {
+      title: "Rendu du visuel créatif",
+      sub: "Assemblage de la typographie, des calques et du format d'export.",
+    },
+    qr: {
+      title: "Génération du QR Code",
+      sub: "Vérification du contenu et de la correction d'erreurs.",
+    },
+    print: {
+      title: "Préparation de l'impression",
+      sub: "Réglage DPI, marges et repères de découpe haute précision.",
+    },
+    download: {
+      title: "Préparation de l'export",
+      sub: "Contrôle final de l'intégrité avant le téléchargement.",
+    },
+  },
+};
+
+export function HolographicScanGate({
   open,
   phase,
   label,
-  durationMs = 1550,
+  durationMs = 1350,
   locale,
   onComplete,
   onSkip,
-}: ScanGateOverlayProps) {
-  const copy = SCAN_COPY[locale];
+}: HolographicScanGateProps) {
+  const common = SCAN_COMMON[locale];
+  const stage = STAGE_COPY[locale][phase] ?? STAGE_COPY[locale].upload;
   const [progress, setProgress] = useState(0);
+  const completedRef = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      completedRef.current = false;
+      return;
+    }
 
+    completedRef.current = false;
     const start = performance.now();
     let rafId = 0;
-    let done = false;
 
     const tick = (now: number) => {
       const elapsed = now - start;
       const pct = Math.min(100, Math.round((elapsed / durationMs) * 100));
       setProgress(pct);
       if (elapsed >= durationMs) {
-        if (!done) {
-          done = true;
+        if (!completedRef.current) {
+          completedRef.current = true;
           onComplete();
         }
         return;
@@ -95,13 +282,13 @@ export function ScanGateOverlay({
 
     rafId = window.requestAnimationFrame(tick);
     return () => {
-      done = true;
+      completedRef.current = true;
       window.cancelAnimationFrame(rafId);
     };
-  }, [open, durationMs, onComplete]);
+  }, [open, phase, label, durationMs, onComplete]);
 
-  const title = phase === "upload" ? copy.uploadTitle : copy.downloadTitle;
-  const subtitle = label || (phase === "upload" ? copy.uploadSub : copy.downloadSub);
+  const title = stage.title;
+  const subtitle = label || stage.sub;
 
   return (
     <AnimatePresence>
@@ -111,7 +298,7 @@ export function ScanGateOverlay({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -121,20 +308,20 @@ export function ScanGateOverlay({
             initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 6 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] p-6 shadow-2xl"
           >
             {/* Holographic scan viewport */}
-            <div className="relative h-28 w-full overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] flex items-center justify-center">
+            <div className="relative flex h-28 w-full items-center justify-center overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]">
               <div className="holo-grid absolute inset-0 opacity-90" />
 
               {/* Animated prism scan beam (compositor-only transform) */}
               <div
                 aria-hidden="true"
-                className="holo-scan-beam pointer-events-none absolute inset-x-0 top-0 h-10"
+                className="holo-scan-beam pointer-events-none absolute inset-x-0 top-0 h-11"
                 style={{
                   background:
-                    "linear-gradient(180deg, transparent 0%, rgba(120,150,235,0.22) 60%, rgba(95,205,205,0.42) 96%, rgba(255,255,255,0.85) 100%)",
+                    "linear-gradient(180deg, transparent 0%, rgba(120,150,235,0.20) 58%, rgba(95,205,205,0.42) 94%, rgba(255,255,255,0.88) 100%)",
                 }}
               />
 
@@ -152,7 +339,7 @@ export function ScanGateOverlay({
               </div>
             </div>
 
-            {/* Status prose */}
+            {/* Stage copy */}
             <div className="mt-4 text-center">
               <h2 className="font-display text-base font-semibold tracking-tight text-[var(--ink)]">
                 {title}
@@ -170,20 +357,25 @@ export function ScanGateOverlay({
               />
             </div>
 
-            {/* Footer: privacy line + Skip scan button */}
+            {/* Privacy note + Skip scan */}
             <div className="mt-4 flex items-center justify-between gap-2 text-[11px]">
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-[var(--ink-muted)] truncate">
+              <span className="inline-flex min-w-0 items-center gap-1.5 truncate text-[var(--ink-muted)]">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{copy.localBadge}</span>
+                <span className="truncate">{common.localBadge}</span>
               </span>
 
               <button
                 type="button"
-                onClick={onSkip}
+                onClick={() => {
+                  if (!completedRef.current) {
+                    completedRef.current = true;
+                    onSkip();
+                  }
+                }}
                 className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] whitespace-nowrap"
               >
                 <FastForward className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>{copy.skip}</span>
+                <span>{common.skip}</span>
               </button>
             </div>
           </motion.div>
@@ -192,3 +384,5 @@ export function ScanGateOverlay({
     </AnimatePresence>
   );
 }
+
+export { HolographicScanGate as ScanGateOverlay };

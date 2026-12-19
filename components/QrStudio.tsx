@@ -15,16 +15,18 @@ import {
 import type { ExtraToolCopy } from "@/lib/toolCopy";
 import { triggerDownload } from "@/lib/utils";
 import { NagaFileLogo } from "./NagaFileLogo";
+import type { ScanGatePhase } from "./HolographicScanGate";
 
 interface QrStudioProps {
   extra: ExtraToolCopy;
   onNotify: (msg: string) => void;
+  onRunScan?: (phase: ScanGatePhase, action: () => void, label?: string) => void;
 }
 
 const FG_SWATCHES = ["#09090b", "#18181b", "#0f172a", "#065f46", "#1e3a8a"];
 const BG_SWATCHES = ["#ffffff", "#fafafa", "#f4f4f5", "#fefce8"];
 
-export function QrStudio({ extra, onNotify }: QrStudioProps) {
+export function QrStudio({ extra, onNotify, onRunScan }: QrStudioProps) {
   const [state, setState] = useState<QrPayloadState>({
     mode: "url",
     url: "https://nagafile.app",
@@ -77,20 +79,30 @@ export function QrStudio({ extra, onNotify }: QrStudioProps) {
   const handleDownloadPng = async () => {
     if (!payload) return;
     const blob = await generateQrPngBlob(payload, style, 1024);
-    const url = URL.createObjectURL(blob);
-    triggerDownload(url, `nagafile-qr-${state.mode}.png`);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    onNotify(extra.qr.downloadedPng);
+    const fileName = `nagafile-qr-${state.mode}.png`;
+    const exec = () => {
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, fileName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      onNotify(extra.qr.downloadedPng);
+    };
+    if (onRunScan) onRunScan("qr", exec, fileName);
+    else exec();
   };
 
   const handleDownloadSvg = async () => {
     if (!payload) return;
     const svg = await generateQrSvgString(payload, style);
     const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    triggerDownload(url, `nagafile-qr-${state.mode}.svg`);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    onNotify(extra.qr.downloadedSvg);
+    const fileName = `nagafile-qr-${state.mode}.svg`;
+    const exec = () => {
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, fileName);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      onNotify(extra.qr.downloadedSvg);
+    };
+    if (onRunScan) onRunScan("qr", exec, fileName);
+    else exec();
   };
 
   const modeBtn = (active: boolean) =>
@@ -111,7 +123,7 @@ export function QrStudio({ extra, onNotify }: QrStudioProps) {
           <label className="mb-2 block text-xs font-medium text-[var(--ink-secondary)]">
             {extra.qr.modeLabel}
           </label>
-          <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-lg bg-[var(--surface-subtle)] p-1">
+          <div className="flex flex-wrap gap-1 rounded-lg bg-[var(--surface-subtle)] p-1">
             {(
               [
                 { id: "url", label: extra.qr.url },
