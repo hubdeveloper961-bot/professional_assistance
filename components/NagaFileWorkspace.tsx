@@ -13,6 +13,7 @@ import {
 import type {
   CompressOutputFormat,
   CompressToolOptions,
+  CompressionPreset,
   HistoryEntry,
   ImageOutputFormat,
   ImageToolOptions,
@@ -25,6 +26,15 @@ import type {
 import { DEFAULT_LAYOUT } from "@/lib/types";
 import { SITE_NAME } from "@/lib/seo";
 import { TRANSLATIONS, type Locale } from "@/lib/i18n";
+import {
+  COMPRESSION_PRESETS,
+  analyzeQueueDiagnostics,
+  estimateCompressedTotalBytes,
+  findCorruptIds,
+  findDuplicateIds,
+  parseQuickCommand,
+  type SmartSuggestion,
+} from "@/lib/smartEngine";
 import {
   calcSavedPercent,
   createUid,
@@ -49,6 +59,8 @@ import { LayoutControls } from "./LayoutControls";
 import { HistoryPanel } from "./HistoryPanel";
 import { SeoContentSection } from "./SeoContentSection";
 import { ProgressRing } from "./ProgressRing";
+import { CommandBar } from "./CommandBar";
+import { SmartInsightsBar } from "./SmartInsightsBar";
 
 const TOOL_ORDER: ToolId[] = ["pdf", "picha", "banana"];
 const TAB_SPRING = { type: "spring" as const, stiffness: 500, damping: 38, mass: 0.7 };
@@ -80,15 +92,15 @@ function updateDocumentSeo(tool: ToolId, locale: Locale) {
   canonical.setAttribute("href", canonicalUrl);
 }
 
-export function HatiSafiWorkspace() {
+export function NagaFileWorkspace() {
   const [activeTool, setActiveTool] = useState<ToolId>("pdf");
   const [locale, setLocale] = useState<Locale>("sw");
   const [isDark, setIsDark] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [dismissedSuggestions, setDismissedSuggestions] = useState<Set<string>>(new Set());
 
   const t = TRANSLATIONS[locale];
 
-  // Per-tool queues so switching tabs never loses work
   const [queues, setQueues] = useState<Record<ToolId, QueueItem[]>>({
     pdf: [],
     picha: [],
@@ -100,14 +112,12 @@ export function HatiSafiWorkspace() {
     banana: null,
   });
 
-  // Layout controls (PDF tab)
   const [globalLayout, setGlobalLayout] = useState<LayoutConfig>(DEFAULT_LAYOUT);
   const [layoutScope, setLayoutScope] = useState<"global" | "file">("global");
 
-  // Tool options
   const [pdfOptions, setPdfOptions] = useState<PdfToolOptions>({
     exportMode: "merge",
-    outputName: "hati-hatisafi",
+    outputName: "nagafile-document",
     backgroundColor: "#ffffff",
   });
   const [imageOptions, setImageOptions] = useState<ImageToolOptions>({
@@ -116,30 +126,28 @@ export function HatiSafiWorkspace() {
     backgroundColor: "#ffffff",
   });
   const [compressOptions, setCompressOptions] = useState<CompressToolOptions>({
-    imageQuality: 0.72,
-    maxDimension: 1920,
-    outputFormat: "original",
+    imageQuality: 0.68,
+    maxDimension: 1600,
+    outputFormat: "jpeg",
     pdfMode: "balanced",
-    pdfDpiScale: 1.35,
+    pdfDpiScale: 1.2,
+    preset: "email",
+    targetBytes: null,
   });
 
-  // Download preferences
   const [autoDownload, setAutoDownload] = useState(true);
   const [multiDownloadMode, setMultiDownloadMode] = useState<MultiDownloadMode>("zip");
 
-  // Processing state
   const [isProcessing, setIsProcessing] = useState(false);
   const [progressText, setProgressText] = useState("");
   const [progressPct, setProgressPct] = useState(0);
   const [notice, setNotice] = useState<{ kind: "info" | "success" | "error"; text: string } | null>(null);
   const cancelRef = useRef(false);
 
-  // Session history
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const historyUrlsRef = useRef<string[]>([]);
   const previewUrlsRef = useRef<string[]>([]);
 
-  // Initialize theme, locale, hash route, and download preferences safely post-hydration
   useEffect(() => {
     const syncFromHash = () => {
       const hash = window.location.hash.replace(/^#/, "").toLowerCase();
@@ -151,13 +159,13 @@ export function HatiSafiWorkspace() {
     const rafId = window.requestAnimationFrame(() => {
       setIsDark(document.documentElement.classList.contains("dark"));
       try {
-        const savedLang = localStorage.getItem("hatisafi-lang");
+        const savedLang = localStorage.getItem("nagafile-lang");
         if (savedLang === "sw" || savedLang === "en" || savedLang === "fr") {
           setLocale(savedLang);
         }
-        const savedAuto = localStorage.getItem("hatisafi-autodownload");
+        const savedAuto = localStorage.getItem("nagafile-autodownload");
         if (savedAuto === "false") setAutoDownload(false);
-        const savedMulti = localStorage.getItem("hatisafi-multidownload");
+        const savedMulti = localStorage.getItem("nagafile-multidownload");
         if (savedMulti === "sequential" || savedMulti === "zip") {
           setMultiDownloadMode(savedMulti);
         }
@@ -174,7 +182,6 @@ export function HatiSafiWorkspace() {
     };
   }, []);
 
-  // Lock body scroll when mobile drawer is open
   useEffect(() => {
     if (!mobileDrawerOpen) return;
     const prev = document.body.style.overflow;
@@ -189,12 +196,10 @@ export function HatiSafiWorkspace() {
     };
   }, [mobileDrawerOpen]);
 
-  // Update dynamic SEO meta whenever tool or language changes
   useEffect(() => {
     updateDocumentSeo(activeTool, locale);
   }, [activeTool, locale]);
 
-  // Cleanup object URLs on unmount
   useEffect(() => {
     const historyUrls = historyUrlsRef.current;
     const previewUrls = previewUrlsRef.current;
@@ -209,7 +214,7 @@ export function HatiSafiWorkspace() {
       const next = !prev;
       document.documentElement.classList.toggle("dark", next);
       try {
-        localStorage.setItem("hatisafi-theme", next ? "dark" : "light");
+        localStorage.setItem("nagafile-theme", next ? "dark" : "light");
       } catch {
         // ignore
       }
@@ -220,7 +225,7 @@ export function HatiSafiWorkspace() {
   const handleSelectLocale = useCallback((next: Locale) => {
     setLocale(next);
     try {
-      localStorage.setItem("hatisafi-lang", next);
+      localStorage.setItem("nagafile-lang", next);
     } catch {
       // ignore
     }
@@ -229,6 +234,7 @@ export function HatiSafiWorkspace() {
   const handleSelectTool = useCallback((tool: ToolId) => {
     setActiveTool(tool);
     setNotice(null);
+    setDismissedSuggestions(new Set());
     if (window.location.hash !== `#${tool}`) {
       window.history.replaceState(null, "", `#${tool}`);
     }
@@ -237,7 +243,7 @@ export function HatiSafiWorkspace() {
   const handleToggleAutoDownload = useCallback((next: boolean) => {
     setAutoDownload(next);
     try {
-      localStorage.setItem("hatisafi-autodownload", String(next));
+      localStorage.setItem("nagafile-autodownload", String(next));
     } catch {
       // ignore
     }
@@ -246,7 +252,7 @@ export function HatiSafiWorkspace() {
   const handleMultiDownloadChange = useCallback((mode: MultiDownloadMode) => {
     setMultiDownloadMode(mode);
     try {
-      localStorage.setItem("hatisafi-multidownload", mode);
+      localStorage.setItem("nagafile-multidownload", mode);
     } catch {
       // ignore
     }
@@ -265,23 +271,52 @@ export function HatiSafiWorkspace() {
   );
   const activeMeta = t.tools[activeTool];
 
+  // Smart diagnostics & live compression estimate
+  const smartSuggestions = useMemo(() => {
+    const all = analyzeQueueDiagnostics(currentItems, activeTool, globalLayout);
+    return all.filter((s) => !dismissedSuggestions.has(s.id));
+  }, [currentItems, activeTool, globalLayout, dismissedSuggestions]);
+
+  const compressionEstimate = useMemo(() => {
+    if (activeTool !== "banana" || currentItems.length === 0) return null;
+    return estimateCompressedTotalBytes(currentItems, compressOptions);
+  }, [activeTool, currentItems, compressOptions]);
+
+  // Smart file ingestion with automatic tool routing!
   const handleFilesAdded = useCallback(
     async (fileList: FileList | File[]) => {
       const incoming = Array.from(fileList);
       if (incoming.length === 0) return;
+
+      let targetTool: ToolId = activeTool;
+      let autoRouted = false;
+
+      // Check if incoming files don't match active tool and can be smartly auto-routed
+      const kinds = incoming.map((f) => detectFileKind(f));
+      const matchesActive = kinds.some((k) => isFileAcceptedForTool(k, activeTool));
+      if (!matchesActive) {
+        if (kinds.some((k) => ["docx", "pptx", "txt", "html"].includes(k))) {
+          targetTool = "pdf";
+          autoRouted = true;
+        } else if (kinds.some((k) => k === "pdf")) {
+          targetTool = "banana";
+          autoRouted = true;
+        }
+      }
 
       const rejected: string[] = [];
       const acceptedItems: QueueItem[] = [];
 
       for (const file of incoming) {
         const kind = detectFileKind(file);
-        if (!isFileAcceptedForTool(kind, activeTool)) {
+        if (!isFileAcceptedForTool(kind, targetTool)) {
           rejected.push(file.name);
           continue;
         }
         const ext = getExtension(file.name);
+        const isEmpty = file.size === 0;
         let previewUrl: string | undefined;
-        if (kind === "image") {
+        if (kind === "image" && !isEmpty) {
           previewUrl = URL.createObjectURL(file);
           previewUrlsRef.current.push(previewUrl);
         }
@@ -295,41 +330,69 @@ export function HatiSafiWorkspace() {
           kind,
           previewUrl,
           addedAt: Date.now(),
-          status: "idle",
+          status: isEmpty ? "error" : "idle",
+          isCorrupt: isEmpty,
+          errorMessage: isEmpty ? t.smart.emptyFileError : undefined,
         });
       }
 
       if (acceptedItems.length > 0) {
+        if (autoRouted && targetTool !== activeTool) {
+          setActiveTool(targetTool);
+          if (window.location.hash !== `#${targetTool}`) {
+            window.history.replaceState(null, "", `#${targetTool}`);
+          }
+        }
+        setDismissedSuggestions(new Set());
         setQueues((prev) => ({
           ...prev,
-          [activeTool]: [...prev[activeTool], ...acceptedItems],
+          [targetTool]: [...prev[targetTool], ...acceptedItems],
         }));
         setSelectedIds((prev) => ({
           ...prev,
-          [activeTool]: prev[activeTool] ?? acceptedItems[0].id,
+          [targetTool]: prev[targetTool] ?? acceptedItems[0].id,
         }));
-        setNotice(
-          rejected.length > 0
-            ? {
-                kind: "info",
-                text: t.notices.someRejected(acceptedItems.length, rejected.length),
-              }
-            : null
-        );
 
+        if (autoRouted) {
+          setNotice({
+            kind: "info",
+            text: t.smart.autoRouted(t.tools[targetTool].shortLabel),
+          });
+        } else if (rejected.length > 0) {
+          setNotice({
+            kind: "info",
+            text: t.notices.someRejected(acceptedItems.length, rejected.length),
+          });
+        } else {
+          setNotice(null);
+        }
+
+        // Probe image dimensions & flag corrupt/unreadable images asynchronously
         for (const item of acceptedItems) {
-          if (item.kind === "image" && item.previewUrl) {
+          if (item.kind === "image" && item.previewUrl && !item.isCorrupt) {
             loadImageDimensions(item.previewUrl)
               .then(({ width, height }) => {
                 setQueues((prev) => ({
                   ...prev,
-                  [activeTool]: prev[activeTool].map((row) =>
+                  [targetTool]: prev[targetTool].map((row) =>
                     row.id === item.id ? { ...row, width, height } : row
                   ),
                 }));
               })
               .catch(() => {
-                // optional metadata
+                setQueues((prev) => ({
+                  ...prev,
+                  [targetTool]: prev[targetTool].map((row) =>
+                    row.id === item.id
+                      ? {
+                          ...row,
+                          isCorrupt: true,
+                          status: "error",
+                          errorMessage: t.smart.corruptFileTag,
+                        }
+                      : row
+                  ),
+                }));
               });
           }
         }
@@ -381,6 +444,28 @@ export function HatiSafiWorkspace() {
     [activeTool]
   );
 
+  const handleRemoveMany = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return;
+      const idSet = new Set(ids);
+      setQueues((prev) => {
+        prev[activeTool].forEach((it) => {
+          if (idSet.has(it.id) && it.previewUrl) URL.revokeObjectURL(it.previewUrl);
+        });
+        const nextList = prev[activeTool].filter((i) => !idSet.has(i.id));
+        setSelectedIds((selPrev) => ({
+          ...selPrev,
+          [activeTool]:
+            selPrev[activeTool] && idSet.has(selPrev[activeTool]!)
+              ? nextList[0]?.id ?? null
+              : selPrev[activeTool],
+        }));
+        return { ...prev, [activeTool]: nextList };
+      });
+    },
+    [activeTool]
+  );
+
   const handleClearAll = useCallback(() => {
     setQueues((prev) => {
       prev[activeTool].forEach((it) => {
@@ -390,6 +475,7 @@ export function HatiSafiWorkspace() {
     });
     setSelectedIds((prev) => ({ ...prev, [activeTool]: null }));
     setLayoutScope("global");
+    setDismissedSuggestions(new Set());
     setNotice(null);
   }, [activeTool]);
 
@@ -448,6 +534,65 @@ export function HatiSafiWorkspace() {
     }));
   }, [selectedItem]);
 
+  // Move current tool's compatible items cleanly to another tool
+  const moveQueueItemsToTool = useCallback(
+    (dest: ToolId) => {
+      const movable = currentItems.filter((i) => isFileAcceptedForTool(i.kind, dest));
+      if (movable.length === 0) return;
+      setQueues((prev) => ({
+        ...prev,
+        [dest]: [...prev[dest], ...movable.filter((m) => !prev[dest].some((e) => e.id === m.id))],
+      }));
+      setSelectedIds((prev) => ({ ...prev, [dest]: prev[dest] ?? movable[0].id }));
+      setActiveTool(dest);
+      setDismissedSuggestions(new Set());
+      if (window.location.hash !== `#${dest}`) {
+        window.history.replaceState(null, "", `#${dest}`);
+      }
+    },
+    [currentItems]
+  );
+
+  const handleApplySuggestion = useCallback(
+    (s: SmartSuggestion) => {
+      if (s.id === "corrupt" && s.targetIds) {
+        handleRemoveMany(s.targetIds);
+        setNotice({ kind: "success", text: t.command.feedback({ summaryKey: "removeCorrupt" }) });
+      } else if (s.id === "duplicates" && s.targetIds) {
+        handleRemoveMany(s.targetIds);
+        setNotice({ kind: "success", text: t.command.feedback({ summaryKey: "removeDuplicates" }) });
+      } else if (s.id === "mixed-orientation") {
+        setGlobalLayout((prev) => ({ ...prev, orientation: "auto", fitMode: "fit", marginPt: 20 }));
+        setNotice({ kind: "success", text: t.command.feedback({ summaryKey: "autoOrient" }) });
+      } else if (s.id === "smart-margins" && typeof s.recommendedMargin === "number") {
+        setGlobalLayout((prev) => ({ ...prev, marginPt: s.recommendedMargin! }));
+        setNotice({ kind: "success", text: t.command.feedback({ summaryKey: "layoutUpdated" }) });
+      } else if (s.id === "route-heavy-compress") {
+        setCompressOptions((prev) => ({ ...prev, ...COMPRESSION_PRESETS.email }));
+        moveQueueItemsToTool("banana");
+        setNotice({ kind: "info", text: t.smart.autoRouted(t.tools.banana.shortLabel) });
+      } else if (s.id === "route-png-webp") {
+        setImageOptions((prev) => ({ ...prev, format: "webp" }));
+        setNotice({
+          kind: "success",
+          text: t.command.feedback({ summaryKey: "convertImage", summaryValue: "WEBP" }),
+        });
+      } else if (s.id === "route-images-merge") {
+        setPdfOptions((prev) => ({ ...prev, exportMode: "merge" }));
+        moveQueueItemsToTool("pdf");
+        setNotice({ kind: "info", text: t.smart.autoRouted(t.tools.pdf.shortLabel) });
+      } else if (s.id === "route-pdfs-compress") {
+        setCompressOptions((prev) => ({ ...prev, ...COMPRESSION_PRESETS.email }));
+      }
+      setDismissedSuggestions((prev) => new Set(prev).add(s.id));
+    },
+    [handleRemoveMany, moveQueueItemsToTool, t]
+  );
+
+  const handleDismissSuggestion = useCallback((id: string) => {
+    setDismissedSuggestions((prev) => new Set(prev).add(id));
+  }, []);
+
   const recordAndMaybeDownload = useCallback(
     async (
       blob: Blob,
@@ -495,7 +640,8 @@ export function HatiSafiWorkspace() {
   );
 
   const handleRunConversion = async () => {
-    if (currentItems.length === 0 || isProcessing) return;
+    const runnable = currentItems.filter((i) => !i.isCorrupt && i.size > 0);
+    if (runnable.length === 0 || isProcessing) return;
 
     setMobileDrawerOpen(false);
     cancelRef.current = false;
@@ -505,13 +651,13 @@ export function HatiSafiWorkspace() {
     setNotice(null);
 
     const tool = activeTool;
-    const totalOrigBytes = currentItems.reduce((acc, i) => acc + i.size, 0);
+    const totalOrigBytes = runnable.reduce((acc, i) => acc + i.size, 0);
 
     try {
       if (tool === "pdf") {
         if (pdfOptions.exportMode === "merge") {
           const { blob, hasPptxNote } = await convertItemsToPdf(
-            currentItems,
+            runnable,
             globalLayout,
             pdfOptions.backgroundColor,
             (curr, total, label) => {
@@ -521,12 +667,12 @@ export function HatiSafiWorkspace() {
             },
             () => cancelRef.current
           );
-          const outName = `${sanitizeFileName(pdfOptions.outputName, "hati-hatisafi")}.pdf`;
+          const outName = `${sanitizeFileName(pdfOptions.outputName, "nagafile-document")}.pdf`;
           const note = hasPptxNote ? t.notices.pptxNoteMerged : undefined;
-          await recordAndMaybeDownload(blob, outName, totalOrigBytes, currentItems.length, note);
+          await recordAndMaybeDownload(blob, outName, totalOrigBytes, runnable.length, note);
           setQueues((prev) => ({
             ...prev,
-            pdf: prev.pdf.map((r) => ({ ...r, status: "done" })),
+            pdf: prev.pdf.map((r) => (r.isCorrupt ? r : { ...r, status: "done" })),
           }));
           setProgressPct(100);
           setNotice({
@@ -537,12 +683,12 @@ export function HatiSafiWorkspace() {
           });
         } else {
           const outputs: Array<{ name: string; blob: Blob; orig: number; note?: string }> = [];
-          for (let i = 0; i < currentItems.length; i++) {
+          for (let i = 0; i < runnable.length; i++) {
             if (cancelRef.current) throw new Error("CANCELLED");
-            const item = currentItems[i];
+            const item = runnable[i];
             updateRowStatus("pdf", item.id, { status: "processing", errorMessage: undefined });
-            setProgressText(t.notices.convertingProgress(i + 1, currentItems.length, item.name));
-            setProgressPct(Math.round((i / currentItems.length) * 88));
+            setProgressText(t.notices.convertingProgress(i + 1, runnable.length, item.name));
+            setProgressPct(Math.round((i / runnable.length) * 88));
 
             const { blob, hasPptxNote } = await convertItemsToPdf(
               [item],
@@ -572,18 +718,11 @@ export function HatiSafiWorkspace() {
             setProgressText(t.notices.zipping);
             setProgressPct(94);
             const zipBlob = await bundleFilesAsZip(outputs);
-            const zipName = `${sanitizeFileName(pdfOptions.outputName, "hatisafi-pdf")}.zip`;
+            const zipName = `${sanitizeFileName(pdfOptions.outputName, "nagafile-pdf")}.zip`;
             await recordAndMaybeDownload(zipBlob, zipName, totalOrigBytes, outputs.length);
           } else {
-            for (let i = 0; i < outputs.length; i++) {
-              await recordAndMaybeDownload(
-                outputs[i].blob,
-                outputs[i].name,
-                outputs[i].orig,
-                1,
-                outputs[i].note,
-                false
-              );
+            for (const out of outputs) {
+              await recordAndMaybeDownload(out.blob, out.name, out.orig, 1, out.note, false);
               await new Promise((r) => window.setTimeout(r, 180));
             }
           }
@@ -596,12 +735,12 @@ export function HatiSafiWorkspace() {
         }
       } else if (tool === "picha") {
         const outputs: Array<{ name: string; blob: Blob; orig: number }> = [];
-        for (let i = 0; i < currentItems.length; i++) {
+        for (let i = 0; i < runnable.length; i++) {
           if (cancelRef.current) throw new Error("CANCELLED");
-          const item = currentItems[i];
+          const item = runnable[i];
           updateRowStatus("picha", item.id, { status: "processing", errorMessage: undefined });
-          setProgressText(t.notices.convertingProgress(i + 1, currentItems.length, item.name));
-          setProgressPct(Math.round((i / currentItems.length) * 88));
+          setProgressText(t.notices.convertingProgress(i + 1, runnable.length, item.name));
+          setProgressPct(Math.round((i / runnable.length) * 88));
 
           const result = await transformImageFile(item.file, {
             format: imageOptions.format,
@@ -621,7 +760,7 @@ export function HatiSafiWorkspace() {
           setProgressText(t.notices.zipping);
           setProgressPct(94);
           const zipBlob = await bundleFilesAsZip(outputs);
-          const zipName = `hatisafi-picha-${imageOptions.format}.zip`;
+          const zipName = `nagafile-images-${imageOptions.format}.zip`;
           await recordAndMaybeDownload(zipBlob, zipName, totalOrigBytes, outputs.length);
         } else {
           for (const out of outputs) {
@@ -639,12 +778,12 @@ export function HatiSafiWorkspace() {
         const outputs: Array<{ name: string; blob: Blob; orig: number; note?: string }> = [];
         let totalOutBytes = 0;
 
-        for (let i = 0; i < currentItems.length; i++) {
+        for (let i = 0; i < runnable.length; i++) {
           if (cancelRef.current) throw new Error("CANCELLED");
-          const item = currentItems[i];
+          const item = runnable[i];
           updateRowStatus("banana", item.id, { status: "processing", errorMessage: undefined });
-          setProgressText(t.notices.convertingProgress(i + 1, currentItems.length, item.name));
-          setProgressPct(Math.round((i / currentItems.length) * 88));
+          setProgressText(t.notices.convertingProgress(i + 1, runnable.length, item.name));
+          setProgressPct(Math.round((i / runnable.length) * 88));
 
           if (item.kind === "pdf") {
             const res = await compressPdfFile(item.file, compressOptions, (msg) =>
@@ -664,17 +803,46 @@ export function HatiSafiWorkspace() {
               targetFmt = compressOptions.outputFormat;
             }
 
-            const res = await transformImageFile(item.file, {
+            let res = await transformImageFile(item.file, {
               format: targetFmt,
               quality: compressOptions.imageQuality,
               maxDimension: compressOptions.maxDimension || undefined,
               backgroundColor: "#ffffff",
             });
 
+            // Real iterative target-size compression when user requested e.g. "under 500KB"
+            const budget = compressOptions.targetBytes;
+            if (budget && budget > 0 && res.blob.size > budget && targetFmt !== "png") {
+              const steps = [
+                { q: 0.68, d: 1600 },
+                { q: 0.56, d: 1400 },
+                { q: 0.45, d: 1200 },
+                { q: 0.35, d: 1000 },
+                { q: 0.25, d: 800 },
+              ];
+              for (const step of steps) {
+                if (cancelRef.current) throw new Error("CANCELLED");
+                const attempt = await transformImageFile(item.file, {
+                  format: targetFmt,
+                  quality: Math.min(step.q, compressOptions.imageQuality),
+                  maxDimension:
+                    compressOptions.maxDimension > 0
+                      ? Math.min(step.d, compressOptions.maxDimension)
+                      : step.d,
+                  backgroundColor: "#ffffff",
+                });
+                if (attempt.blob.size < res.blob.size) {
+                  res = attempt;
+                }
+                if (res.blob.size <= budget) break;
+              }
+            }
+
             const keepOrig =
               compressOptions.outputFormat === "original" &&
               res.blob.size >= item.size &&
-              compressOptions.maxDimension === 0;
+              compressOptions.maxDimension === 0 &&
+              !budget;
             const finalBlob = keepOrig ? item.file : res.blob;
             const outExt = keepOrig
               ? item.ext || mimeToExtension(res.mimeType)
@@ -708,7 +876,7 @@ export function HatiSafiWorkspace() {
           setProgressText(t.notices.zipping);
           setProgressPct(94);
           const zipBlob = await bundleFilesAsZip(outputs);
-          await recordAndMaybeDownload(zipBlob, "hatisafi-compressed.zip", totalOrigBytes, outputs.length);
+          await recordAndMaybeDownload(zipBlob, "nagafile-compressed.zip", totalOrigBytes, outputs.length);
         } else {
           for (const out of outputs) {
             await recordAndMaybeDownload(out.blob, out.name, out.orig, 1, out.note, false);
@@ -742,11 +910,66 @@ export function HatiSafiWorkspace() {
     }
   };
 
+  // Natural-language quick command execution
+  const handleQuickCommand = useCallback(
+    (raw: string) => {
+      const action = parseQuickCommand(raw);
+
+      if (action.removeDuplicates) {
+        handleRemoveMany(findDuplicateIds(currentItems));
+      }
+      if (action.removeCorrupt) {
+        handleRemoveMany(findCorruptIds(currentItems));
+      }
+      if (action.sortMode) {
+        handleSort(action.sortMode);
+      }
+      if (action.pdfExportMode) {
+        setPdfOptions((p) => ({ ...p, exportMode: action.pdfExportMode! }));
+      }
+      if (action.layoutPatch) {
+        setGlobalLayout((p) => ({ ...p, ...action.layoutPatch }));
+      }
+      if (action.imageFormat) {
+        setImageOptions((p) => ({ ...p, format: action.imageFormat! }));
+      }
+      if (action.compressPatch) {
+        setCompressOptions((p) => ({ ...p, ...action.compressPatch }));
+      }
+      if (action.switchTool && action.switchTool !== activeTool) {
+        const compatible = currentItems.filter((i) => isFileAcceptedForTool(i.kind, action.switchTool!));
+        if (compatible.length > 0) {
+          moveQueueItemsToTool(action.switchTool);
+        } else {
+          handleSelectTool(action.switchTool);
+        }
+      }
+
+      setNotice({
+        kind: action.summaryKey === "unrecognized" ? "info" : "success",
+        text: t.command.feedback(action),
+      });
+
+      if (action.triggerRun && currentItems.length > 0) {
+        window.setTimeout(() => {
+          void handleRunConversion();
+        }, 60);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeTool, currentItems, handleRemoveMany, handleSelectTool, handleSort, moveQueueItemsToTool, t]
+  );
+
   const handleClearHistory = useCallback(() => {
     historyUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
     historyUrlsRef.current = [];
     setHistory([]);
   }, []);
+
+  const runnableCount = useMemo(
+    () => currentItems.filter((i) => !i.isCorrupt && i.size > 0).length,
+    [currentItems]
+  );
 
   const primaryCtaLabel =
     activeTool === "pdf"
@@ -923,6 +1146,50 @@ export function HatiSafiWorkspace() {
 
       {activeTool === "banana" && (
         <div className="space-y-5">
+          {/* Smart Compression Target Presets */}
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
+              {t.smart.presetsLabel}
+            </label>
+            <div className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--surface-subtle)] p-1">
+              {(
+                [
+                  { id: "email", label: t.smart.presetEmail },
+                  { id: "web", label: t.smart.presetWeb },
+                  { id: "print", label: t.smart.presetPrint },
+                ] as Array<{ id: Exclude<CompressionPreset, "custom">; label: string }>
+              ).map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() =>
+                    setCompressOptions((p) => ({ ...p, ...COMPRESSION_PRESETS[preset.id] }))
+                  }
+                  className={smallOptBtn(compressOptions.preset === preset.id)}
+                >
+                  <span className="truncate">{preset.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {compressOptions.targetBytes && compressOptions.targetBytes > 0 && (
+              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-1.5 text-xs">
+                <span className="font-mono text-[var(--ink)] tabular-nums">
+                  {t.smart.targetActive(formatBytes(compressOptions.targetBytes))}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCompressOptions((p) => ({ ...p, targetBytes: null }))
+                  }
+                  className="text-[var(--ink-muted)] hover:text-[var(--ink)] underline underline-offset-2"
+                >
+                  {t.smart.clearTarget}
+                </button>
+              </div>
+            )}
+          </div>
+
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
               {t.sidebar.compressFormat}
@@ -939,7 +1206,9 @@ export function HatiSafiWorkspace() {
                 <button
                   key={v}
                   type="button"
-                  onClick={() => setCompressOptions((p) => ({ ...p, outputFormat: v }))}
+                  onClick={() =>
+                    setCompressOptions((p) => ({ ...p, outputFormat: v, preset: "custom" }))
+                  }
                   className={smallOptBtn(compressOptions.outputFormat === v)}
                 >
                   <span className="truncate">{label}</span>
@@ -971,6 +1240,8 @@ export function HatiSafiWorkspace() {
                 setCompressOptions((p) => ({
                   ...p,
                   imageQuality: Number(e.target.value),
+                  preset: "custom",
+                  targetBytes: null,
                 }))
               }
               className="range-luxury"
@@ -991,6 +1262,7 @@ export function HatiSafiWorkspace() {
                 setCompressOptions((p) => ({
                   ...p,
                   maxDimension: Number(e.target.value),
+                  preset: "custom",
                 }))
               }
               className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-3 text-xs text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
@@ -998,6 +1270,7 @@ export function HatiSafiWorkspace() {
               <option value={0}>{t.sidebar.keepOriginalDims}</option>
               <option value={2560}>{t.sidebar.maxPx(2560, "2K")}</option>
               <option value={1920}>{t.sidebar.maxPx(1920, "Full HD")}</option>
+              <option value={1600}>{t.sidebar.maxPx(1600, "Email")}</option>
               <option value={1280}>{t.sidebar.maxPx(1280, "Web")}</option>
               <option value={800}>{t.sidebar.maxPx(800, "Small")}</option>
             </select>
@@ -1012,14 +1285,18 @@ export function HatiSafiWorkspace() {
             <div className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--surface-subtle)] p-1">
               <button
                 type="button"
-                onClick={() => setCompressOptions((p) => ({ ...p, pdfMode: "balanced" }))}
+                onClick={() =>
+                  setCompressOptions((p) => ({ ...p, pdfMode: "balanced", preset: "custom" }))
+                }
                 className={smallOptBtn(compressOptions.pdfMode === "balanced")}
               >
                 <span className="truncate">{t.sidebar.pdfBalanced}</span>
               </button>
               <button
                 type="button"
-                onClick={() => setCompressOptions((p) => ({ ...p, pdfMode: "lossless" }))}
+                onClick={() =>
+                  setCompressOptions((p) => ({ ...p, pdfMode: "lossless", preset: "custom" }))
+                }
                 className={smallOptBtn(compressOptions.pdfMode === "lossless")}
               >
                 <span className="truncate">{t.sidebar.pdfLossless}</span>
@@ -1029,6 +1306,21 @@ export function HatiSafiWorkspace() {
               {t.sidebar.pdfCompressNote}
             </p>
           </div>
+
+          {/* Live Pre-Export Estimate */}
+          {compressionEstimate && compressionEstimate.originalBytes > 0 && (
+            <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3.5 text-xs">
+              <span className="text-[var(--ink-secondary)]">{t.smart.estimateLabel}</span>
+              <span className="font-mono tabular-nums text-[var(--ink)]">
+                {formatBytes(compressionEstimate.estimatedBytes)}
+                {compressionEstimate.estimatedSavedPercent > 0 && (
+                  <span className="ml-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                    ({t.smart.estimateSaved(compressionEstimate.estimatedSavedPercent)})
+                  </span>
+                )}
+              </span>
+            </div>
+          )}
         </div>
       )}
     </>
@@ -1066,10 +1358,10 @@ export function HatiSafiWorkspace() {
       ) : (
         <motion.button
           whileTap={{ scale: 0.985 }}
-          whileHover={{ y: currentItems.length > 0 ? -1 : 0 }}
+          whileHover={{ y: runnableCount > 0 ? -1 : 0 }}
           transition={{ type: "spring", stiffness: 520, damping: 32 }}
           type="button"
-          disabled={currentItems.length === 0}
+          disabled={runnableCount === 0}
           onClick={handleRunConversion}
           className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-5 text-sm font-medium text-[var(--canvas)] shadow-[0_8px_20px_-10px_rgba(9,9,11,0.35)] dark:shadow-none transition-opacity hover:opacity-92 disabled:opacity-35 disabled:cursor-not-allowed disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
         >
@@ -1094,7 +1386,7 @@ export function HatiSafiWorkspace() {
         />
 
         <main className="mx-auto w-full max-w-[1220px] flex-1 px-4 pt-9 pb-28 sm:px-6 lg:px-8 lg:pt-14 lg:pb-20">
-          {/* Editorial Hero Header with subtle crossfade */}
+          {/* Editorial Hero Header */}
           <section className="max-w-2xl min-h-[126px] sm:min-h-[138px]">
             <p className="text-xs font-medium text-[var(--ink-muted)] tracking-wide">
               {t.hero.kicker}
@@ -1185,13 +1477,25 @@ export function HatiSafiWorkspace() {
               </div>
             </div>
 
+            {/* Smart Command / Natural-Language Quick Bar */}
+            <div className="mt-5">
+              <CommandBar onExecute={handleQuickCommand} t={t} />
+            </div>
+
             {/* 2-Column Workspace Grid */}
-            <div className="mt-7 grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+            <div className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
               <div className="min-w-0 space-y-5 lg:col-span-7 xl:col-span-8">
                 <DropZone
                   tool={activeTool}
                   compact={currentItems.length > 0}
                   onFilesAdded={handleFilesAdded}
+                  t={t}
+                />
+
+                <SmartInsightsBar
+                  suggestions={smartSuggestions}
+                  onApply={handleApplySuggestion}
+                  onDismiss={handleDismissSuggestion}
                   t={t}
                 />
 
@@ -1304,7 +1608,7 @@ export function HatiSafiWorkspace() {
           </div>
         </footer>
 
-        {/* Compact Sticky Mobile Action Bar (< lg only, ~60px height — well within 15% cap) */}
+        {/* Compact Sticky Mobile Action Bar (< lg only) */}
         <div className="surface-glass fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-hairline)] px-4 py-2.5 lg:hidden">
           <div className="mx-auto flex max-w-[640px] items-center gap-2.5">
             <button
@@ -1334,7 +1638,7 @@ export function HatiSafiWorkspace() {
               <motion.button
                 whileTap={{ scale: 0.98 }}
                 type="button"
-                disabled={currentItems.length === 0}
+                disabled={runnableCount === 0}
                 onClick={handleRunConversion}
                 className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-4 text-xs sm:text-sm font-medium text-[var(--canvas)] whitespace-nowrap truncate disabled:opacity-35 disabled:cursor-not-allowed"
               >

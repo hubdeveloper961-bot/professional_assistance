@@ -28,7 +28,7 @@ export function stripExtension(filename: string): string {
   return idx > 0 ? filename.slice(0, idx) : filename;
 }
 
-export function sanitizeFileName(name: string, fallback = "hatisafi-faili"): string {
+export function sanitizeFileName(name: string, fallback = "nagafile-export"): string {
   const cleaned = name
     .trim()
     .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "-")

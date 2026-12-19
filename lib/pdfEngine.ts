@@ -560,8 +560,8 @@ export async function compressPdfFile(
     doc.setAuthor("");
     doc.setSubject("");
     doc.setKeywords([]);
-    doc.setCreator("HatiSafi");
-    doc.setProducer("HatiSafi");
+    doc.setCreator("NagaFile");
+    doc.setProducer("NagaFile");
     const savedBytes = await doc.save({ useObjectStreams: true, addDefaultPage: false });
     losslessBlob = new Blob([new Uint8Array(savedBytes)], { type: "application/pdf" });
   } catch {

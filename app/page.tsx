@@ -1,5 +1,5 @@
-import { HatiSafiWorkspace } from "@/components/HatiSafiWorkspace";
+import { NagaFileWorkspace } from "@/components/NagaFileWorkspace";
 
 export default function Home() {
-  return <HatiSafiWorkspace />;
+  return <NagaFileWorkspace />;
 }

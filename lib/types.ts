@@ -52,6 +52,7 @@ export interface QueueItem {
   status?: "idle" | "processing" | "done" | "error";
   errorMessage?: string;
   resultSize?: number;
+  isCorrupt?: boolean;
 }
 
 export interface HistoryEntry {
@@ -81,10 +82,14 @@ export interface ImageToolOptions {
   backgroundColor: string; // used when flattening transparency to JPEG
 }
 
+export type CompressionPreset = "email" | "web" | "print" | "custom";
+
 export interface CompressToolOptions {
   imageQuality: number; // 0.1 to 1.0
   maxDimension: number; // 0 = no limit
   outputFormat: CompressOutputFormat;
   pdfMode: PdfCompressMode;
   pdfDpiScale: number; // 1.0 to 2.0 for balanced raster re-compression
+  preset?: CompressionPreset;
+  targetBytes?: number | null;
 }

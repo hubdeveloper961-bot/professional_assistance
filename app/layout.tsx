@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     "punguza ukubwa wa PDF",
     "badili muundo wa picha",
     "WEBP kwenda PNG",
-    "HatiSafi",
+    "NagaFile",
   ],
   alternates: {
     canonical: SITE_URL,
@@ -77,7 +77,7 @@ export const metadata: Metadata = {
 const themeInitScript = `
 (function(){
   try {
-    var saved = localStorage.getItem('hatisafi-theme');
+    var saved = localStorage.getItem('nagafile-theme');
     var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     if (saved === 'dark' || (!saved && prefersDark)) {
       document.documentElement.classList.add('dark');

@@ -1,4 +1,5 @@
 import type { SupportedFileKind, ToolId } from "./types";
+import type { ParsedCommandAction } from "./smartEngine";
 
 export type Locale = "sw" | "en" | "fr";
 
@@ -20,6 +21,11 @@ export interface ToolCopy {
 export interface FaqEntry {
   question: string;
   answer: string;
+}
+
+export interface QuickIntentChip {
+  label: string;
+  command: string;
 }
 
 export interface Translations {
@@ -45,6 +51,47 @@ export interface Translations {
     multiAria: string;
     multiZip: string;
     multiSeq: string;
+  };
+  command: {
+    label: string;
+    placeholder: string;
+    apply: string;
+    shortcutHint: string;
+    quickIntents: QuickIntentChip[];
+    feedback: (action: ParsedCommandAction) => string;
+  };
+  smart: {
+    heading: string;
+    apply: string;
+    dismiss: string;
+    clean: string;
+    corruptTitle: (n: number) => string;
+    corruptBody: string;
+    duplicatesTitle: (n: number) => string;
+    duplicatesBody: string;
+    mixedOrientTitle: string;
+    mixedOrientBody: string;
+    heavyCompressTitle: (avgMb: string) => string;
+    heavyCompressBody: string;
+    pngWebpTitle: (n: number) => string;
+    pngWebpBody: string;
+    imagesMergeTitle: (n: number) => string;
+    imagesMergeBody: string;
+    pdfsCompressTitle: (n: number) => string;
+    pdfsCompressBody: string;
+    smartMarginsTitle: (pt: number) => string;
+    smartMarginsBody: string;
+    autoRouted: (toolLabel: string) => string;
+    presetsLabel: string;
+    presetEmail: string;
+    presetWeb: string;
+    presetPrint: string;
+    estimateLabel: string;
+    estimateSaved: (pct: number) => string;
+    targetActive: (label: string) => string;
+    clearTarget: string;
+    corruptFileTag: string;
+    emptyFileError: string;
   };
   dropzone: {
     aria: string;
@@ -200,22 +247,22 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       languageAria: "Chagua lugha",
     },
     hero: {
-      kicker: "Inachakata ndani ya kivinjari · Faragha kamili · Bila matangazo",
+      kicker: "Inachakata ndani ya kivinjari · Utambuzi wa akili · Bila matangazo",
     },
     tools: {
       pdf: {
         shortLabel: "Geuza PDF",
-        title: "HatiSafi – Geuza Picha, Word, PPTX na TXT kuwa PDF",
+        title: "NagaFile – Geuza Picha, Word, PPTX na TXT kuwa PDF",
         description:
-          "Geuza picha za JPG, PNG, WEBP, nyaraka za Word (.docx), PPTX, TXT na HTML kuwa PDF safi moja kwa moja kwenye kivinjari chako kwa faragha na kasi.",
+          "Geuza picha za JPG, PNG, WEBP, nyaraka za Word (.docx), PPTX, TXT na HTML kuwa PDF safi ndani ya kivinjari chako kwa mapendekezo ya akili na faragha.",
         heading: "Geuza faili kuwa PDF",
         subtitle:
-          "Unganisha picha, nyaraka za Word, slaidi za PowerPoint, na maandishi kuwa PDF moja au tofauti bila kupakia faili zako kwenye seva.",
+          "Unganisha picha, nyaraka za Word, slaidi za PowerPoint, na maandishi kuwa PDF moja au tofauti kwa mpangilio wa akili bila kupakia kwenye seva.",
         acceptedHint: "JPG · JPEG · PNG · WEBP · DOCX · PPTX · TXT · HTML",
       },
       picha: {
         shortLabel: "Badili Picha",
-        title: "HatiSafi – Badili Muundo wa Picha (JPG, PNG, WEBP)",
+        title: "NagaFile – Badili Muundo wa Picha (JPG, PNG, WEBP)",
         description:
           "Badilisha muundo wa picha nyingi kwa pamoja kati ya JPG, JPEG, PNG na WEBP ndani ya kivinjari chako na upakue faili moja au ZIP papo hapo.",
         heading: "Badili muundo wa picha",
@@ -225,12 +272,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       },
       banana: {
         shortLabel: "Banana Faili",
-        title: "HatiSafi – Banana Picha na Punguza Ukubwa wa PDF",
+        title: "NagaFile – Banana Picha na Punguza Ukubwa wa PDF",
         description:
-          "Punguza ukubwa wa picha na PDF kwa ubora wa juu bila kupoteza muonekano. Linganisha ukubwa wa awali na mpya papo hapo kwenye kivinjari.",
+          "Punguza ukubwa wa picha na PDF kwa malengo maalum (barua pepe, wavuti, au uchapishaji) moja kwa moja kwenye kivinjari chako.",
         heading: "Banana picha na PDF",
         subtitle:
-          "Punguza ukubwa wa faili zako kwa urahisi, dhibiti ubora na vipimo vya juu zaidi, na uone asilimia uliyookoa papo hapo.",
+          "Punguza ukubwa wa faili zako kwa malengo tayari ya ubanaji, dhibiti ubora na vipimo vya juu zaidi, na uone makadirio ya akiba papo hapo.",
         acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
       },
     },
@@ -242,12 +289,91 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       multiZip: "Nyingi: ZIP moja",
       multiSeq: "Nyingi: Moja moja",
     },
+    command: {
+      label: "Amri ya haraka",
+      placeholder: "Andika amri, k.m. 'unganisha yote A4 katikati' au 'compress under 500KB'…",
+      apply: "Tekeleza",
+      shortcutHint: "⌘K",
+      quickIntents: [
+        { label: "Unganisha A4 katikati", command: "merge all as A4 center" },
+        { label: "Banana chini ya 500KB", command: "compress under 500KB" },
+        { label: "Tayari kwa Barua Pepe", command: "email ready" },
+        { label: "Badili zote kuwa JPG", command: "convert all to JPG" },
+        { label: "Mwelekeo otomatiki", command: "auto orient" },
+        { label: "Ondoa nakala", command: "remove duplicates" },
+      ],
+      feedback: (a) => {
+        switch (a.summaryKey) {
+          case "mergeA4Center":
+            return "Imesanidiwa: Unganisha PDF moja, A4, katikati.";
+          case "separatePdf":
+            return "Imesanidiwa: PDF tofauti kwa kila faili.";
+          case "autoOrient":
+            return "Imesanidiwa: Mwelekeo otomatiki na pambizo 20pt bila kukata picha.";
+          case "compressTarget":
+            return `Imesanidiwa: Lengo la ubanaji chini ya ${a.summaryValue}.`;
+          case "presetEmail":
+            return "Imesanidiwa: Tayari kwa Barua Pepe / Chat.";
+          case "presetWeb":
+            return "Imesanidiwa: Wavuti Nyepesi Sana (WEBP).";
+          case "presetPrint":
+            return "Imesanidiwa: Ubora wa Kuchapisha.";
+          case "convertImage":
+            return `Imesanidiwa: Badili picha zote kuwa ${a.summaryValue}.`;
+          case "removeDuplicates":
+            return "Nakala zimeondolewa kwenye orodha.";
+          case "removeCorrupt":
+            return "Faili tupu au mbovu zimeondolewa.";
+          case "sortApplied":
+            return `Orodha imepangwa (${a.summaryValue}).`;
+          case "layoutUpdated":
+            return "Mipangilio ya ukurasa imesasishwa.";
+          case "runNow":
+            return "Inaanzisha uchakataji…";
+          default:
+            return "Jaribu amri kama: 'merge all as A4 center', 'compress under 500KB', au 'convert all to JPG'.";
+        }
+      },
+    },
+    smart: {
+      heading: "Mapendekezo ya akili",
+      apply: "Tumia",
+      dismiss: "Ficha",
+      clean: "Safisha",
+      corruptTitle: (n) => `Faili ${n} zinaonekana kuwa tupu au mbovu`,
+      corruptBody: "Zinaweza kusababisha hitilafu wakati wa kugeuza au kubana.",
+      duplicatesTitle: (n) => `Nakala ${n} zimegunduliwa kwenye orodha`,
+      duplicatesBody: "Faili zenye jina na ukubwa sawa zinaonekana zaidi ya mara moja.",
+      mixedOrientTitle: "Mwelekeo mchanganyiko (Wima na Mlalo)",
+      mixedOrientBody: "Weka mwelekeo wa otomatiki na Toshea ili kila picha ikae vizuri bila kukatwa.",
+      heavyCompressTitle: (avgMb) => `Picha nzito zimegunduliwa (wastani ${avgMb} MB)`,
+      heavyCompressBody: "Zibane kwanza kwenda WEBP/JPG ili kupunguza ukubwa wa PDF kwa kiasi kikubwa.",
+      pngWebpTitle: (n) => `Faili ${n} kubwa za PNG zinaweza kuwa nyepesi zaidi`,
+      pngWebpBody: "Badili kuwa WEBP ili kuhifadhi ubora huku ukipunguza ukubwa.",
+      imagesMergeTitle: (n) => `Picha ${n} ziko tayari kuunganishwa`,
+      imagesMergeBody: "Unataka kuziunganisha zote kuwa PDF moja yenye mpangilio mzuri?",
+      pdfsCompressTitle: (n) => `PDF ${n} zimegunduliwa`,
+      pdfsCompressBody: "Tumia lengo la 'Barua Pepe / Chat' au 'Ubora wa Kuchapisha' upande wa kulia.",
+      smartMarginsTitle: (pt) => `Pendekezo la pambizo safi (${pt}pt)`,
+      smartMarginsBody: "Rekebisha nafasi za pembeni ili zilingane na aina ya faili zako.",
+      autoRouted: (toolLabel) => `NagaFile imekuelekeza kiotomatiki kwenye ${toolLabel}.`,
+      presetsLabel: "Lengo la ubanaji",
+      presetEmail: "Barua Pepe / Chat",
+      presetWeb: "Wavuti Nyepesi",
+      presetPrint: "Ubora wa Kuchapa",
+      estimateLabel: "Makadirio kabla ya kuhamisha",
+      estimateSaved: (pct) => `Takriban -${pct}%`,
+      targetActive: (label) => `Lengo: chini ya ${label}`,
+      clearTarget: "Ondoa lengo",
+      corruptFileTag: "Faili mbovu/tupu",
+      emptyFileError: "Faili haina data (0 B).",
+    },
     dropzone: {
       aria: "Pakia faili kwa kuvuta na kudondosha au kubonyeza",
       dragging: "Achilia faili zako hapa",
       compactPrompt: "Ongeza faili zaidi kwa kuvuta au kubonyeza",
       prompt: "Vuta na udondoshe faili hapa, au bonyeza kuchagua",
-      hint: "Unaweza kuchagua faili nyingi kwa pamoja na kupanga mpangilio wake baadaye.",
+      hint: "Pakia faili zozote zinazoungwa mkono — NagaFile itapendekeza zana na mpangilio bora.",
     },
     queue: {
       filesCount: (n) => `Faili ${n}`,
@@ -338,12 +464,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       mergeOnePdf: "Unganisha PDF moja",
       separatePdfs: "PDF tofauti",
       outputName: "Jina la faili la mwisho",
-      outputPlaceholder: "hati-hatisafi",
+      outputPlaceholder: "nagafile-hati",
       imageOutputFormat: "Muundo mpya wa picha",
       imageQuality: "Ubora wa picha",
       flattenColor: "Rangi ya uwazi (PNG → JPG)",
       imageHelp:
-        "Picha moja inapakuliwa moja kwa moja. Picha nyingi zinafungwa kwenye faili moja la ZIP au zinapakuliwa moja baada ya nyingine kulingana na chaguo lako.",
+        "Picha moja inapakuliwa moja kwa moja. Picha nyingi zinafungwa kwenye faili moja la ZIP au zinapakuliwa moja baada ya nyingine.",
       compressFormat: "Muundo wa picha baada ya kubana",
       originalFormat: "Asili",
       qualityLevel: "Kiwango cha ubora",
@@ -366,9 +492,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       pptxAdvisory:
         "Kumbuka: Faili za PowerPoint (.pptx) hubadilishwa ndani ya kivinjari kwa kusoma maandishi na picha za kila slaidi. Chati changamano, SmartArt, au uhuishaji vinaweza kuonekana vimerahisishwa.",
       someRejected: (accepted, rejected) =>
-        `Faili ${accepted} zimeongezwa. Faili ${rejected} haziungiwi mkono kwenye zana hii.`,
+        `Faili ${accepted} zimeongezwa. Faili ${rejected} haziungiwi mkono.`,
       allRejected: (hint) =>
-        `Aina ya faili iliyochaguliwa haiungiwi mkono hapa. Miundo inayokubaliwa: ${hint}.`,
+        `Aina ya faili iliyochaguliwa haiungiwi mkono. Miundo inayokubaliwa: ${hint}.`,
       preparing: "Inaandaa faili...",
       convertingItem: (name) => `Inageuza: ${name}`,
       convertingProgress: (i, total, name) => `Inachakata ${i} / ${total}: ${name}`,
@@ -397,39 +523,44 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       redownload: "Pakua tena",
     },
     seo: {
-      heading: "Zana moja safi kwa nyaraka na picha zako zote",
+      heading: "Zana moja ya akili kwa nyaraka na picha zako zote",
       lead:
-        "HatiSafi imeundwa kufanya kazi moja kwa moja ndani ya kivinjari chako — bila matangazo, bila kupakia faili zako kwenye seva za nje, na bila kusubiri. Inafaa kwa wanafunzi, ofisi, wabunifu, na yeyote anayehitaji nyaraka safi haraka.",
+        "NagaFile imeundwa kufanya kazi moja kwa moja ndani ya kivinjari chako — bila matangazo, bila kupakia faili zako kwenye seva za nje, na kwa mapendekezo ya akili yanayoharakisha kazi zako.",
       cards: [
         {
           num: "01",
           title: "01. Geuza kuwa PDF",
-          body: "Changanya picha za JPG, PNG, na WEBP pamoja na nyaraka za Word (.docx), PowerPoint (.pptx), TXT, na HTML kuwa PDF moja au PDF tofauti. Panga ukurasa wa kwanza, pambizo, mzunguko, na uone hakikisho papo hapo.",
+          body: "Changanya picha za JPG, PNG, na WEBP pamoja na nyaraka za Word (.docx), PowerPoint (.pptx), TXT, na HTML kuwa PDF moja au PDF tofauti. NagaFile hutambua mwelekeo mchanganyiko na kupendekeza mpangilio bora.",
           cta: "Fungua Geuza PDF",
           tool: "pdf",
         },
         {
           num: "02",
           title: "02. Badili muundo wa picha",
-          body: "Badilisha makundi ya picha kati ya JPG, JPEG, PNG, na WEBP kwa wakati mmoja. Dhibiti ubora wa picha, jaza rangi ya nyuma kwa picha zenye uwazi, kisha pakua zote pamoja ndani ya faili moja la ZIP.",
+          body: "Badilisha makundi ya picha kati ya JPG, JPEG, PNG, na WEBP kwa wakati mmoja. Pata mapendekezo ya kubadili PNG nzito kwenda WEBP na upakue zote ndani ya ZIP moja.",
           cta: "Fungua Badili Picha",
           tool: "picha",
         },
         {
           num: "03",
           title: "03. Banana picha na PDF",
-          body: "Punguza ukubwa wa faili kabla ya kutuma kwa barua pepe au WhatsApp. Chagua kiwango cha ubora, weka kikomo cha vipimo vya picha, au boresha PDF kwa ubora usiobadilika, na uone nafasi uliyookoa.",
+          body: "Chagua lengo la ubanaji kama Barua Pepe/Chat, Wavuti Nyepesi, au Ubora wa Kuchapa. Ona makadirio ya ukubwa kabla ya kuhamisha au weka lengo kama chini ya 500KB.",
           cta: "Fungua Banana Faili",
           tool: "banana",
         },
       ],
       faqHeading: "Maswali yanayoulizwa mara kwa mara",
-      faqSub: "Maelezo mafupi kuhusu faragha, mpangilio wa faili, na upakuaji wa kiotomatiki.",
+      faqSub: "Maelezo mafupi kuhusu faragha, amri za haraka, na mapendekezo ya akili.",
       faqItems: [
         {
           question: "Je, faili zangu zinatumwa kwenye seva yoyote?",
           answer:
-            "Hapana. Ubadilishaji na ubanaji wote unafanyika ndani ya kivinjari chako pekee. Faili zako haziondoki kwenye kifaa chako, hivyo unapata faragha kamili na kasi kubwa.",
+            "Hapana. Ubadilishaji, uchambuzi wa akili, na ubanaji wote unafanyika ndani ya kivinjari chako pekee. Faili zako haziondoki kwenye kifaa chako.",
+        },
+        {
+          question: "Upau wa Amri za Haraka (Command Bar) unafanya kazi vipi?",
+          answer:
+            "Andika au chagua amri fupi kama 'merge all as A4 center', 'compress under 500KB', au 'badili kuwa JPG' na NagaFile itasanidi zana na mipangilio papo hapo.",
         },
         {
           question: "Ninawezaje kuchagua picha au faili itakayoanza ya kwanza kwenye PDF?",
@@ -439,22 +570,17 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           question: "Je, ubadilishaji wa PowerPoint (.pptx) kwenda PDF unafanya kazi vipi?",
           answer:
-            "HatiSafi husoma maandishi na picha zilizomo ndani ya slaidi za .pptx moja kwa moja kwenye kivinjari na kuziunda kuwa kurasa za PDF. Chati changamano au SmartArt zinaweza kuonekana zimerahisishwa.",
+            "NagaFile husoma maandishi na picha zilizomo ndani ya slaidi za .pptx moja kwa moja kwenye kivinjari na kuziunda kuwa kurasa za PDF. Chati changamano au SmartArt zinaweza kuonekana zimerahisishwa.",
         },
         {
-          question: "Ni nini hutokea nikipakia faili nyingi kwa pamoja?",
+          question: "Ni nini hutokea nikipakia faili nyingi au zenye mwelekeo mchanganyiko?",
           answer:
-            "Kwa zana ya Geuza PDF unaweza kuziunganisha kuwa PDF moja au kutoa PDF tofauti. Kwa Badili Picha na Banana Faili, faili nyingi hupakuliwa kiotomatiki kama ZIP moja au moja baada ya nyingine.",
+            "NagaFile hugundua picha za wima na mlalo, nakala, au faili tupu na kupendekeza mwelekeo wa otomatiki, pambizo safi, au kuondoa nakala kwa mbofyo mmoja.",
         },
         {
-          question: "Je, ninaweza kurekebisha mpangilio wa ukurasa kwa faili moja pekee?",
+          question: "Je, NagaFile inafanya kazi kwenye simu na kompyuta bila malipo?",
           answer:
-            "Ndiyo. Chagua faili kwenye orodha kisha badili kichupo kwenda 'Faili #N' ili kubadili mwelekeo, mpangilio, mzunguko, au pambizo za faili hilo pekee.",
-        },
-        {
-          question: "Je, HatiSafi inafanya kazi kwenye simu na kompyuta bila malipo?",
-          answer:
-            "Ndiyo. Inafanya kazi kwenye vivinjari vyote vya kisasa vya simu na kompyuta, bila matangazo, bila usajili, na bila kikomo cha faili za msingi.",
+            "Ndiyo. Inafanya kazi kwenye vivinjari vyote vya kisasa vya simu na kompyuta, bila matangazo na bila usajili.",
         },
       ],
     },
@@ -475,37 +601,37 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       languageAria: "Select language",
     },
     hero: {
-      kicker: "Processed locally in your browser · Private · Zero ads",
+      kicker: "Local browser processing · Smart routing · Zero ads",
     },
     tools: {
       pdf: {
         shortLabel: "To PDF",
-        title: "HatiSafi – Convert Images, Word, PPTX & TXT to PDF",
+        title: "NagaFile – Smart PDF Converter for Images, Word, PPTX & TXT",
         description:
-          "Convert JPG, PNG, WEBP images, Word (.docx), PPTX, TXT, and HTML files into crisp PDFs privately inside your browser with live layout preview.",
+          "Convert JPG, PNG, WEBP images, Word (.docx), PPTX, TXT, and HTML into crisp PDFs locally with intelligent layout suggestions and live preview.",
         heading: "Convert files to PDF",
         subtitle:
-          "Merge images, Word documents, PowerPoint slides, and text into a single or separate PDFs without uploading anything to a server.",
+          "Merge images, Word documents, PowerPoint slides, and text into one or separate PDFs with intelligent layout guidance and zero server uploads.",
         acceptedHint: "JPG · JPEG · PNG · WEBP · DOCX · PPTX · TXT · HTML",
       },
       picha: {
         shortLabel: "Convert Images",
-        title: "HatiSafi – Batch Image Format Converter (JPG, PNG, WEBP)",
+        title: "NagaFile – Batch Image Format Converter (JPG, PNG, WEBP)",
         description:
-          "Batch convert images between JPG, JPEG, PNG, and WEBP right in your browser with custom quality control and instant ZIP download.",
+          "Batch convert images between JPG, JPEG, PNG, and WEBP right in your browser with smart format tips and instant ZIP download.",
         heading: "Convert image formats",
         subtitle:
-          "Transform batches of images between JPG, JPEG, PNG, and WEBP with fine quality control and instant ZIP export.",
+          "Transform batches of images between JPG, JPEG, PNG, and WEBP with fine quality control, smart tips, and instant ZIP export.",
         acceptedHint: "JPG · JPEG · PNG · WEBP",
       },
       banana: {
         shortLabel: "Compress",
-        title: "HatiSafi – Image & PDF Compressor",
+        title: "NagaFile – Smart Image & PDF Compressor",
         description:
-          "Shrink images and PDFs with crisp visual fidelity right in your browser. Compare original vs compressed size and savings instantly.",
+          "Shrink images and PDFs with smart target presets (Email/Chat, Web Ultra-Light, Print Quality) and live size estimates in your browser.",
         heading: "Compress images & PDFs",
         subtitle:
-          "Reduce file sizes effortlessly with custom quality and max dimension controls, showing exact byte savings in real time.",
+          "Reduce file sizes with intelligent presets, target byte budgets, and real-time estimated savings before you export.",
         acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
       },
     },
@@ -517,12 +643,91 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       multiZip: "Multiple: Single ZIP",
       multiSeq: "Multiple: Sequential",
     },
+    command: {
+      label: "Quick command",
+      placeholder: "Type an intent, e.g. 'merge all as A4 center' or 'compress under 500KB'…",
+      apply: "Apply",
+      shortcutHint: "⌘K",
+      quickIntents: [
+        { label: "Merge A4 center", command: "merge all as A4 center" },
+        { label: "Compress under 500KB", command: "compress under 500KB" },
+        { label: "Email / Chat Ready", command: "email ready" },
+        { label: "Convert all to JPG", command: "convert all to JPG" },
+        { label: "Auto-orient & fit", command: "auto orient" },
+        { label: "Remove duplicates", command: "remove duplicates" },
+      ],
+      feedback: (a) => {
+        switch (a.summaryKey) {
+          case "mergeA4Center":
+            return "Configured: Merge into one A4 PDF, centered.";
+          case "separatePdf":
+            return "Configured: Export separate PDFs per file.";
+          case "autoOrient":
+            return "Configured: Auto-orientation, smart 20pt margins, fit without clipping.";
+          case "compressTarget":
+            return `Configured: Target compression under ${a.summaryValue}.`;
+          case "presetEmail":
+            return "Configured: Email / Chat Ready preset.";
+          case "presetWeb":
+            return "Configured: Web Ultra-Light preset (WEBP).";
+          case "presetPrint":
+            return "Configured: Print Quality preset.";
+          case "convertImage":
+            return `Configured: Convert all images to ${a.summaryValue}.`;
+          case "removeDuplicates":
+            return "Duplicate files removed from the queue.";
+          case "removeCorrupt":
+            return "Empty or unreadable files removed.";
+          case "sortApplied":
+            return `Queue sorted (${a.summaryValue}).`;
+          case "layoutUpdated":
+            return "Page layout settings updated.";
+          case "runNow":
+            return "Starting export…";
+          default:
+            return "Try: 'merge all as A4 center', 'compress under 500KB', or 'convert all to JPG'.";
+        }
+      },
+    },
+    smart: {
+      heading: "Smart suggestions",
+      apply: "Apply",
+      dismiss: "Dismiss",
+      clean: "Clean up",
+      corruptTitle: (n) => `${n} empty or unreadable file${n === 1 ? "" : "s"} detected`,
+      corruptBody: "These may fail during conversion or compression.",
+      duplicatesTitle: (n) => `${n} duplicate file${n === 1 ? "" : "s"} found in queue`,
+      duplicatesBody: "Files with identical name and size appear more than once.",
+      mixedOrientTitle: "Mixed orientations detected (Portrait & Landscape)",
+      mixedOrientBody: "Switch to auto-orientation and Fit so nothing gets cropped or rotated awkwardly.",
+      heavyCompressTitle: (avgMb) => `Heavy photos detected (avg ${avgMb} MB)`,
+      heavyCompressBody: "Compress to WEBP/JPG first to dramatically reduce output size.",
+      pngWebpTitle: (n) => `${n} large PNG file${n === 1 ? "" : "s"} can be lighter`,
+      pngWebpBody: "Convert to WEBP to keep crisp quality at a fraction of the size.",
+      imagesMergeTitle: (n) => `${n} images ready to combine`,
+      imagesMergeBody: "Route them to PDF Studio to merge in your exact order?",
+      pdfsCompressTitle: (n) => `${n} PDF file${n === 1 ? "" : "s"} ready to optimize`,
+      pdfsCompressBody: "Pick 'Email / Chat Ready' or 'Print Quality' on the right.",
+      smartMarginsTitle: (pt) => `Recommended margins (${pt}pt)`,
+      smartMarginsBody: "Tune page padding to best fit your current document or photo mix.",
+      autoRouted: (toolLabel) => `NagaFile auto-routed your files to ${toolLabel}.`,
+      presetsLabel: "Compression target",
+      presetEmail: "Email / Chat",
+      presetWeb: "Web Ultra-Light",
+      presetPrint: "Print Quality",
+      estimateLabel: "Estimated before export",
+      estimateSaved: (pct) => `Est. -${pct}%`,
+      targetActive: (label) => `Target: under ${label}`,
+      clearTarget: "Clear target",
+      corruptFileTag: "Empty / unreadable",
+      emptyFileError: "File contains no data (0 B).",
+    },
     dropzone: {
       aria: "Drop files or click to select",
       dragging: "Release your files here",
       compactPrompt: "Add more files by dragging or clicking",
       prompt: "Drag and drop files here, or click to browse",
-      hint: "Select multiple files at once and arrange their exact order below.",
+      hint: "Drop any supported files — NagaFile detects formats and routes you to the best action.",
     },
     queue: {
       filesCount: (n) => `${n} ${n === 1 ? "file" : "files"}`,
@@ -613,12 +818,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       mergeOnePdf: "Merge single PDF",
       separatePdfs: "Separate PDFs",
       outputName: "Output filename",
-      outputPlaceholder: "hatisafi-document",
+      outputPlaceholder: "nagafile-document",
       imageOutputFormat: "Target image format",
       imageQuality: "Image quality",
       flattenColor: "Transparency fill (PNG → JPG)",
       imageHelp:
-        "Single files download directly. Multiple files bundle into a single ZIP or download sequentially based on your preference.",
+        "Single files download directly. Multiple files bundle into a single ZIP or download sequentially.",
       compressFormat: "Output image format",
       originalFormat: "Original",
       qualityLevel: "Quality level",
@@ -641,9 +846,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       pptxAdvisory:
         "Note: PowerPoint (.pptx) files are parsed in the browser by extracting slide text and images. Complex charts, SmartArt, or animations may appear simplified.",
       someRejected: (accepted, rejected) =>
-        `${accepted} added. ${rejected} unsupported file${rejected === 1 ? "" : "s"} skipped for this tool.`,
+        `${accepted} added. ${rejected} unsupported file${rejected === 1 ? "" : "s"} skipped.`,
       allRejected: (hint) =>
-        `Unsupported file type for this tool. Accepted formats: ${hint}.`,
+        `Unsupported file type. Accepted formats: ${hint}.`,
       preparing: "Preparing files...",
       convertingItem: (name) => `Converting: ${name}`,
       convertingProgress: (i, total, name) => `Processing ${i} / ${total}: ${name}`,
@@ -672,39 +877,44 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       redownload: "Re-download",
     },
     seo: {
-      heading: "One quiet workspace for every file and image",
+      heading: "One intelligent workspace for every file and image",
       lead:
-        "HatiSafi runs directly inside your browser — no ads, no cloud uploads, and zero waiting. Built for clarity, speed, and complete privacy on desktop and mobile.",
+        "NagaFile runs directly inside your browser — no ads, no cloud uploads, and smart automation that detects file types, cleans duplicates, and optimizes output automatically.",
       cards: [
         {
           num: "01",
-          title: "01. Convert to PDF",
-          body: "Combine JPG, PNG, and WEBP images alongside Word (.docx), PowerPoint (.pptx), TXT, and HTML into one merged PDF or individual exports with live page preview.",
+          title: "01. Smart PDF conversion",
+          body: "Combine JPG, PNG, and WEBP images alongside Word (.docx), PowerPoint (.pptx), TXT, and HTML into merged or separate PDFs with automatic orientation guidance.",
           cta: "Open To PDF",
           tool: "pdf",
         },
         {
           num: "02",
-          title: "02. Convert image formats",
-          body: "Batch convert between JPG, JPEG, PNG, and WEBP effortlessly. Tune compression quality, choose transparency fill colors, and export as a clean ZIP.",
+          title: "02. Batch image conversion",
+          body: "Switch effortlessly between JPG, JPEG, PNG, and WEBP. Get smart recommendations for heavy PNGs and export everything as a clean ZIP.",
           cta: "Open Convert Images",
           tool: "picha",
         },
         {
           num: "03",
-          title: "03. Compress images & PDFs",
-          body: "Shrink heavy files before sharing. Set quality and max resolution limits or optimize PDFs losslessly while seeing exact size savings per file.",
+          title: "03. Target-driven compression",
+          body: "Choose Email/Chat Ready, Web Ultra-Light, or Print Quality presets with live estimated savings, or type targets like 'compress under 500KB' in the command bar.",
           cta: "Open Compress",
           tool: "banana",
         },
       ],
       faqHeading: "Frequently asked questions",
-      faqSub: "Quick answers on privacy, queue ordering, and automatic downloads.",
+      faqSub: "Quick answers on privacy, the command bar, and smart file diagnostics.",
       faqItems: [
         {
           question: "Are my files ever uploaded to a server?",
           answer:
-            "No. All conversion and compression run locally inside your browser. Your files never leave your device, guaranteeing complete privacy and instant speed.",
+            "No. All file analysis, conversion, and compression run locally inside your browser. Your files never leave your device.",
+        },
+        {
+          question: "How does the quick command bar work?",
+          answer:
+            "Type or pick an intent like 'merge all as A4 center', 'compress under 500KB', or 'convert all to JPG' and NagaFile configures the exact tool and settings instantly.",
         },
         {
           question: "How do I choose which image or file comes first in the PDF?",
@@ -714,22 +924,17 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           question: "How does PowerPoint (.pptx) to PDF conversion work?",
           answer:
-            "HatiSafi reads slide text and embedded images directly from the .pptx archive inside your browser and formats them into PDF pages. Complex charts or SmartArt may appear simplified.",
+            "NagaFile reads slide text and embedded images directly from the .pptx archive inside your browser and formats them into PDF pages. Complex charts or SmartArt may appear simplified.",
         },
         {
-          question: "What happens when I add multiple files?",
+          question: "What happens when I drop mixed orientations or duplicate files?",
           answer:
-            "In To PDF, merge them into one PDF or export separate PDFs. In Convert Images and Compress, multiple files export automatically as a single ZIP or sequentially.",
+            "NagaFile flags mixed portrait/landscape images, duplicates, and empty files and offers one-click auto-orientation, smart margins, or cleanup.",
         },
         {
-          question: "Can I customize page alignment for just one file?",
+          question: "Does NagaFile work on mobile and desktop for free?",
           answer:
-            "Yes. Select a file in the queue and switch the layout scope tab to 'File #N' to override alignment, orientation, margins, or rotation for that page alone.",
-        },
-        {
-          question: "Does HatiSafi work on mobile and desktop for free?",
-          answer:
-            "Yes. It works smoothly across modern mobile and desktop browsers with no ads, no account sign-up, and no hidden banners.",
+            "Yes. It runs smoothly on modern mobile and desktop browsers with zero ads or sign-ups.",
         },
       ],
     },
@@ -750,37 +955,37 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       languageAria: "Choisir la langue",
     },
     hero: {
-      kicker: "Traitement local dans le navigateur · Privé · Sans publicité",
+      kicker: "Traitement local · Routage intelligent · Sans publicité",
     },
     tools: {
       pdf: {
         shortLabel: "En PDF",
-        title: "HatiSafi – Convertir Images, Word, PPTX et TXT en PDF",
+        title: "NagaFile – Convertir Images, Word, PPTX et TXT en PDF",
         description:
-          "Convertissez JPG, PNG, WEBP, Word (.docx), PPTX, TXT et HTML en PDF nets directement dans votre navigateur, en toute confidentialité.",
+          "Convertissez JPG, PNG, WEBP, Word (.docx), PPTX, TXT et HTML en PDF nets localement avec suggestions de mise en page intelligentes.",
         heading: "Convertir vos fichiers en PDF",
         subtitle:
-          "Fusionnez images, documents Word, diapositives PowerPoint et texte en un ou plusieurs PDF sans rien envoyer vers un serveur.",
+          "Fusionnez images, documents Word, diapositives PowerPoint et texte en un ou plusieurs PDF avec assistance intelligente et sans transfert serveur.",
         acceptedHint: "JPG · JPEG · PNG · WEBP · DOCX · PPTX · TXT · HTML",
       },
       picha: {
         shortLabel: "Images",
-        title: "HatiSafi – Convertisseur d'images (JPG, PNG, WEBP)",
+        title: "NagaFile – Convertisseur d'images (JPG, PNG, WEBP)",
         description:
-          "Convertissez vos images par lots entre JPG, JPEG, PNG et WEBP dans votre navigateur avec export ZIP instantané.",
+          "Convertissez vos images par lots entre JPG, JPEG, PNG et WEBP dans votre navigateur avec conseils intelligents et export ZIP.",
         heading: "Convertir des formats d'image",
         subtitle:
-          "Transformez des lots d'images entre JPG, JPEG, PNG et WEBP avec réglage de la qualité et téléchargement ZIP immédiat.",
+          "Transformez des lots d'images entre JPG, JPEG, PNG et WEBP avec réglage fin de la qualité et téléchargement ZIP immédiat.",
         acceptedHint: "JPG · JPEG · PNG · WEBP",
       },
       banana: {
         shortLabel: "Compresser",
-        title: "HatiSafi – Compresseur d'images et PDF",
+        title: "NagaFile – Compresseur intelligent d'images et PDF",
         description:
-          "Réduisez la taille de vos images et PDF sans perte visuelle. Comparez la taille d'origine et la nouvelle taille en temps réel.",
+          "Réduisez la taille de vos images et PDF grâce aux préréglages intelligents (Email/Chat, Web ultra-léger, Qualité impression).",
         heading: "Compresser images et PDF",
         subtitle:
-          "Allégez vos fichiers avec contrôle de la qualité et des dimensions maximales, tout en affichant l'espace économisé.",
+          "Allégez vos fichiers avec des cibles intelligentes, un budget de taille et une estimation immédiate avant l'export.",
         acceptedHint: "JPG · JPEG · PNG · WEBP · PDF",
       },
     },
@@ -792,12 +997,91 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       multiZip: "Multiples : Un seul ZIP",
       multiSeq: "Multiples : Un par un",
     },
+    command: {
+      label: "Commande rapide",
+      placeholder: "Ex. « fusionner tout en A4 centre » ou « compresser sous 500KB »…",
+      apply: "Appliquer",
+      shortcutHint: "⌘K",
+      quickIntents: [
+        { label: "Fusionner A4 centré", command: "merge all as A4 center" },
+        { label: "Compresser sous 500KB", command: "compress under 500KB" },
+        { label: "Prêt pour Email / Chat", command: "email ready" },
+        { label: "Tout convertir en JPG", command: "convert all to JPG" },
+        { label: "Orientation auto", command: "auto orient" },
+        { label: "Retirer doublons", command: "remove duplicates" },
+      ],
+      feedback: (a) => {
+        switch (a.summaryKey) {
+          case "mergeA4Center":
+            return "Configuré : Fusion en un PDF A4, centré.";
+          case "separatePdf":
+            return "Configuré : PDF séparés par fichier.";
+          case "autoOrient":
+            return "Configuré : Orientation auto, marges 20pt, ajuster sans rogner.";
+          case "compressTarget":
+            return `Configuré : Cible de compression sous ${a.summaryValue}.`;
+          case "presetEmail":
+            return "Configuré : Prêt pour Email / Chat.";
+          case "presetWeb":
+            return "Configuré : Web ultra-léger (WEBP).";
+          case "presetPrint":
+            return "Configuré : Qualité impression.";
+          case "convertImage":
+            return `Configuré : Convertir toutes les images en ${a.summaryValue}.`;
+          case "removeDuplicates":
+            return "Doublons supprimés de la file.";
+          case "removeCorrupt":
+            return "Fichiers vides ou illisibles supprimés.";
+          case "sortApplied":
+            return `File triée (${a.summaryValue}).`;
+          case "layoutUpdated":
+            return "Mise en page mise à jour.";
+          case "runNow":
+            return "Démarrage de l'export…";
+          default:
+            return "Essayez : « merge all as A4 center », « compress under 500KB », ou « convert all to JPG ».";
+        }
+      },
+    },
+    smart: {
+      heading: "Suggestions intelligentes",
+      apply: "Appliquer",
+      dismiss: "Masquer",
+      clean: "Nettoyer",
+      corruptTitle: (n) => `${n} fichier(s) vide(s) ou illisible(s) détecté(s)`,
+      corruptBody: "Ils peuvent provoquer une erreur lors du traitement.",
+      duplicatesTitle: (n) => `${n} doublon(s) détecté(s) dans la file`,
+      duplicatesBody: "Des fichiers de nom et taille identiques apparaissent plusieurs fois.",
+      mixedOrientTitle: "Orientations mixtes (Portrait et Paysage)",
+      mixedOrientBody: "Activez l'orientation auto et Ajuster pour éviter tout recadrage indésirable.",
+      heavyCompressTitle: (avgMb) => `Photos lourdes détectées (moy. ${avgMb} Mo)`,
+      heavyCompressBody: "Compressez en WEBP/JPG d'abord pour réduire nettement le poids final.",
+      pngWebpTitle: (n) => `${n} fichier(s) PNG lourd(s) optimisable(s)`,
+      pngWebpBody: "Convertissez en WEBP pour garder la netteté tout en réduisant le poids.",
+      imagesMergeTitle: (n) => `${n} images prêtes à être fusionnées`,
+      imagesMergeBody: "Les envoyer vers En PDF pour les assembler dans votre ordre ?",
+      pdfsCompressTitle: (n) => `${n} PDF prêt(s) à être optimisé(s)`,
+      pdfsCompressBody: "Choisissez « Email / Chat » ou « Qualité impression » à droite.",
+      smartMarginsTitle: (pt) => `Marges recommandées (${pt}pt)`,
+      smartMarginsBody: "Ajustez l'espace autour du contenu selon le type de vos fichiers.",
+      autoRouted: (toolLabel) => `NagaFile vous a redirigé automatiquement vers ${toolLabel}.`,
+      presetsLabel: "Cible de compression",
+      presetEmail: "Email / Chat",
+      presetWeb: "Web ultra-léger",
+      presetPrint: "Impression",
+      estimateLabel: "Estimation avant export",
+      estimateSaved: (pct) => `Env. -${pct}%`,
+      targetActive: (label) => `Cible : sous ${label}`,
+      clearTarget: "Retirer cible",
+      corruptFileTag: "Vide / illisible",
+      emptyFileError: "Le fichier est vide (0 o).",
+    },
     dropzone: {
       aria: "Déposez des fichiers ou cliquez pour sélectionner",
       dragging: "Relâchez vos fichiers ici",
       compactPrompt: "Ajoutez d'autres fichiers par glisser-déposer ou clic",
       prompt: "Glissez-déposez vos fichiers ici, ou cliquez pour choisir",
-      hint: "Ajoutez plusieurs fichiers d'un coup et ajustez leur ordre ensuite.",
+      hint: "Déposez vos fichiers — NagaFile détecte le format et vous oriente vers la meilleure action.",
     },
     queue: {
       filesCount: (n) => `${n} ${n === 1 ? "fichier" : "fichiers"}`,
@@ -888,7 +1172,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       mergeOnePdf: "Un seul PDF",
       separatePdfs: "PDF séparés",
       outputName: "Nom du fichier final",
-      outputPlaceholder: "document-hatisafi",
+      outputPlaceholder: "nagafile-document",
       imageOutputFormat: "Format d'image cible",
       imageQuality: "Qualité d'image",
       flattenColor: "Fond transparence (PNG → JPG)",
@@ -918,7 +1202,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       someRejected: (accepted, rejected) =>
         `${accepted} ajoutés. ${rejected} fichier(s) non pris en charge ignoré(s).`,
       allRejected: (hint) =>
-        `Type de fichier non pris en charge ici. Formats acceptés : ${hint}.`,
+        `Type de fichier non pris en charge. Formats acceptés : ${hint}.`,
       preparing: "Préparation des fichiers...",
       convertingItem: (name) => `Conversion : ${name}`,
       convertingProgress: (i, total, name) => `Traitement ${i} / ${total} : ${name}`,
@@ -947,39 +1231,44 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       redownload: "Retélécharger",
     },
     seo: {
-      heading: "Un espace épuré pour tous vos fichiers et images",
+      heading: "Un espace intelligent pour tous vos fichiers et images",
       lead:
-        "HatiSafi fonctionne directement dans votre navigateur — sans publicité, sans transfert serveur et sans attente. Conçu pour la rapidité, la clarté et une confidentialité totale.",
+        "NagaFile fonctionne directement dans votre navigateur — sans publicité, sans transfert serveur et avec des suggestions automatiques qui optimisent vos exports.",
       cards: [
         {
           num: "01",
-          title: "01. Convertir en PDF",
-          body: "Rassemblez JPG, PNG, WEBP, Word (.docx), PowerPoint (.pptx), TXT et HTML en un PDF fusionné ou en exports individuels avec aperçu en direct.",
+          title: "01. Conversion PDF intelligente",
+          body: "Rassemblez JPG, PNG, WEBP, Word (.docx), PowerPoint (.pptx), TXT et HTML en un PDF fusionné ou séparé avec orientation automatique.",
           cta: "Ouvrir En PDF",
           tool: "pdf",
         },
         {
           num: "02",
-          title: "02. Changer le format d'image",
-          body: "Convertissez par lots entre JPG, JPEG, PNG et WEBP. Réglez la qualité, gérez la transparence et exportez le tout dans un seul fichier ZIP.",
+          title: "02. Conversion d'images par lots",
+          body: "Convertissez entre JPG, JPEG, PNG et WEBP. Recevez des conseils pour alléger vos PNG et exportez le tout dans un seul ZIP.",
           cta: "Ouvrir Images",
           tool: "picha",
         },
         {
           num: "03",
-          title: "03. Compresser images et PDF",
-          body: "Réduisez le poids de vos documents avant partage. Ajustez la résolution ou optimisez vos PDF sans perte tout en visualisant l'économie réelle.",
+          title: "03. Compression ciblée",
+          body: "Choisissez Email/Chat, Web ultra-léger ou Impression avec estimation en direct, ou tapez « compresser sous 500KB » dans la barre de commande.",
           cta: "Ouvrir Compresser",
           tool: "banana",
         },
       ],
       faqHeading: "Questions fréquentes",
-      faqSub: "Réponses rapides sur la confidentialité, l'ordre des fichiers et le téléchargement automatique.",
+      faqSub: "Réponses rapides sur la confidentialité, la barre de commande et les diagnostics.",
       faqItems: [
         {
           question: "Mes fichiers sont-ils envoyés sur un serveur ?",
           answer:
-            "Non. Toutes les conversions et compressions s'effectuent localement dans votre navigateur. Vos fichiers ne quittent jamais votre appareil.",
+            "Non. L'analyse, la conversion et la compression s'effectuent localement dans votre navigateur. Vos fichiers ne quittent jamais votre appareil.",
+        },
+        {
+          question: "Comment fonctionne la barre de commande rapide ?",
+          answer:
+            "Tapez ou choisissez une intention comme « merge all as A4 center » ou « compress under 500KB » et NagaFile configure immédiatement l'outil et les réglages.",
         },
         {
           question: "Comment choisir le premier fichier ou la première image du PDF ?",
@@ -989,20 +1278,15 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           question: "Comment fonctionne la conversion PowerPoint (.pptx) vers PDF ?",
           answer:
-            "HatiSafi lit le texte et les images de chaque diapositive localement pour créer des pages PDF. Les graphiques complexes ou animations peuvent être simplifiés.",
+            "NagaFile lit le texte et les images de chaque diapositive localement pour créer des pages PDF. Les graphiques complexes ou animations peuvent être simplifiés.",
         },
         {
-          question: "Que se passe-t-il avec plusieurs fichiers ?",
+          question: "Que se passe-t-il en cas d'orientations mixtes ou de doublons ?",
           answer:
-            "En mode PDF, fusionnez-les en un seul document ou exportez-les séparément. Pour les images et la compression, ils sont téléchargés en ZIP ou un par un.",
+            "NagaFile signale les orientations mixtes, doublons et fichiers vides, et propose une correction en un clic.",
         },
         {
-          question: "Puis-je ajuster la mise en page pour un seul fichier ?",
-          answer:
-            "Oui. Sélectionnez un fichier puis passez sur l'onglet « Fichier #N » pour modifier l'alignement, l'orientation, les marges ou la rotation uniquement pour celui-ci.",
-        },
-        {
-          question: "HatiSafi fonctionne-t-il gratuitement sur mobile et ordinateur ?",
+          question: "NagaFile fonctionne-t-il gratuitement sur mobile et ordinateur ?",
           answer:
             "Oui, sur tous les navigateurs modernes, sans publicité ni inscription requise.",
         },
