@@ -98,6 +98,8 @@ import { GridPrintStudio } from "./GridPrintStudio";
 import { NightEnhanceStudio } from "./NightEnhanceStudio";
 import { NagaFileLogo } from "./NagaFileLogo";
 import { DeveloperFooterCard } from "./DeveloperFooterCard";
+import { ToolNavBar } from "./ToolNavBar";
+import { DEFAULT_PINNED_TOOLS, isValidToolId } from "@/lib/toolNav";
 
 const TOOL_ORDER: ToolId[] = [
   "pdf",
@@ -115,7 +117,6 @@ const TOOL_ORDER: ToolId[] = [
   "qr",
 ];
 const STANDALONE_TOOLS = new Set<ToolId>(["qr", "ocr", "bg", "enhance", "crop", "print-grid", "media"]);
-const TAB_SPRING = { type: "spring" as const, stiffness: 500, damping: 38, mass: 0.7 };
 const SHEET_SPRING = { type: "spring" as const, stiffness: 380, damping: 36, mass: 0.85 };
 
 type PdfToolkitMode = "merge" | "split" | "rotate" | "reorder" | "numbers";
@@ -201,6 +202,8 @@ export function NagaFileWorkspace() {
   const [stampNagaFile, setStampNagaFile] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Set<string>>(new Set());
+  const [pinnedTools, setPinnedTools] = useState<ToolId[]>(DEFAULT_PINNED_TOOLS);
+  const [recentTools, setRecentTools] = useState<ToolId[]>([]);
 
   const t = TRANSLATIONS[locale];
   const extra = EXTRA_COPY[locale];
@@ -292,6 +295,20 @@ export function NagaFileWorkspace() {
         const savedMulti = localStorage.getItem("nagafile-multidownload");
         if (savedMulti === "sequential" || savedMulti === "zip") {
           setMultiDownloadMode(savedMulti);
+        }
+        const savedPinned = localStorage.getItem("nagafile-pinned-tools");
+        if (savedPinned) {
+          const parsed: unknown = JSON.parse(savedPinned);
+          if (Array.isArray(parsed)) {
+            setPinnedTools(parsed.filter(isValidToolId).slice(0, 4));
+          }
+        }
+        const savedRecent = localStorage.getItem("nagafile-recent-tools");
+        if (savedRecent) {
+          const parsed: unknown = JSON.parse(savedRecent);
+          if (Array.isArray(parsed)) {
+            setRecentTools(parsed.filter(isValidToolId).slice(0, 6));
+          }
         }
       } catch {
         // ignore storage restrictions
@@ -388,9 +405,33 @@ export function NagaFileWorkspace() {
     setActiveTool(tool);
     setNotice(null);
     setDismissedSuggestions(new Set());
+    setRecentTools((prev) => {
+      const next = [tool, ...prev.filter((id) => id !== tool)].slice(0, 6);
+      try {
+        localStorage.setItem("nagafile-recent-tools", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
     if (window.location.hash !== `#${tool}`) {
       window.history.replaceState(null, "", `#${tool}`);
     }
+  }, []);
+
+  const handleTogglePinTool = useCallback((tool: ToolId) => {
+    setPinnedTools((prev) => {
+      const exists = prev.includes(tool);
+      const next = exists
+        ? prev.filter((id) => id !== tool)
+        : [tool, ...prev].slice(0, 4);
+      try {
+        localStorage.setItem("nagafile-pinned-tools", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   }, []);
 
   const handleToggleAutoDownload = useCallback((next: boolean) => {
@@ -2050,38 +2091,29 @@ export function NagaFileWorkspace() {
           {/* Workspace Toolbar */}
           <section id="zana" aria-label={t.toolbar.sectionAria} className="mt-8 scroll-mt-20 print:mt-0">
             <div className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-4 print:hidden">
-              <div
-                role="tablist"
-                aria-label={t.toolbar.toolTabsAria}
-                className="no-scrollbar flex w-full items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/90 p-1 overflow-x-auto"
-              >
-                {TOOL_ORDER.map((id) => {
-                  const active = activeTool === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => handleSelectTool(id)}
-                      className={`relative inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs sm:text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
-                        active ? "text-[var(--ink)]" : "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="activeToolTabBg"
-                          transition={TAB_SPRING}
-                          className="absolute inset-0 rounded-[7px] bg-[var(--surface)] border border-[var(--border-hairline)] shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
-                        />
-                      )}
-                      <span className="relative z-10">{t.tools[id].shortLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {/* Instant Search & Command Palette (Ctrl/Cmd + K) — always accessible */}
+              <CommandBar
+                activeTool={activeTool}
+                onSelectTool={handleSelectTool}
+                onExecute={handleQuickCommand}
+                pinnedTools={pinnedTools}
+                recentTools={recentTools}
+                locale={locale}
+                t={t}
+              />
 
-              <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+              {/* Wrapped Category Navigation + Pinned/Recent Quick Access (Zero horizontal overflow) */}
+              <ToolNavBar
+                activeTool={activeTool}
+                onSelectTool={handleSelectTool}
+                pinnedTools={pinnedTools}
+                recentTools={recentTools}
+                onTogglePin={handleTogglePinTool}
+                locale={locale}
+                t={t}
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-1">
                 <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--ink-secondary)]">
                   {extra.simpleGuide[activeTool]}
                 </p>
@@ -2145,12 +2177,6 @@ export function NagaFileWorkspace() {
                 </div>
               </div>
             </div>
-
-            {uxMode === "pro" && !isStandalone && (
-              <div className="mt-4">
-                <CommandBar onExecute={handleQuickCommand} t={t} />
-              </div>
-            )}
 
             {/* Standalone Studios */}
             {activeTool === "qr" && (
