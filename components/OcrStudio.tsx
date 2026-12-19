@@ -128,7 +128,7 @@ export function OcrStudio({ locale, onNotify, onRunScan }: OcrStudioProps) {
 
   const handleRunOcr = () => {
     if (!file || isRunning) return;
-    if (onRunScan) onRunScan("ocr", () => void executeOcr(), file.name);
+    if (onRunScan) onRunScan("ocr", () => executeOcr(), file.name);
     else void executeOcr();
   };
 

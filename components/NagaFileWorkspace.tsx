@@ -11,7 +11,6 @@ import {
   FileArchive,
   RotateCcw,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -30,7 +29,7 @@ import type {
   UxMode,
 } from "@/lib/types";
 import { DEFAULT_LAYOUT } from "@/lib/types";
-import { SITE_NAME } from "@/lib/seo";
+import { SITE_NAME, buildJsonLd } from "@/lib/seo";
 import { TRANSLATIONS, type Locale } from "@/lib/i18n";
 import { EXTRA_COPY } from "@/lib/toolCopy";
 import {
@@ -176,6 +175,17 @@ function updateDocumentSeo(tool: ToolId, locale: Locale) {
     document.head.appendChild(canonical);
   }
   canonical.setAttribute("href", canonicalUrl);
+
+  // Live update JSON-LD structured data to match active locale & tool
+  const jsonLdScript = document.querySelector('script[type="application/ld+json"]');
+  if (jsonLdScript) {
+    const localized = buildJsonLd({
+      locale,
+      description: meta.description,
+      faqItems: TRANSLATIONS[locale].seo.faqItems,
+    });
+    jsonLdScript.textContent = JSON.stringify(localized);
+  }
 }
 
 const EMPTY_QUEUES: Record<ToolId, QueueItem[]> = {
@@ -255,14 +265,21 @@ export function NagaFileWorkspace() {
   const [scanGateEnabled, setScanGateEnabled] = useState(true);
   const [scanGate, setScanGate] = useState<{
     open: boolean;
+    minimized: boolean;
+    isLive: boolean;
     phase: ScanGatePhase;
     label?: string;
-    durationMs?: number;
+    progress: number | null;
+    startedAt: number;
   }>({
     open: false,
+    minimized: false,
+    isLive: false,
     phase: "upload",
+    progress: null,
+    startedAt: 0,
   });
-  const scanActionRef = useRef<(() => void) | null>(null);
+  const scanTokenRef = useRef(0);
 
   const t = TRANSLATIONS[locale];
   const extra = EXTRA_COPY[locale];
@@ -610,22 +627,96 @@ export function NagaFileWorkspace() {
   }, []);
 
   const runWithScanGate = useCallback(
-    (phase: ScanGatePhase, action: () => void, label?: string, durationMs?: number) => {
+    (
+      phase: ScanGatePhase,
+      action: () => void | Promise<unknown>,
+      label?: string
+    ) => {
       if (!scanGateEnabled) {
-        action();
+        try {
+          void action();
+        } catch {
+          // caller handles errors
+        }
         return;
       }
-      scanActionRef.current = action;
-      setScanGate({ open: true, phase, label, durationMs });
+
+      const token = ++scanTokenRef.current;
+      const startedAt = Date.now();
+      setScanGate({
+        open: true,
+        minimized: false,
+        isLive: true,
+        phase,
+        label,
+        progress: null,
+        startedAt,
+      });
+
+      const minBeatMs = phase === "download" || phase === "upload" ? 520 : 650;
+
+      // Defer execution by one frame so the holographic scan beam paints immediately
+      window.requestAnimationFrame(() => {
+        let maybePromise: void | Promise<unknown>;
+        try {
+          maybePromise = action();
+        } catch {
+          if (scanTokenRef.current === token) {
+            setScanGate((prev) => ({ ...prev, open: false, isLive: false, minimized: false, progress: null }));
+          }
+          return;
+        }
+
+        const isPromise =
+          maybePromise !== null &&
+          typeof maybePromise === "object" &&
+          typeof (maybePromise as Promise<unknown>).then === "function";
+
+        const closeIfCurrent = () => {
+          const elapsed = Date.now() - startedAt;
+          const remaining = Math.max(0, minBeatMs - elapsed);
+          window.setTimeout(() => {
+            if (scanTokenRef.current === token) {
+              setScanGate((prev) => ({
+                ...prev,
+                open: false,
+                isLive: false,
+                minimized: false,
+                progress: null,
+              }));
+            }
+          }, remaining);
+        };
+
+        if (isPromise) {
+          Promise.resolve(maybePromise).then(closeIfCurrent, closeIfCurrent);
+        } else {
+          // Synchronous actions keep a crisp brief visual beat and never stall
+          setScanGate((prev) =>
+            scanTokenRef.current === token ? { ...prev, progress: 100 } : prev
+          );
+          closeIfCurrent();
+        }
+      });
     },
     [scanGateEnabled]
   );
 
-  const finishScanGate = useCallback(() => {
-    setScanGate((prev) => ({ ...prev, open: false }));
-    const fn = scanActionRef.current;
-    scanActionRef.current = null;
-    if (fn) fn();
+  // Safely hide the overlay into background while letting the running job & auto-download finish
+  const minimizeScanGate = useCallback(() => {
+    setScanGate((prev) => ({
+      ...prev,
+      open: false,
+      minimized: prev.isLive,
+    }));
+  }, []);
+
+  const restoreScanGate = useCallback(() => {
+    setScanGate((prev) => ({
+      ...prev,
+      open: prev.isLive,
+      minimized: false,
+    }));
   }, []);
 
   const handleToggleAutoDownload = useCallback((next: boolean) => {
@@ -835,7 +926,7 @@ export function NagaFileWorkspace() {
   const handleMoveToFirst = useCallback(
     (index: number) => {
       const name = queues[activeTool][index]?.name;
-      runWithScanGate("queue", () => handleReorder(index, 0), name, 1200);
+      runWithScanGate("queue", () => handleReorder(index, 0), name);
     },
     [activeTool, handleReorder, queues, runWithScanGate]
   );
@@ -1479,7 +1570,7 @@ export function NagaFileWorkspace() {
         : activeTool === "crop"
         ? "passport"
         : "convert";
-    runWithScanGate(phase, () => void executeConversion(), t.tools[activeTool].shortLabel);
+    runWithScanGate(phase, () => executeConversion(), t.tools[activeTool].shortLabel);
   };
 
   const handleQuickCommand = useCallback(
@@ -2276,18 +2367,49 @@ export function NagaFileWorkspace() {
         <HolographicScanGate
           open={scanGate.open}
           phase={scanGate.phase}
-          label={scanGate.label}
-          durationMs={scanGate.durationMs}
+          label={isProcessing && progressText ? progressText : scanGate.label}
+          progress={isProcessing ? progressPct : scanGate.progress}
+          startedAt={scanGate.startedAt}
+          isLive={scanGate.isLive || isProcessing}
           locale={locale}
-          onComplete={finishScanGate}
-          onSkip={finishScanGate}
+          onComplete={minimizeScanGate}
+          onSkip={minimizeScanGate}
         />
+
+        {/* Non-blocking pill shown when a live scan job is minimized to background */}
+        <AnimatePresence>
+          {scanGate.minimized && (scanGate.isLive || isProcessing) && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              onClick={restoreScanGate}
+              className="fixed right-4 bottom-4 z-40 inline-flex items-center gap-2.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] shadow-lg transition-colors hover:bg-[var(--surface-subtle)] print:hidden"
+            >
+              <ScanLine className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="max-w-[180px] truncate">
+                {isProcessing && progressText
+                  ? progressText
+                  : scanGate.label || t.sidebar.working}
+              </span>
+              {isProcessing && (
+                <span className="font-mono text-[11px] tabular-nums text-[var(--ink-muted)]">
+                  {progressPct}%
+                </span>
+              )}
+            </motion.button>
+          )}
+        </AnimatePresence>
 
         <TopBar
           activeTool={activeTool}
           onSelectTool={handleSelectTool}
           isDark={isDark}
           onToggleTheme={handleToggleTheme}
+          hologramEnabled={hologramEnabled}
+          onToggleHologram={handleToggleHologram}
           locale={locale}
           onSelectLocale={handleSelectLocale}
           t={t}
@@ -2352,44 +2474,6 @@ export function NagaFileWorkspace() {
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  {/* Discreet Calm / Hologram Ambient Toggle */}
-                  <button
-                    type="button"
-                    onClick={handleToggleHologram}
-                    aria-pressed={hologramEnabled}
-                    title={
-                      locale === "sw"
-                        ? hologramEnabled
-                          ? "Badili kwenda Hali Tulivu"
-                          : "Badili kwenda Hologram"
-                        : locale === "fr"
-                        ? hologramEnabled
-                          ? "Passer en mode Calme"
-                          : "Passer en mode Hologramme"
-                        : hologramEnabled
-                        ? "Switch to Calm background"
-                        : "Switch to Hologram background"
-                    }
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
-                      hologramEnabled
-                        ? "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)]"
-                        : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
-                    }`}
-                  >
-                    <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>
-                      {hologramEnabled
-                        ? locale === "fr"
-                          ? "Hologramme"
-                          : "Hologram"
-                        : locale === "sw"
-                        ? "Tulivu"
-                        : locale === "fr"
-                        ? "Calme"
-                        : "Calm"}
-                    </span>
-                  </button>
-
                   {/* Scan Animation Toggle */}
                   <button
                     type="button"

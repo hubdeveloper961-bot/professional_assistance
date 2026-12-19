@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sparkles, Sun } from "lucide-react";
 import type { ToolId } from "@/lib/types";
 import { SITE_NAME } from "@/lib/seo";
 import { LOCALE_OPTIONS, type Locale, type Translations } from "@/lib/i18n";
@@ -12,6 +12,8 @@ interface TopBarProps {
   onSelectTool: (tool: ToolId) => void;
   isDark: boolean;
   onToggleTheme: () => void;
+  hologramEnabled: boolean;
+  onToggleHologram: () => void;
   locale: Locale;
   onSelectLocale: (locale: Locale) => void;
   t: Translations;
@@ -25,6 +27,8 @@ export function TopBar({
   onSelectTool,
   isDark,
   onToggleTheme,
+  hologramEnabled,
+  onToggleHologram,
   locale,
   onSelectLocale,
   t,
@@ -34,6 +38,32 @@ export function TopBar({
     onSelectTool(tool);
     document.getElementById("zana")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+
+  const motionTitle =
+    locale === "sw"
+      ? hologramEnabled
+        ? "Zima mwanga na gridi ya nyuma"
+        : "Washa mwanga na gridi ya nyuma"
+      : locale === "fr"
+      ? hologramEnabled
+        ? "Désactiver la lueur et la grille"
+        : "Activer la lueur et la grille"
+      : hologramEnabled
+      ? "Switch to calm flat background"
+      : "Enable draft grid & glow motion";
+
+  const motionLabel =
+    locale === "sw"
+      ? hologramEnabled
+        ? "Mwanga"
+        : "Tulivu"
+      : locale === "fr"
+      ? hologramEnabled
+        ? "Lueur"
+        : "Calme"
+      : hologramEnabled
+      ? "Glow"
+      : "Calm";
 
   return (
     <header className="surface-glass sticky top-0 z-40 w-full border-b border-[var(--border-hairline)] print:hidden">
@@ -87,8 +117,25 @@ export function TopBar({
           </a>
         </nav>
 
-        {/* Zone 3: Language Switcher + Dark/Light Toggle */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Zone 3: Discreet Glow/Draft Toggle + Language Switcher + Dark/Light Toggle */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <motion.button
+            whileTap={{ scale: 0.94 }}
+            type="button"
+            onClick={onToggleHologram}
+            aria-pressed={hologramEnabled}
+            aria-label={motionTitle}
+            title={motionTitle}
+            className={`inline-flex h-8 w-8 sm:h-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
+              hologramEnabled
+                ? "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)]"
+                : "border-[var(--border-hairline)] bg-[var(--surface-subtle)]/70 text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden lg:inline">{motionLabel}</span>
+          </motion.button>
+
           <div
             role="group"
             aria-label={t.nav.languageAria}
@@ -104,7 +151,7 @@ export function TopBar({
                   aria-label={opt.label}
                   aria-pressed={active}
                   onClick={() => onSelectLocale(opt.id)}
-                  className={`relative inline-flex h-7 sm:h-8 min-w-[30px] sm:min-w-[34px] items-center justify-center rounded-md px-2 text-[11px] font-medium tracking-wide whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
+                  className={`relative inline-flex h-7 sm:h-8 min-w-[28px] sm:min-w-[34px] items-center justify-center rounded-md px-1.5 sm:px-2 text-[11px] font-medium tracking-wide whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] ${
                     active
                       ? "text-[var(--ink)]"
                       : "text-[var(--ink-muted)] hover:text-[var(--ink)]"

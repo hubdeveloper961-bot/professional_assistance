@@ -245,18 +245,29 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
 ];
 
-export function buildJsonLd() {
+export interface JsonLdOptions {
+  locale?: "en" | "sw" | "fr";
+  description?: string;
+  faqItems?: FaqItem[];
+}
+
+export function buildJsonLd(options?: JsonLdOptions) {
+  const locale = options?.locale ?? "en";
+  const description = options?.description ?? TOOL_SEO.pdf.description;
+  const faqItems = options?.faqItems ?? FAQ_ITEMS;
+
   return [
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
       name: SITE_NAME,
       url: SITE_URL,
-      inLanguage: ["en", "sw", "fr"],
+      inLanguage: locale,
+      availableLanguage: ["en", "sw", "fr"],
       applicationCategory: "UtilitiesApplication",
       operatingSystem: "All",
       browserRequirements: "Requires JavaScript",
-      description: TOOL_SEO.pdf.description,
+      description,
       offers: {
         "@type": "Offer",
         price: "0",
@@ -283,7 +294,8 @@ export function buildJsonLd() {
     {
       "@context": "https://schema.org",
       "@type": "FAQPage",
-      mainEntity: FAQ_ITEMS.map((item) => ({
+      inLanguage: locale,
+      mainEntity: faqItems.map((item) => ({
         "@type": "Question",
         name: item.question,
         acceptedAnswer: {

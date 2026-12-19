@@ -228,6 +228,17 @@ details > summary::-webkit-details-marker {
   }
 }
 
+@keyframes holo-drift-c {
+  0%, 100% {
+    transform: translate3d(0%, 4%, 0) scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(4%, -5%, 0) scale(1.08);
+    opacity: 0.72;
+  }
+}
+
 @keyframes scan-beam-sweep {
   0% {
     transform: translate3d(0, -10%, 0);
@@ -245,37 +256,66 @@ details > summary::-webkit-details-marker {
   }
 }
 
+@keyframes scan-indeterminate {
+  0% {
+    transform: translate3d(-100%, 0, 0) scaleX(0.42);
+  }
+  50% {
+    transform: translate3d(45%, 0, 0) scaleX(0.6);
+  }
+  100% {
+    transform: translate3d(195%, 0, 0) scaleX(0.42);
+  }
+}
+
+/* Refined architectural draft grid with ultra-fine hairlines & subtle major intersections */
 .holo-grid {
   background-image:
-    linear-gradient(to right, rgba(9, 9, 11, 0.032) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(9, 9, 11, 0.032) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse 85% 60% at 50% 0%, #000 30%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 85% 60% at 50% 0%, #000 30%, transparent 100%);
+    linear-gradient(to right, rgba(9, 9, 11, 0.036) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(9, 9, 11, 0.036) 1px, transparent 1px),
+    linear-gradient(to right, rgba(9, 9, 11, 0.018) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(9, 9, 11, 0.018) 1px, transparent 1px);
+  background-size: 160px 160px, 160px 160px, 40px 40px, 40px 40px;
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 32%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 32%, transparent 100%);
 }
 
 .dark .holo-grid {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+}
+
+/* Ultra-subtle coordinate crosshair ticks at architectural major intersections */
+.holo-ticks {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cpath d='M0 0h5M0 0v5' stroke='rgba(9,9,11,0.16)' stroke-width='0.75' fill='none'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 28%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 28%, transparent 100%);
+}
+
+.dark .holo-ticks {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cpath d='M0 0h5M0 0v5' stroke='rgba(255,255,255,0.20)' stroke-width='0.75' fill='none'/%3E%3C/svg%3E");
 }
 
 .holo-orb-a {
   background: radial-gradient(
     closest-side,
-    rgba(120, 140, 220, 0.14),
-    rgba(180, 150, 225, 0.08) 48%,
+    rgba(110, 138, 224, 0.14),
+    rgba(176, 148, 222, 0.075) 48%,
     transparent 76%
   );
-  animation: holo-drift-a 18s ease-in-out infinite;
+  animation: holo-drift-a 19s ease-in-out infinite;
   will-change: transform, opacity;
 }
 
 .dark .holo-orb-a {
   background: radial-gradient(
     closest-side,
-    rgba(130, 160, 240, 0.14),
-    rgba(170, 130, 220, 0.07) 52%,
+    rgba(128, 158, 240, 0.14),
+    rgba(168, 132, 218, 0.07) 52%,
     transparent 78%
   );
 }
@@ -283,26 +323,51 @@ details > summary::-webkit-details-marker {
 .holo-orb-b {
   background: radial-gradient(
     closest-side,
-    rgba(95, 190, 195, 0.12),
-    rgba(210, 185, 155, 0.07) 50%,
+    rgba(88, 186, 192, 0.12),
+    rgba(208, 184, 152, 0.065) 50%,
     transparent 78%
   );
-  animation: holo-drift-b 22s ease-in-out infinite;
+  animation: holo-drift-b 23s ease-in-out infinite;
   will-change: transform, opacity;
 }
 
 .dark .holo-orb-b {
   background: radial-gradient(
     closest-side,
-    rgba(90, 195, 200, 0.11),
-    rgba(195, 170, 145, 0.06) 52%,
+    rgba(86, 192, 198, 0.11),
+    rgba(196, 170, 142, 0.06) 52%,
     transparent 80%
+  );
+}
+
+.holo-orb-c {
+  background: radial-gradient(
+    closest-side,
+    rgba(196, 168, 216, 0.095),
+    rgba(120, 178, 212, 0.05) 52%,
+    transparent 80%
+  );
+  animation: holo-drift-c 27s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.dark .holo-orb-c {
+  background: radial-gradient(
+    closest-side,
+    rgba(165, 142, 212, 0.085),
+    rgba(96, 164, 200, 0.045) 54%,
+    transparent 82%
   );
 }
 
 .holo-scan-beam {
   animation: scan-beam-sweep 1.55s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   will-change: transform, opacity;
+}
+
+.scan-indeterminate-bar {
+  animation: scan-indeterminate 1.45s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -312,7 +377,9 @@ details > summary::-webkit-details-marker {
   .shimmer-bar::after,
   .holo-orb-a,
   .holo-orb-b,
-  .holo-scan-beam {
+  .holo-orb-c,
+  .holo-scan-beam,
+  .scan-indeterminate-bar {
     animation: none !important;
   }
   *,
