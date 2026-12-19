@@ -97,6 +97,7 @@ import { PassportStudio } from "./PassportStudio";
 import { GridPrintStudio } from "./GridPrintStudio";
 import { NightEnhanceStudio } from "./NightEnhanceStudio";
 import { NagaFileLogo } from "./NagaFileLogo";
+import { DeveloperFooterCard } from "./DeveloperFooterCard";
 
 const TOOL_ORDER: ToolId[] = [
   "pdf",
@@ -2286,20 +2287,23 @@ export function NagaFileWorkspace() {
         </main>
 
         <footer className="border-t border-[var(--border-hairline)] bg-[var(--canvas)] print:hidden">
-          <div className="mx-auto flex max-w-[1220px] flex-col items-start justify-between gap-4 px-4 pt-8 pb-24 text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center sm:px-6 lg:px-8 lg:pb-8">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <NagaFileLogo size={20} />
-              <span className="font-display font-semibold text-[var(--ink)]">{SITE_NAME}</span>
-              <span aria-hidden="true">·</span>
-              <span>{t.footer.privacy}</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-5">
-              {(["pdf", "merge-split", "media", "qr"] as ToolId[]).map((id) => (
-                <a key={id} href={`#${id}`} onClick={() => handleSelectTool(id)} className="hover:text-[var(--ink)] transition-colors">
-                  {t.tools[id].shortLabel}
-                </a>
-              ))}
-              <a href="#maswali" className="hover:text-[var(--ink)] transition-colors">{t.nav.faq}</a>
+          <div className="mx-auto max-w-[1220px] px-4 pt-8 pb-24 sm:px-6 lg:px-8 lg:pb-10">
+            <DeveloperFooterCard t={t} />
+            <div className="mt-6 flex flex-col items-start justify-between gap-4 border-t border-[var(--border-hairline)] pt-6 text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <NagaFileLogo size={20} />
+                <span className="font-display font-semibold text-[var(--ink)]">{SITE_NAME}</span>
+                <span aria-hidden="true">·</span>
+                <span>{t.footer.privacy}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-5">
+                {(["pdf", "merge-split", "media", "qr"] as ToolId[]).map((id) => (
+                  <a key={id} href={`#${id}`} onClick={() => handleSelectTool(id)} className="hover:text-[var(--ink)] transition-colors whitespace-nowrap">
+                    {t.tools[id].shortLabel}
+                  </a>
+                ))}
+                <a href="#maswali" className="hover:text-[var(--ink)] transition-colors whitespace-nowrap">{t.nav.faq}</a>
+              </div>
             </div>
           </div>
         </footer>

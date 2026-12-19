@@ -230,6 +230,21 @@ export interface Translations {
   };
   footer: {
     privacy: string;
+    developer: {
+      attribution: string;
+      role: string;
+      viewPortrait: string;
+      closePortrait: string;
+      portraitAlt: string;
+      emailLabel: string;
+      copyEmail: string;
+      copiedEmail: string;
+      copyFailed: string;
+      phoneLabel: string;
+      whatsappLabel: string;
+      linkedinLabel: string;
+      linkedinPending: string;
+    };
   };
 }
 
@@ -686,6 +701,21 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     footer: {
       privacy: "Faili zako hazitoki kwenye kifaa chako.",
+      developer: {
+        attribution: "Imetengenezwa na Nickson H. Saidi",
+        role: "Mbunifu wa programu na suluhisho za wavuti zinazolinda faragha",
+        viewPortrait: "Tazama picha ya msanidi",
+        closePortrait: "Funga hakikisho la picha",
+        portraitAlt: "Picha rasmi ya Nickson H. Saidi, msanidi wa NagaFile",
+        emailLabel: "Barua pepe",
+        copyEmail: "Nakili",
+        copiedEmail: "Imenakiliwa",
+        copyFailed: "Imeshindwa kunakili",
+        phoneLabel: "Simu",
+        whatsappLabel: "WhatsApp",
+        linkedinLabel: "LinkedIn",
+        linkedinPending: "Kiungo cha wasifu bado hakijawekwa",
+      },
     },
   },
   en: {
@@ -1140,6 +1170,21 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     footer: {
       privacy: "Your files never leave your device.",
+      developer: {
+        attribution: "Developed by Nickson H. Saidi",
+        role: "Software developer building privacy-first browser tools",
+        viewPortrait: "View developer portrait",
+        closePortrait: "Close portrait preview",
+        portraitAlt: "Portrait of Nickson H. Saidi, developer of NagaFile",
+        emailLabel: "Email",
+        copyEmail: "Copy",
+        copiedEmail: "Copied",
+        copyFailed: "Copy failed",
+        phoneLabel: "Phone",
+        whatsappLabel: "WhatsApp",
+        linkedinLabel: "LinkedIn",
+        linkedinPending: "Profile link slot ready",
+      },
     },
   },
   fr: {
@@ -1594,6 +1639,21 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     footer: {
       privacy: "Vos fichiers ne quittent jamais votre appareil.",
+      developer: {
+        attribution: "Développé par Nickson H. Saidi",
+        role: "Développeur logiciel spécialisé en outils web respectueux de la vie privée",
+        viewPortrait: "Voir le portrait du développeur",
+        closePortrait: "Fermer l'aperçu du portrait",
+        portraitAlt: "Portrait de Nickson H. Saidi, développeur de NagaFile",
+        emailLabel: "E-mail",
+        copyEmail: "Copier",
+        copiedEmail: "Copié",
+        copyFailed: "Échec de copie",
+        phoneLabel: "Téléphone",
+        whatsappLabel: "WhatsApp",
+        linkedinLabel: "LinkedIn",
+        linkedinPending: "Lien de profil prêt à ajouter",
+      },
     },
   },
 };

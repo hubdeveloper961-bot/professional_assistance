@@ -4,6 +4,25 @@
  */
 export const LOCKED_LOGO_PATH = "/nagafile-logo.svg";
 
+/**
+ * Locked static developer identity & contact details.
+ * Zero upload inputs, localStorage, or query-string overrides allowed.
+ */
+export const LOCKED_DEVELOPER_NAME = "Nickson H. Saidi" as const;
+export const LOCKED_DEVELOPER_PHOTO_PATH =
+  "/assets/aistudio/74a0e5c53d7f3ee1ef9ce0366f5afb6d_38b94504.png" as const;
+export const LOCKED_DEVELOPER_EMAIL = "hubdeveloper961@gmail.com" as const;
+export const LOCKED_DEVELOPER_PHONE_DISPLAY = "+255 617 163 450" as const;
+export const LOCKED_DEVELOPER_PHONE_E164 = "+255617163450" as const;
+export const LOCKED_DEVELOPER_WHATSAPP_URL = "https://wa.me/255617163450" as const;
+
+// Replace YOUR-PROFILE-SLUG below with your exact LinkedIn profile URL slug
+// (e.g. "https://www.linkedin.com/in/nickson-saidi").
+export const DEVELOPER_LINKEDIN_URL =
+  "https://www.linkedin.com/in/YOUR-PROFILE-SLUG" as const;
+export const IS_DEVELOPER_LINKEDIN_CONFIGURED =
+  !DEVELOPER_LINKEDIN_URL.includes("YOUR-PROFILE-SLUG");
+
 export function loadLockedBrandImage(): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
