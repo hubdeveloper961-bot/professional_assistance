@@ -589,11 +589,8 @@ export async function compressPdfFile(
   try {
     onProgress?.("Inabana kurasa za PDF...");
     const pdfjs = await import("pdfjs-dist");
-    if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-      pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-        "pdfjs-dist/build/pdf.worker.min.mjs",
-        import.meta.url
-      ).toString();
+    if (typeof window !== "undefined") {
+      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
     }
 
     const loadingTask = pdfjs.getDocument({ data: new Uint8Array(originalBytes.slice(0)) });

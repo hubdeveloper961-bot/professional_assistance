@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Download, Mic, Square } from "lucide-react";
+import { CapCutVideoEditor } from "@/components/CapCutVideoEditor";
 import { MediaStudio } from "@/components/MediaStudio";
 import type { Locale } from "@/lib/i18n";
 
-type MediaTab = "studio" | "subtitle-tools" | "audio-tools" | "frame-tools";
+type MediaTab = "timeline" | "studio" | "subtitle-tools" | "audio-tools" | "frame-tools";
 
 function srtToVtt(srt: string) {
   return "WEBVTT\n\n" + srt.replace(/\r/g, "").replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
@@ -25,7 +26,7 @@ export function MediaEnhancedStudio({
   locale?: Locale;
   onNotify?: (msg: string, kind?: "info" | "success" | "error") => void;
 }) {
-  const [tab, setTab] = useState<MediaTab>("studio");
+  const [tab, setTab] = useState<MediaTab>("timeline");
   const [subInput, setSubInput] = useState("1\n00:00:01,000 --> 00:00:04,000\nWelcome to NagaFile!\n");
   const [subOutput, setSubOutput] = useState("");
 
@@ -43,7 +44,7 @@ export function MediaEnhancedStudio({
 
   useEffect(() => {
     const h = window.location.hash.replace(/^#/, "");
-    if (["studio", "subtitle-tools", "audio-tools", "frame-tools"].includes(h)) {
+    if (["timeline", "studio", "subtitle-tools", "audio-tools", "frame-tools"].includes(h)) {
       const raf = window.requestAnimationFrame(() => setTab(h as MediaTab));
       return () => window.cancelAnimationFrame(raf);
     }
@@ -85,7 +86,8 @@ export function MediaEnhancedStudio({
   };
 
   const tabs: Array<{ id: MediaTab; label: string }> = [
-    { id: "studio", label: "Video & Audio Studio" },
+    { id: "timeline", label: "Timeline Video Editor" },
+    { id: "studio", label: "Quick Trim & Convert" },
     { id: "subtitle-tools", label: "SRT ↔ VTT Subtitles" },
     { id: "audio-tools", label: "Voice Recorder" },
     { id: "frame-tools", label: "Frame Extractor" },
@@ -109,6 +111,8 @@ export function MediaEnhancedStudio({
           </button>
         ))}
       </div>
+
+      {tab === "timeline" && <CapCutVideoEditor onNotify={onNotify} />}
 
       {tab === "studio" && <MediaStudio locale={locale} onNotify={onNotify} />}
 

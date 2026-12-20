@@ -9,7 +9,7 @@ import {
   rotatePdfPages,
   splitPdfByRanges,
 } from "./pdfTools";
-import { compressPdfFile, convertItemsToPdf } from "./pdfEngine";
+import { convertItemsToPdf } from "./pdfEngine";
 import { DEFAULT_LAYOUT, type QueueItem } from "./types";
 import { createUid, detectFileKind, nextTick, sanitizeFileName, stripExtension } from "./utils";
 
@@ -227,11 +227,8 @@ function base64ToUint8(b64: string): Uint8Array {
 
 async function loadPdfJs() {
   const pdfjs = await import("pdfjs-dist");
-  if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-      "pdfjs-dist/build/pdf.worker.min.mjs",
-      import.meta.url
-    ).toString();
+  if (typeof window !== "undefined") {
+    pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
   }
   return pdfjs;
 }
@@ -1206,25 +1203,23 @@ export async function executePdfSuiteTool(
     }
 
     case "compress-pdf": {
-      const res = await compressPdfFile(
-        primary,
-        {
-          imageQuality: opts.imageQuality,
-          maxDimension: 0,
-          outputFormat: "original",
-          pdfMode: opts.compressionMode,
-          pdfDpiScale: opts.dpiScale,
-        },
-        onProgress
-      );
+      const { compressPdf } = await import("@/src/lib/pdf/compressPdf");
+      const preset =
+        opts.compressionMode === "lossless"
+          ? "lossless"
+          : opts.imageQuality <= 0.5
+          ? "extreme"
+          : "balanced";
+      const res = await compressPdf(primary, {
+        preset,
+        dpiScale: opts.dpiScale,
+        jpegQuality: opts.imageQuality,
+        stripMetadata: true,
+        onProgress: (_pct, label) => onProgress?.(label),
+      });
       return {
         files: [{ name: `${baseName}-compressed.pdf`, blob: res.blob, mimeType: "application/pdf" }],
-        note:
-          res.methodUsed === "original-smaller"
-            ? "Original PDF was already optimal; kept smallest file."
-            : res.methodUsed === "lossless"
-            ? "Losslessly optimized structure and metadata."
-            : "Balanced re-compression applied while keeping text readable.",
+        note: res.warning ? `${res.note} ${res.warning}` : res.note,
       };
     }
 

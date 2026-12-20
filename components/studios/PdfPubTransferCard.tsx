@@ -121,8 +121,8 @@ export function PdfPubTransferCard({
           setProgress(12);
 
           const pdfjs = await import("pdfjs-dist");
-          if (typeof window !== "undefined" && !pdfjs.GlobalWorkerOptions.workerSrc) {
-            pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+          if (typeof window !== "undefined") {
+            pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
           }
 
           const doc = await pdfjs.getDocument({ data: buffer }).promise;

@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertCircle,
   ArrowDownToLine,
+  CheckCircle2,
+  ChevronDown,
   Eraser,
   FilePlus2,
   FileText,
@@ -242,6 +245,17 @@ export function PdfSuiteStudio({
   const [progressLabel, setProgressLabel] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [resultNote, setResultNote] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [showMoreOpts, setShowMoreOpts] = useState(false);
+  const [compressPreset, setCompressPreset] = useState<"extreme" | "balanced" | "lossless">("balanced");
+  const [lastComparison, setLastComparison] = useState<{
+    originalBytes: number;
+    outputBytes: number;
+    fileName: string;
+    url: string;
+    warning?: string;
+    methodLabel: string;
+  } | null>(null);
   const [diffLines, setDiffLines] = useState<DiffLine[] | null>(null);
   const [tablePreview, setTablePreview] = useState<string[][] | null>(null);
   const [extractedText, setExtractedText] = useState<string | null>(null);
@@ -276,6 +290,8 @@ export function PdfSuiteStudio({
       if (nextId === activePdfTool) return;
       onSelectPdfTool(nextId);
       setResultNote(null);
+      setErrorBanner(null);
+      setLastComparison(null);
       setDiffLines(null);
       setTablePreview(null);
       setExtractedText(null);
@@ -447,7 +463,7 @@ export function PdfSuiteStudio({
   };
 
   const deliverOutputs = useCallback(
-    async (outputs: PdfSuiteOutputFile[]) => {
+    async (outputs: PdfSuiteOutputFile[], originalTotalBytes?: number) => {
       if (outputs.length === 0) return;
 
       const stampEntry = (fileName: string, blob: Blob) => {
@@ -472,8 +488,24 @@ export function PdfSuiteStudio({
       if (outputs.length === 1) {
         const out = outputs[0];
         const url = stampEntry(out.name, out.blob);
+        if (typeof originalTotalBytes === "number" && originalTotalBytes > 0) {
+          setLastComparison({
+            originalBytes: originalTotalBytes,
+            outputBytes: out.blob.size,
+            fileName: out.name,
+            url,
+            methodLabel:
+              activePdfTool === "compress-pdf"
+                ? compressPreset === "extreme"
+                  ? "Small File"
+                  : compressPreset === "lossless"
+                  ? "Lossless"
+                  : "Balanced"
+                : tool.labels[locale],
+          });
+        }
         if (autoDownload) {
-          onRunScan("download", undefined, () => triggerDownload(url, out.name));
+          triggerDownload(url, out.name);
         }
         return;
       }
@@ -483,35 +515,85 @@ export function PdfSuiteStudio({
         const zipName = `${sanitizeFileName(stripExtension(files[0]?.name || "nagafile"))}-${activePdfTool}.zip`;
         const url = stampEntry(zipName, zipBlob);
         if (autoDownload) {
-          onRunScan("download", undefined, () => triggerDownload(url, zipName));
+          triggerDownload(url, zipName);
         }
       } else {
         const urls = outputs.map((o) => ({ name: o.name, url: stampEntry(o.name, o.blob) }));
         if (autoDownload) {
-          onRunScan("download", undefined, () => {
-            urls.forEach((u, idx) => {
-              window.setTimeout(() => triggerDownload(u.url, u.name), idx * 260);
-            });
+          urls.forEach((u, idx) => {
+            window.setTimeout(() => triggerDownload(u.url, u.name), idx * 260);
           });
         }
       }
     },
-    [activePdfTool, autoDownload, files, locale, multiDownloadMode, onRunScan, tool.labels]
+    [activePdfTool, autoDownload, compressPreset, files, locale, multiDownloadMode, tool.labels]
   );
 
   const handleExecute = () => {
     if (files.length === 0 || isBusy) return;
     if (tool.requiresTwoFiles && files.length < 2) {
-      onNotify(copy.uploadTwoHint, "error");
+      const msg = copy.uploadTwoHint;
+      setErrorBanner(msg);
+      onNotify(msg, "error");
       return;
     }
 
+    const totalInputBytes = files.reduce((sum, f) => sum + f.size, 0);
     const phase = TOOL_PHASE[activeGroup];
+    setErrorBanner(null);
+    setResultNote(null);
+    setLastComparison(null);
+
     onRunScan(phase, tool.scanTexts[locale], async () => {
       setIsBusy(true);
-      setResultNote(null);
       setProgressLabel(tool.scanTexts[locale]);
       try {
+        if (activePdfTool === "compress-pdf") {
+          const { compressPdf } = await import("@/src/lib/pdf/compressPdf");
+          const res = await compressPdf(files[0], {
+            preset: compressPreset,
+            dpiScale: showMoreOpts ? opts.dpiScale : undefined,
+            jpegQuality: showMoreOpts ? opts.imageQuality : undefined,
+            stripMetadata: true,
+            onProgress: (_pct, lbl) => setProgressLabel(lbl),
+          });
+          const outName = `${sanitizeFileName(stripExtension(files[0].name))}-compressed.pdf`;
+          const url = URL.createObjectURL(res.blob);
+          createdUrlsRef.current.push(url);
+          setExportsLog((prev) =>
+            [
+              {
+                id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                toolLabel: tool.labels[locale],
+                fileName: outName,
+                size: res.blob.size,
+                url,
+                createdAt: Date.now(),
+              },
+              ...prev,
+            ].slice(0, 8)
+          );
+          setLastComparison({
+            originalBytes: res.originalBytes,
+            outputBytes: res.compressedBytes,
+            fileName: outName,
+            url,
+            warning: res.warning,
+            methodLabel:
+              res.methodUsed === "raster-compressed"
+                ? "Compressed Pages"
+                : res.methodUsed === "lossless-optimized"
+                ? "Lossless Cleanup"
+                : "Already Optimal",
+          });
+          setResultNote(res.note);
+          onNotify(res.note, "success");
+          if (autoDownload) {
+            triggerDownload(url, outName);
+          }
+          return;
+        }
+
         const result = await executePdfSuiteTool(activePdfTool, files, opts, (lbl) =>
           setProgressLabel(lbl)
         );
@@ -519,12 +601,17 @@ export function PdfSuiteStudio({
         setDiffLines(result.diffLines ?? null);
         setTablePreview(result.tablePreview ?? null);
         setExtractedText(result.extractedText ?? null);
-        onNotify(result.note);
-        await deliverOutputs(result.files);
+        onNotify(result.note, "success");
+        await deliverOutputs(result.files, totalInputBytes);
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Operation failed.";
-        setResultNote(message);
+        if (err instanceof Error && err.message === "CANCELLED") {
+          setResultNote("Compression cancelled.");
+          return;
+        }
+        const message = err instanceof Error ? err.message : "Operation failed. Please check the file and try again.";
+        setErrorBanner(message);
         onNotify(message, "error");
+        throw err;
       } finally {
         setIsBusy(false);
         setProgressLabel("");
@@ -619,6 +706,50 @@ export function PdfSuiteStudio({
 
       {/* Active Tool Workspace Card */}
       <div className="surface-luxury rounded-2xl p-5 sm:p-6 space-y-5">
+        {/* Standardized 3-Step Flow Indicator */}
+        <ol
+          aria-label="Tool steps"
+          className="grid grid-cols-3 gap-2 border-b border-[var(--border-hairline)] pb-4 text-xs"
+        >
+          {[
+            { num: "1", label: "Upload file", done: files.length > 0 },
+            { num: "2", label: "Edit / Preset", done: files.length > 0 },
+            { num: "3", label: "Preview & Export", done: Boolean(lastComparison || resultNote) },
+          ].map((step) => (
+            <li
+              key={step.num}
+              className={`flex items-center gap-2 rounded-lg px-2.5 py-2 ${
+                step.done
+                  ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                  : "bg-[var(--surface-subtle)]/70 text-[var(--ink-secondary)]"
+              }`}
+            >
+              <span className="font-mono text-[11px] font-semibold tabular-nums">{step.num}.</span>
+              <span className="truncate font-medium">{step.label}</span>
+            </li>
+          ))}
+        </ol>
+
+        {errorBanner && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-700 dark:text-red-300"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="font-semibold">Action could not complete</p>
+              <p className="leading-relaxed break-words">{errorBanner}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorBanner(null)}
+              className="shrink-0 text-[11px] font-medium underline underline-offset-2"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -963,24 +1094,57 @@ export function PdfSuiteStudio({
               </label>
             )}
 
-            {/* Compression & DPI */}
-            {showCompression && uxMode === "pro" && (
+            {/* Compression Presets & Collapsible More Options */}
+            {activePdfTool === "compress-pdf" && (
+              <div className="sm:col-span-2 space-y-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {(
+                    [
+                      { id: "extreme", title: "Small File", sub: "Best for WhatsApp & Email" },
+                      { id: "balanced", title: "Balanced", sub: "Recommended quality & size" },
+                      { id: "lossless", title: "Lossless", sub: "Keep selectable vector text" },
+                    ] as const
+                  ).map((p) => {
+                    const active = compressPreset === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setCompressPreset(p.id);
+                          patchOpts("compressionMode", p.id === "lossless" ? "lossless" : "balanced");
+                          patchOpts("imageQuality", p.id === "extreme" ? 0.45 : p.id === "lossless" ? 0.9 : 0.68);
+                          patchOpts("dpiScale", p.id === "extreme" ? 1.0 : 1.35);
+                        }}
+                        className={`flex flex-col items-start gap-0.5 rounded-xl border p-3 text-start transition-colors ${
+                          active
+                            ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                            : "border-[var(--border-hairline)] bg-[var(--surface-subtle)]/60 text-[var(--ink)] hover:border-[var(--border-strong)]"
+                        }`}
+                      >
+                        <span className="text-xs font-semibold">{p.title}</span>
+                        <span className={`text-[11px] ${active ? "text-[var(--canvas)]/75" : "text-[var(--ink-muted)]"}`}>
+                          {p.sub}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowMoreOpts((v) => !v)}
+                  aria-expanded={showMoreOpts}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+                >
+                  <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showMoreOpts ? "rotate-180" : ""}`} aria-hidden="true" />
+                  <span>More options</span>
+                </button>
+              </div>
+            )}
+
+            {showCompression && (activePdfTool !== "compress-pdf" || showMoreOpts) && (
               <>
-                {activePdfTool === "compress-pdf" && (
-                  <label className="space-y-1.5 text-xs">
-                    <span className="font-medium text-[var(--ink)]">Compression mode</span>
-                    <select
-                      value={opts.compressionMode}
-                      onChange={(e) =>
-                        patchOpts("compressionMode", e.target.value as "balanced" | "lossless")
-                      }
-                      className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface)] px-3 text-xs text-[var(--ink)]"
-                    >
-                      <option value="balanced">Balanced (smaller file)</option>
-                      <option value="lossless">Lossless (preserve vector text)</option>
-                    </select>
-                  </label>
-                )}
                 {activePdfTool === "flatten-pdf" && (
                   <label className="flex items-center gap-2 self-end h-9 text-xs text-[var(--ink-secondary)]">
                     <input
@@ -997,12 +1161,12 @@ export function PdfSuiteStudio({
                   </span>
                   <input
                     type="range"
-                    min={1.0}
-                    max={2.4}
+                    min={0.8}
+                    max={2.2}
                     step={0.1}
                     value={opts.dpiScale}
                     onChange={(e) => patchOpts("dpiScale", Number(e.target.value))}
-                    className="w-full accent-[var(--ink)]"
+                    className="range-luxury"
                   />
                 </label>
                 {(activePdfTool === "compress-pdf" || activePdfTool === "pdf-to-jpg") && (
@@ -1012,12 +1176,12 @@ export function PdfSuiteStudio({
                     </span>
                     <input
                       type="range"
-                      min={0.35}
-                      max={0.96}
+                      min={0.3}
+                      max={0.95}
                       step={0.05}
                       value={opts.imageQuality}
                       onChange={(e) => patchOpts("imageQuality", Number(e.target.value))}
-                      className="w-full accent-[var(--ink)]"
+                      className="range-luxury"
                     />
                   </label>
                 )}
@@ -1448,6 +1612,57 @@ export function PdfSuiteStudio({
           </div>
         </div>
 
+        {/* Before vs After Size Comparison Result Card */}
+        {lastComparison && (
+          <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/[0.06] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Ready · {lastComparison.methodLabel}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => triggerDownload(lastComparison.url, lastComparison.fileName)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 text-xs font-semibold text-[var(--canvas)] hover:opacity-90 whitespace-nowrap"
+              >
+                <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{copy.downloadAgain}</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-3 border-t border-emerald-500/20 pt-3 text-center text-xs">
+              <div>
+                <p className="text-[var(--ink-muted)]">Before</p>
+                <p className="mt-0.5 font-mono font-semibold tabular-nums text-[var(--ink)]">
+                  {formatBytes(lastComparison.originalBytes)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[var(--ink-muted)]">After</p>
+                <p className="mt-0.5 font-mono font-semibold tabular-nums text-[var(--ink)]">
+                  {formatBytes(lastComparison.outputBytes)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[var(--ink-muted)]">Change</p>
+                <p className="mt-0.5 font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                  {lastComparison.outputBytes < lastComparison.originalBytes
+                    ? `-${Math.round(
+                        ((lastComparison.originalBytes - lastComparison.outputBytes) /
+                          lastComparison.originalBytes) *
+                          100
+                      )}%`
+                    : "0%"}
+                </p>
+              </div>
+            </div>
+            {lastComparison.warning && (
+              <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+                {lastComparison.warning}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Action Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
           <div className="text-xs text-[var(--ink-secondary)] min-w-0">
@@ -1560,7 +1775,7 @@ export function PdfSuiteStudio({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onRunScan("download", undefined, () => triggerDownload(entry.url, entry.fileName))}
+                  onClick={() => triggerDownload(entry.url, entry.fileName)}
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-medium text-[var(--ink)] whitespace-nowrap hover:border-[var(--border-strong)]"
                 >
                   <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />

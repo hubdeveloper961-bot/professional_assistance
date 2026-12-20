@@ -73,35 +73,35 @@ export const STUDIOS: StudioMeta[] = [
   {
     slug: "media",
     title: "Video & Audio",
-    shortDesc: "Trim, compress, convert media, record voice, waveform & SRT/VTT.",
+    shortDesc: "Multi-track video editor, trim, convert, voice recorder & SRT/VTT.",
     description:
-      "Browser-native video and audio processing with trimming, resizing, frame extraction, voice recorder, waveform viewer, speed/volume controls, and SRT/VTT subtitle conversion.",
+      "Device-adaptive browser video editor with multi-track timeline, trim/split/speed, transitions, captions, and aspect ratios — plus voice recorder, waveform viewer, and SRT/VTT subtitles.",
     accent: "#7c3aed",
-    toolCount: 18,
-    highlights: ["Video Trim & Convert", "Voice Recorder", "Audio Waveform", "SRT ↔ VTT"],
-    keywords: ["video", "audio", "mp4", "mp3", "wav", "trim", "cut", "gif", "voice", "recorder", "waveform", "srt", "vtt", "subtitle"],
+    toolCount: 19,
+    highlights: ["Timeline Video Editor", "Voice Recorder", "Audio Waveform", "SRT ↔ VTT"],
+    keywords: ["video", "editor", "timeline", "capcut", "audio", "mp4", "mp3", "wav", "trim", "cut", "gif", "voice", "recorder", "waveform", "srt", "vtt", "subtitle"],
   },
   {
     slug: "docs",
-    title: "Docs, Office & OCR",
-    shortDesc: "Word, Excel, CSV, JSON, Markdown, templates, scanner & OCR.",
+    title: "Docs, CV & OCR",
+    shortDesc: "CV/Resume/Letter Builder with photo, Word, Excel, scanner & OCR.",
     description:
-      "29 client-side document & office editors plus offline OCR (tesseract.js), camera document scanner to PDF/JPG, CSV↔Excel conversion, and resume/invoice templates.",
+      "25 live CV, Resume & Letter templates with profile photo upload/crop/PDF export, 29 office & data editors, offline OCR (tesseract.js), and camera document scanner.",
     accent: "#2563eb",
-    toolCount: 31,
-    highlights: ["Doc & Sheet Editors", "CSV ↔ Excel", "Offline OCR", "Doc Scanner"],
-    keywords: ["word", "docx", "excel", "xlsx", "csv", "json", "xml", "markdown", "ocr", "scan", "resume", "cv", "cover letter"],
+    toolCount: 56,
+    highlights: ["CV / Resume / Letters", "Doc & Sheet Editors", "Offline OCR", "Doc Scanner"],
+    keywords: ["word", "docx", "excel", "xlsx", "csv", "json", "xml", "markdown", "ocr", "scan", "resume", "cv", "cover letter", "letter", "career"],
   },
   {
     slug: "design",
     title: "Creative Design",
-    shortDesc: "Posters, flyers, banners, memes, collages, stickers & cards.",
+    shortDesc: "Interactive canvas for banners, flyers, posters, cards, memes & grids.",
     description:
-      "Create posters, flyers, business cards, certificates, invitations, social media posts, 512×512 stickers, memes, and multi-photo collages locally on Canvas.",
+      "Layer-based Fabric.js canvas editor for banners, flyers, posters, business cards, ID cards, certificates, invitations, social posts, thumbnails, memes, and photo collages with print sheets.",
     accent: "#db2777",
-    toolCount: 12,
-    highlights: ["Posters & Flyers", "Meme Maker", "Photo Collage", "Stickers & Cards"],
-    keywords: ["design", "poster", "flyer", "banner", "meme", "collage", "sticker", "card", "certificate", "invitation", "whatsapp"],
+    toolCount: 16,
+    highlights: ["Canvas Designer", "Business & ID Cards", "Certificates & Flyers", "Memes & Collages"],
+    keywords: ["design", "canvas", "poster", "flyer", "banner", "meme", "collage", "sticker", "business card", "id card", "certificate", "invitation", "whatsapp", "instagram", "tiktok", "youtube"],
   },
   {
     slug: "qr",
@@ -202,21 +202,27 @@ export const TOOL_REGISTRY: ToolRegistryItem[] = [
   { id: "id-print-sheet", studio: "passport", title: "A4 / 4R / 5R / 6R Print Sheet", description: "Tile multiple ID photos with cut marks for printing.", href: "/studio/passport#print-sheet-generator", keywords: ["print", "sheet", "a4", "4r", "5r", "6r", "cut marks"] },
 
   // Video & Audio
-  { id: "media-trim", studio: "media", title: "Video Trim, Resize & Convert", description: "Trim, crop, mute, speed-adjust & convert video locally.", href: "/studio/media", keywords: ["video", "trim", "cut", "resize", "convert", "mute", "speed"] },
+  { id: "media-timeline-editor", studio: "media", title: "Timeline Video Editor", description: "Multi-track video, captions, audio, split, speed, transitions & adaptive export.", href: "/studio/media#timeline", keywords: ["video", "editor", "timeline", "capcut", "reels", "tiktok", "trim", "split", "captions", "speed", "transitions"], popular: true },
+  { id: "media-trim", studio: "media", title: "Video Trim, Resize & Convert", description: "Trim, crop, mute, speed-adjust & convert video locally.", href: "/studio/media#studio", keywords: ["video", "trim", "cut", "resize", "convert", "mute", "speed"] },
   { id: "media-audio", studio: "media", title: "Audio Recorder & Waveform", description: "Record voice, view waveform, adjust volume, fade & trim.", href: "/studio/media#audio-tools", keywords: ["audio", "recorder", "voice", "waveform", "trim", "volume", "fade"] },
   { id: "media-srt-vtt", studio: "media", title: "SRT ↔ VTT Subtitle Converter", description: "Convert subtitle files between SRT and WebVTT.", href: "/studio/media#subtitle-tools", keywords: ["srt", "vtt", "subtitle", "captions", "convert"] },
   { id: "media-frames", studio: "media", title: "Video Frame & Thumbnail Extractor", description: "Capture crisp PNG/JPG frames from any video.", href: "/studio/media#frame-tools", keywords: ["frame", "thumbnail", "screenshot", "video"] },
 
-  // Docs, Office & OCR
+  // Docs, CV & OCR
+  { id: "docs-cv-builder", studio: "docs", title: "CV Builder (8 Templates + Photo)", description: "Build corporate, ATS, academic, creative & graduate CVs with photo crop & PDF export.", href: "/studio/docs#cv", keywords: ["cv", "curriculum vitae", "builder", "photo", "pdf", "job", "ats", "graduate"], popular: true },
+  { id: "docs-resume-builder", studio: "docs", title: "Resume Builder (5 Templates)", description: "Chronological, functional, hybrid, federal & freelance resumes ready to print.", href: "/studio/docs#resume", keywords: ["resume", "builder", "chronological", "functional", "hybrid", "freelance"] },
+  { id: "docs-letter-builder", studio: "docs", title: "Letter Builder (12 Official Types)", description: "Cover, internship, scholarship, resignation, visa, business & thank-you letters.", href: "/studio/docs#letter", keywords: ["letter", "cover letter", "resignation", "scholarship", "internship", "visa", "recommendation", "business"] },
   { id: "docs-editors", studio: "docs", title: "Word, Sheet & Markdown Editors", description: "Edit TXT, RTF, Markdown, HTML & spreadsheets.", href: "/studio/docs#word-editor", keywords: ["word", "docx", "markdown", "html", "rtf", "editor"] },
   { id: "docs-csv-xlsx", studio: "docs", title: "CSV ↔ Excel Converter", description: "View CSV tables and convert between CSV & XLSX.", href: "/studio/docs#csv-to-excel", keywords: ["csv", "excel", "xlsx", "table", "convert"] },
   { id: "docs-ocr", studio: "docs", title: "Offline OCR Text Extractor", description: "Extract text from photos using tesseract.js.", href: "/studio/docs#ocr", keywords: ["ocr", "extract text", "scan", "receipt", "image"], popular: true },
   { id: "docs-scanner", studio: "docs", title: "Camera Document Scanner", description: "Capture pages with your camera and save to PDF/JPG.", href: "/studio/docs#scanner", keywords: ["camera", "scan", "document", "pdf", "jpg"] },
 
   // Creative Design
-  { id: "design-meme", studio: "design", title: "Meme & Quote Poster Maker", description: "Create memes, quote posters, flyers & social graphics.", href: "/studio/design", keywords: ["meme", "poster", "flyer", "quote", "social"] },
-  { id: "design-collage", studio: "design", title: "Photo Collage & Grid", description: "Combine 2–4+ photos into balanced print or social grids.", href: "/studio/design", keywords: ["collage", "grid", "layout", "photo"] },
-  { id: "design-sticker", studio: "design", title: "Sticker & Status Framer", description: "Build 512×512 stickers & 9:16 vertical status frames.", href: "/studio/design", keywords: ["sticker", "status", "whatsapp", "9:16"] },
+  { id: "design-canvas", studio: "design", title: "Canvas Designer (13 Formats)", description: "Edit banners, flyers, posters, business cards, ID cards, certificates & social posts with layers.", href: "/studio/design#canvas", keywords: ["design", "canvas", "banner", "flyer", "poster", "business card", "id card", "certificate", "invitation", "thumbnail", "instagram", "tiktok"], popular: true },
+  { id: "design-print-cards", studio: "design", title: "Business Card & Certificate Maker", description: "Design cards & certificates and export A4 print sheets with cut guides.", href: "/studio/design#canvas", keywords: ["business card", "certificate", "id card", "print sheet", "a4"] },
+  { id: "design-meme", studio: "design", title: "Meme & Quote Poster Maker", description: "Create memes, quote posters, flyers & social graphics.", href: "/studio/design#quick", keywords: ["meme", "poster", "flyer", "quote", "social"] },
+  { id: "design-collage", studio: "design", title: "Photo Collage & Grid", description: "Combine 2–4+ photos into balanced print or social grids.", href: "/studio/design#canvas", keywords: ["collage", "grid", "layout", "photo"] },
+  { id: "design-sticker", studio: "design", title: "Sticker & Status Framer", description: "Build 512×512 stickers & 9:16 vertical status frames.", href: "/studio/design#quick", keywords: ["sticker", "status", "whatsapp", "9:16"] },
 
   // QR & Barcode
   { id: "qr-generator", studio: "qr", title: "QR Code Generator", description: "URL, Wi-Fi, vCard, WhatsApp, SMS, Email, Event QR.", href: "/studio/qr", keywords: ["qr", "wifi", "vcard", "whatsapp", "url", "event"], popular: true },
@@ -263,6 +269,9 @@ export const POPULAR_TOOL_IDS = [
   "pdf-merge",
   "pdf-pub-transfer",
   "pdf-compress",
+  "docs-cv-builder",
+  "media-timeline-editor",
+  "design-canvas",
   "img-compress-kb",
   "img-resize",
   "id-passport",

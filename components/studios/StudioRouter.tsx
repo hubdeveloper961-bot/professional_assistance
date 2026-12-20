@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { jsPDF } from "jspdf";
-import { Camera, Download } from "lucide-react";
+import { Camera, Download, X } from "lucide-react";
 import { getStudioBySlug, type StudioSlug } from "@/data/tools";
 import { useAppState } from "@/components/AppStateProvider";
 import { ToolLayout } from "@/components/ToolLayout";
@@ -12,6 +12,8 @@ import { ImageSuiteStudio } from "@/components/ImageSuiteStudio";
 import { IdPhotoSuiteStudio } from "@/components/IdPhotoSuiteStudio";
 import { OfficeSuiteStudio } from "@/components/OfficeSuiteStudio";
 import { OcrStudio } from "@/components/OcrStudio";
+import { CareerDocsBuilder } from "@/components/CareerDocsBuilder";
+import { DesignCanvasStudio } from "@/components/DesignCanvasStudio";
 import { CreativeStudio } from "@/components/CreativeStudio";
 import { QrEnhancedStudio } from "./QrEnhancedStudio";
 import { MediaEnhancedStudio } from "./MediaEnhancedStudio";
@@ -145,7 +147,8 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
   const [imageTool, setImageTool] = useState<ImageSuiteToolId>("image-converter");
   const [idTool, setIdTool] = useState<IdPhotoToolId>("passport-photo-maker");
   const [officeTool, setOfficeTool] = useState<OfficeToolId>("word-editor");
-  const [docsTab, setDocsTab] = useState<"office" | "ocr" | "scanner">("office");
+  const [docsTab, setDocsTab] = useState<"career" | "office" | "ocr" | "scanner">("career");
+  const [designTab, setDesignTab] = useState<"canvas" | "quick">("canvas");
   const [notice, setNotice] = useState<{ text: string; kind: "info" | "success" | "error" } | null>(null);
 
   useEffect(() => {
@@ -169,7 +172,14 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
       } else if (slug === "docs") {
         if (hash === "ocr") setDocsTab("ocr");
         else if (hash === "scanner") setDocsTab("scanner");
-        else if (isValidOfficeToolId(hash)) setOfficeTool(hash);
+        else if (hash === "career-builder" || hash === "cv" || hash === "resume" || hash === "letter") setDocsTab("career");
+        else if (isValidOfficeToolId(hash)) {
+          setDocsTab("office");
+          setOfficeTool(hash);
+        }
+      } else if (slug === "design") {
+        if (hash === "quick") setDesignTab("quick");
+        else if (hash === "canvas") setDesignTab("canvas");
       }
     };
 
@@ -249,8 +259,8 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
     >
       {notice && (
         <div
-          role="status"
-          className={`mb-4 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+          role={notice.kind === "error" ? "alert" : "status"}
+          className={`mb-4 flex items-start justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
             notice.kind === "error"
               ? "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
               : notice.kind === "success"
@@ -258,7 +268,15 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
               : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink)]"
           }`}
         >
-          {notice.text}
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss notification"
+            className="shrink-0 opacity-70 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
       )}
 
@@ -336,6 +354,7 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
         <div className="space-y-5">
           <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-3">
             {[
+              { id: "career", label: "CV, Resume & Letters (25)" },
               { id: "office", label: "Office & Data Suite (29)" },
               { id: "ocr", label: "Offline OCR (tesseract.js)" },
               { id: "scanner", label: "Camera Document Scanner" },
@@ -343,7 +362,7 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setDocsTab(item.id as "office" | "ocr" | "scanner")}
+                onClick={() => setDocsTab(item.id as "career" | "office" | "ocr" | "scanner")}
                 className={`min-h-9 rounded-lg border px-3 text-xs font-medium whitespace-nowrap shrink-0 ${
                   docsTab === item.id
                     ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
@@ -355,6 +374,7 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
             ))}
           </div>
 
+          {docsTab === "career" && <CareerDocsBuilder onNotify={handleNotify} />}
           {docsTab === "office" && (
             <OfficeSuiteStudio
               locale={legacyLocale}
@@ -371,11 +391,36 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
       )}
 
       {slug === "design" && (
-        <CreativeStudio
-          locale={legacyLocale}
-          autoDownload={settings.autoDownload}
-          onNotify={handleNotify}
-        />
+        <div className="space-y-5">
+          <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-3">
+            {[
+              { id: "canvas", label: "Canvas Designer (13 Formats)" },
+              { id: "quick", label: "Quick Meme, Sticker & WA Tools" },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setDesignTab(item.id as "canvas" | "quick")}
+                className={`min-h-9 rounded-lg border px-3 text-xs font-medium whitespace-nowrap shrink-0 ${
+                  designTab === item.id
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                    : "border-[var(--border-hairline)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {designTab === "canvas" ? (
+            <DesignCanvasStudio onNotify={handleNotify} />
+          ) : (
+            <CreativeStudio
+              locale={legacyLocale}
+              autoDownload={settings.autoDownload}
+              onNotify={handleNotify}
+            />
+          )}
+        </div>
       )}
 
       {slug === "qr" && <QrEnhancedStudio locale={legacyLocale} onNotify={handleNotify} />}
