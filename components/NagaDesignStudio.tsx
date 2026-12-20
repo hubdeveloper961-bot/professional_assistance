@@ -144,9 +144,15 @@ const TOOL_BUTTONS: Array<{ id: DesignToolId; label: string; icon: typeof MouseP
 export function NagaDesignStudio({
   onNotify = () => {},
   initialWorkspace = "craft",
+  embeddedInUnified = false,
+  protoTriggerCount = 0,
+  onProtoClosed,
 }: {
   onNotify?: (msg: string, kind?: "info" | "success" | "error") => void;
   initialWorkspace?: StudioWorkspaceId;
+  embeddedInUnified?: boolean;
+  protoTriggerCount?: number;
+  onProtoClosed?: () => void;
 }) {
   const initialProfile = getWorkspaceProfile(initialWorkspace);
   const [project, setProject] = useState<DesignProject>(() => hydrateTemplate(initialProfile.defaultPreset));
@@ -226,6 +232,7 @@ export function NagaDesignStudio({
   const [protoAnim, setProtoAnim] = useState<PrototypeTransition>("instant");
   const [protoDurationMs, setProtoDurationMs] = useState<number>(320);
   const [activeFlowId, setActiveFlowId] = useState<string>("flow-1");
+  const prevProtoTriggerRef = useRef<number>(protoTriggerCount);
 
   const stageCanvasRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
@@ -1090,6 +1097,23 @@ draw();
     setPlayingProto(true);
   };
 
+  useEffect(() => {
+    if (protoTriggerCount > prevProtoTriggerRef.current) {
+      prevProtoTriggerRef.current = protoTriggerCount;
+      const raf = window.requestAnimationFrame(() => {
+        const targetStart = activeFrame?.id || project.frames[0]?.id || "";
+        if (!targetStart) return;
+        setProtoPrevFrameId(null);
+        setProtoFrameId(targetStart);
+        setProtoHistory([]);
+        setProtoAnim("instant");
+        setProtoDurationMs(300);
+        setPlayingProto(true);
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [protoTriggerCount, activeFrame?.id, project.frames]);
+
   const restartCurrentFlow = () => {
     const flow = projectFlows.find((fl) => fl.id === activeFlowId) ?? projectFlows[0];
     setProtoPrevFrameId(null);
@@ -1342,7 +1366,8 @@ draw();
 
   return (
     <div className="space-y-4">
-      {/* 3-Step Flow & Strict Mode Separation Bar */}
+      {/* 3-Step Flow & Strict Mode Separation Bar (hidden when rendered inside NagaUnifiedStudio) */}
+      {!embeddedInUnified && (
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-4 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--ink-secondary)]">
           <span><strong className="text-[var(--ink)]">1.</strong> Pick Mode & Template</span>
@@ -1377,6 +1402,7 @@ draw();
           </button>
         </div>
       </div>
+      )}
 
       {errorBanner && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
@@ -1824,8 +1850,9 @@ draw();
                   </div>
                 )}
 
-                {/* Explicit Device Shell Wrapper (derived strictly from devicePresetId) */}
+                {/* Explicit Device Shell Wrapper (strictly keyed by devicePresetId — never falls back to desktop) */}
                 <div
+                  key={`${activeDevicePreset.id}-${deviceOrientation}`}
                   className="transition-all shadow-2xl"
                   style={{
                     backgroundColor: activeDevicePreset.frameColor,
@@ -2514,7 +2541,10 @@ draw();
           aria-modal="true"
           aria-label="Interactive Prototype Player"
           className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/90 p-3 backdrop-blur-md"
-          onClick={() => setPlayingProto(false)}
+          onClick={() => {
+            setPlayingProto(false);
+            onProtoClosed?.();
+          }}
         >
           {/* Top Player Controls (explicit devicePresetId — NEVER falls back to Desktop) */}
           <div
@@ -2584,7 +2614,10 @@ draw();
 
             <button
               type="button"
-              onClick={() => setPlayingProto(false)}
+              onClick={() => {
+                setPlayingProto(false);
+                onProtoClosed?.();
+              }}
               className="min-h-7 rounded-md border border-white/25 p-1 hover:bg-white/10"
               aria-label="Close player"
             >

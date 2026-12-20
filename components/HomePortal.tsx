@@ -204,8 +204,8 @@ export function HomePortal() {
             {[
               { label: "CV & Resume Builder", href: "/studio/docs#cv" },
               { label: "Official Letters (12)", href: "/studio/docs#letters" },
-              { label: "NagaDiagram Studio", href: "/studio/diagrams" },
-              { label: "NagaWire Prototype", href: "/studio/design/wire" },
+              { label: "NagaDiagram Studio", href: "/studio/design?tab=diagram" },
+              { label: "NagaWire Prototype", href: "/studio/design?tab=wire" },
               { label: "Timeline Video Editor", href: "/studio/media#timeline" },
               { label: "Offline OCR Scanner", href: "/studio/docs#ocr" },
             ].map((item) => (
@@ -238,8 +238,8 @@ export function HomePortal() {
               { label: "Compress PDF (KB)", href: "/studio/pdf#pdf-suite/compress-pdf" },
               { label: "Merge & Split PDF", href: "/studio/pdf#pdf-suite/merge-pdf" },
               { label: "PDF ↔ PUB Transfer", href: "/studio/pdf?mode=pub-to-pdf#pub-transfer" },
-              { label: "Cards & Certificates", href: "/studio/design#cards" },
-              { label: "Poster & Flyer Studio", href: "/studio/design#poster" },
+              { label: "Cards & Certificates", href: "/studio/design?tab=frame#cards" },
+              { label: "Poster & Flyer Studio", href: "/studio/design?tab=frame#poster" },
             ].map((item) => (
               <Link
                 key={item.href}

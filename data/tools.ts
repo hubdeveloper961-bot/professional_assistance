@@ -173,13 +173,13 @@ export const STUDIOS: StudioMeta[] = [
   {
     slug: "diagrams",
     title: "NagaDiagram Studio",
-    shortDesc: "Flowchart, ERD, UML, Use Case, DFD/Context, IPO & Swimlane diagrams.",
+    shortDesc: "Flowchart, ERD, UML, Use Case, DFD/Context, IPO, BPMN & Engineering.",
     description:
-      "Complete client-side System Analysis & Design diagramming studio for students and architects: Flowchart, ERD (PK/FK & Crow's Foot), UML, Use Case, DFD/Context/Identify, IPO, and Swimlane with Mermaid, SVG, PNG, PDF & .nagadiagram.json export.",
+      "Complete client-side System Analysis & Engineering diagramming studio: Flowchart, ERD (Weak Entity & Crow's Foot), UML Suite (Class/Sequence/Activity/State/Component/Deployment), Use Case, DFD/Context/Identify, IPO, Swimlane/BPMN, Microservices, Network, IEEE Logic Gates & Gantt/PERT.",
     accent: "#0284c7",
-    toolCount: 7,
-    highlights: ["Flowchart & DFD", "ERD & UML Class", "Use Case & IPO", "Mermaid & PDF"],
-    keywords: ["diagram", "nagadiagram", "flowchart", "erd", "uml", "use case", "dfd", "context", "ipo", "swimlane", "mermaid", "architecture", "system analysis"],
+    toolCount: 8,
+    highlights: ["Flowchart & ERD", "UML & Use Case", "DFD, IPO & BPMN", "Logic Gates & PERT"],
+    keywords: ["diagram", "nagadiagram", "flowchart", "erd", "uml", "use case", "dfd", "context", "ipo", "swimlane", "bpmn", "engineering", "logic gates", "gantt", "pert", "mermaid", "architecture", "system analysis"],
   },
 ];
 
@@ -245,7 +245,8 @@ export const TOOL_REGISTRY: ToolRegistryItem[] = [
   { id: "diag-usecase", studio: "diagrams", title: "Use Case Diagram Builder", description: "System boundaries, actors, use cases, <<include>> & <<extend>> links.", href: "/studio/diagrams#usecase", keywords: ["use case", "actor", "boundary", "include", "extend"] },
   { id: "diag-dfd", studio: "diagrams", title: "DFD / Context / Identify Map", description: "Data Flow diagrams (External Entities, Processes, Data Stores, Context/Level-0).", href: "/studio/diagrams#dfd", keywords: ["dfd", "context", "data flow", "identify", "level 0"] },
   { id: "diag-ipo", studio: "diagrams", title: "IPO Input-Process-Output Builder", description: "Structured Input → Process → Output cards and pipelines.", href: "/studio/diagrams#ipo", keywords: ["ipo", "input", "process", "output", "system"] },
-  { id: "diag-swimlane", studio: "diagrams", title: "Swimlane & Network Architecture", description: "Cross-functional roles/lanes, gateways & network architecture diagrams.", href: "/studio/diagrams#swimlane", keywords: ["swimlane", "lane", "network", "architecture", "gateway"] },
+  { id: "diag-swimlane", studio: "diagrams", title: "Swimlane & BPMN Builder", description: "Horizontal & vertical role lanes, Start/End events & BPMN gateways.", href: "/studio/diagrams#swimlane", keywords: ["swimlane", "bpmn", "lane", "gateway", "process"] },
+  { id: "diag-engineering", studio: "diagrams", title: "Engineering, Logic Gates & Gantt/PERT", description: "Microservices, CDN/LB/Queue/Cache/DB, Router/Firewall/Subnet, IEEE AND/OR/NOT/NAND/NOR/XOR gates, Gantt & PERT.", href: "/studio/diagrams#engineering", keywords: ["engineering", "microservices", "network", "firewall", "router", "logic gate", "and", "or", "not", "nand", "nor", "xor", "gantt", "pert", "architecture"], popular: true },
 
   // QR & Barcode
   { id: "qr-generator", studio: "qr", title: "QR Code Generator", description: "URL, Wi-Fi, vCard, WhatsApp, SMS, Email, Event QR.", href: "/studio/qr", keywords: ["qr", "wifi", "vcard", "whatsapp", "url", "event"], popular: true },

@@ -18,12 +18,13 @@ import {
 } from "lucide-react";
 import {
   DIAGRAM_TYPES,
+  EDGE_STYLE_OPTIONS,
   analyzeDiagramHealth,
   buildEdgePath,
   createStarterDiagram,
   exportDiagramToMermaid,
-  exportDiagramToSvg,
   importMermaidToDiagram,
+  isContainerNode,
   nextDiagramId,
   type DiagramDocument,
   type DiagramEdge,
@@ -33,18 +34,29 @@ import {
   type EdgeRoutingMode,
   type StencilItem,
 } from "@/src/lib/diagrams/diagramSchemas";
+import {
+  DiagramMarkerDefs,
+  DiagramNodeShape,
+  exportFullDiagramToSvg,
+  getEdgeMarkers,
+  isDashedEdge,
+} from "@/src/components/studio/diagramStencils";
 
 export function NagaDiagramStudio({
   onNotify = () => {},
+  embeddedInUnified = false,
+  initialDiagramType,
 }: {
   onNotify?: (msg: string, kind?: "info" | "success" | "error") => void;
+  embeddedInUnified?: boolean;
+  initialDiagramType?: DiagramTypeId;
 }) {
-  const [doc, setDoc] = useState<DiagramDocument>(() => createStarterDiagram("flowchart"));
+  const [doc, setDoc] = useState<DiagramDocument>(() => createStarterDiagram(initialDiagramType ?? "flowchart"));
   const [undoStack, setUndoStack] = useState<DiagramDocument[]>([]);
   const [redoStack, setRedoStack] = useState<DiagramDocument[]>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
-  const [zoom, setZoom] = useState<number>(0.9);
+  const [zoom, setZoom] = useState<number>(0.88);
   const [snapToGrid, setSnapToGrid] = useState(true);
   const [defaultRouting, setDefaultRouting] = useState<EdgeRoutingMode>("orthogonal");
   const [connectFromId, setConnectFromId] = useState<string | null>(null);
@@ -105,6 +117,15 @@ export function NagaDiagramStudio({
     };
   }, [switchDiagramType]);
 
+  const prevInitDiagramRef = useRef<DiagramTypeId | undefined>(initialDiagramType);
+  useEffect(() => {
+    if (initialDiagramType && prevInitDiagramRef.current !== initialDiagramType) {
+      prevInitDiagramRef.current = initialDiagramType;
+      const raf = window.requestAnimationFrame(() => switchDiagramType(initialDiagramType, false));
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [initialDiagramType, switchDiagramType]);
+
   const handleUndo = useCallback(() => {
     setUndoStack((u) => {
       if (u.length === 0) return u;
@@ -126,14 +147,14 @@ export function NagaDiagramStudio({
   }, [doc]);
 
   const addStencilNode = (stencil: StencilItem) => {
-    const offset = (doc.nodes.length % 5) * 28;
+    const offset = (doc.nodes.length % 6) * 24;
     const node: DiagramNode = {
       id: nextDiagramId("n"),
       kind: stencil.kind,
       label: stencil.defaultText,
       details: stencil.defaultDetails,
-      x: Math.round(120 + offset),
-      y: Math.round(90 + offset),
+      x: Math.round(110 + offset),
+      y: Math.round(80 + offset),
       w: stencil.w,
       h: stencil.h,
       fill: stencil.fill,
@@ -150,8 +171,10 @@ export function NagaDiagramStudio({
       doc.diagramType === "erd"
         ? "one-to-many"
         : doc.diagramType === "usecase"
-          ? "arrow"
-          : "arrow";
+          ? "association"
+          : doc.diagramType === "uml"
+            ? "dependency"
+            : "arrow";
     const edge: DiagramEdge = {
       id: nextDiagramId("e"),
       from: fromId,
@@ -221,7 +244,7 @@ export function NagaDiagramStudio({
       const activeCx = nx + activeNode.w / 2;
       const activeCy = ny + activeNode.h / 2;
       for (const other of doc.nodes) {
-        if (other.id === d.nodeId || other.kind === "boundary" || other.kind === "lane") continue;
+        if (other.id === d.nodeId || isContainerNode(other.kind)) continue;
         const otherCx = other.x + other.w / 2;
         const otherCy = other.y + other.h / 2;
         if (snapGuideX === null && Math.abs(activeCx - otherCx) <= tol) {
@@ -317,10 +340,9 @@ export function NagaDiagramStudio({
   const selectedEdge = doc.edges.find((e) => e.id === selectedEdgeId) ?? null;
   const healthIssues = useMemo(() => analyzeDiagramHealth(doc), [doc]);
 
-  const bgNodes = doc.nodes.filter((n) => n.kind === "boundary" || n.kind === "lane");
-  const fgNodes = doc.nodes.filter((n) => n.kind !== "boundary" && n.kind !== "lane");
+  const bgNodes = doc.nodes.filter((n) => isContainerNode(n.kind));
+  const fgNodes = doc.nodes.filter((n) => !isContainerNode(n.kind));
 
-  // Exports
   const downloadBlob = (content: BlobPart, filename: string, mime: string) => {
     const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
@@ -357,8 +379,9 @@ export function NagaDiagramStudio({
         setDoc({
           ...parsed,
           format: "nagadiagram",
-          canvasW: Number(parsed.canvasW) || 1040,
-          canvasH: Number(parsed.canvasH) || 640,
+          version: "2.0",
+          canvasW: Number(parsed.canvasW) || 980,
+          canvasH: Number(parsed.canvasH) || 580,
         });
         setUndoStack([]);
         setRedoStack([]);
@@ -375,13 +398,13 @@ export function NagaDiagramStudio({
   };
 
   const exportSvg = () => {
-    const svg = exportDiagramToSvg(doc);
+    const svg = exportFullDiagramToSvg(doc);
     downloadBlob(svg, `${doc.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "diagram"}.svg`, "image/svg+xml");
     onNotify("Exported SVG diagram.", "success");
   };
 
   const renderSvgToPng = async (): Promise<HTMLCanvasElement> => {
-    const svg = exportDiagramToSvg(doc);
+    const svg = exportFullDiagramToSvg(doc);
     const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     const canvas = document.createElement("canvas");
     canvas.width = doc.canvasW * 2;
@@ -455,28 +478,30 @@ export function NagaDiagramStudio({
 
   return (
     <div className="space-y-4">
-      {/* 3-Step Flow Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-4 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--ink-secondary)]">
-          <span><strong className="text-[var(--ink)]">1.</strong> Pick Diagram Type</span>
-          <span className="text-[var(--ink-muted)]">·</span>
-          <span><strong className="text-[var(--ink)]">2.</strong> Add Shapes & Connect</span>
-          <span className="text-[var(--ink-muted)]">·</span>
-          <span><strong className="text-[var(--ink)]">3.</strong> Validate & Export</span>
+      {/* 3-Step Flow Header (hidden when unified shell already displays it) */}
+      {!embeddedInUnified && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--ink-secondary)]">
+            <span><strong className="text-[var(--ink)]">1.</strong> Pick Diagram Suite</span>
+            <span className="text-[var(--ink-muted)]">·</span>
+            <span><strong className="text-[var(--ink)]">2.</strong> Add Stencils & Connect</span>
+            <span className="text-[var(--ink-muted)]">·</span>
+            <span><strong className="text-[var(--ink)]">3.</strong> Validate & Export</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <input
+              type="text"
+              aria-label="Diagram title"
+              value={doc.title}
+              onChange={(e) => commit((p) => ({ ...p, title: e.target.value }), false)}
+              className="h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2.5 text-xs font-semibold"
+            />
+            <button type="button" onClick={openMermaidDialog} className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-strong)] px-2.5 text-[11px] font-medium whitespace-nowrap">
+              <Code2 className="h-3.5 w-3.5" /> Mermaid
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <input
-            type="text"
-            aria-label="Diagram title"
-            value={doc.title}
-            onChange={(e) => commit((p) => ({ ...p, title: e.target.value }), false)}
-            className="h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2.5 text-xs font-semibold"
-          />
-          <button type="button" onClick={openMermaidDialog} className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border-strong)] px-2.5 text-[11px] font-medium">
-            <Code2 className="h-3.5 w-3.5" /> Mermaid
-          </button>
-        </div>
-      </div>
+      )}
 
       {errorBanner && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2 text-xs text-red-700 dark:text-red-300">
@@ -485,7 +510,7 @@ export function NagaDiagramStudio({
         </div>
       )}
 
-      {/* Diagram Type Switcher */}
+      {/* Diagram Type Switcher (All 8 Suites) */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3">
         <div className="flex flex-wrap gap-1.5">
           {DIAGRAM_TYPES.map((t) => (
@@ -493,7 +518,7 @@ export function NagaDiagramStudio({
               key={t.id}
               type="button"
               onClick={() => switchDiagramType(t.id)}
-              className={`min-h-8 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap ${
+              className={`min-h-8 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap shrink-0 ${
                 doc.diagramType === t.id
                   ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
                   : "border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
@@ -503,8 +528,17 @@ export function NagaDiagramStudio({
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-1.5 text-[11px]">
-          <button type="button" onClick={() => setSnapToGrid((s) => !s)} className={`inline-flex h-7 items-center gap-1 rounded border px-2 ${snapToGrid ? "border-[var(--ink)] font-semibold" : "border-[var(--border-hairline)] text-[var(--ink-muted)]"}`}>
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          {embeddedInUnified && (
+            <input
+              type="text"
+              aria-label="Diagram title"
+              value={doc.title}
+              onChange={(e) => commit((p) => ({ ...p, title: e.target.value }), false)}
+              className="h-7 w-40 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-[11px] font-semibold"
+            />
+          )}
+          <button type="button" onClick={() => setSnapToGrid((s) => !s)} className={`inline-flex h-7 items-center gap-1 rounded border px-2 whitespace-nowrap ${snapToGrid ? "border-[var(--ink)] font-semibold" : "border-[var(--border-hairline)] text-[var(--ink-muted)]"}`}>
             <Grid className="h-3 w-3" /> Snap
           </button>
           <select aria-label="Default connector routing" value={defaultRouting} onChange={(e) => setDefaultRouting(e.target.value as EdgeRoutingMode)} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1.5 text-[11px]">
@@ -513,7 +547,7 @@ export function NagaDiagramStudio({
             <option value="straight">Straight</option>
           </select>
           <select aria-label="Zoom" value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1.5 font-mono text-[11px] tabular-nums">
-            {[0.5, 0.7, 0.9, 1, 1.2].map((z) => (
+            {[0.5, 0.7, 0.88, 1, 1.2].map((z) => (
               <option key={z} value={z}>{Math.round(z * 100)}%</option>
             ))}
           </select>
@@ -528,8 +562,8 @@ export function NagaDiagramStudio({
         <div className="xl:col-span-2 space-y-3 text-xs">
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2">
             <h3 className="font-semibold text-[var(--ink)]">{typeMeta.shortLabel} Stencils</h3>
-            <p className="text-[10px] text-[var(--ink-muted)]">{typeMeta.description}</p>
-            <div className="space-y-1.5 pt-1">
+            <p className="text-[10px] leading-relaxed text-[var(--ink-muted)]">{typeMeta.description}</p>
+            <div className="max-h-[380px] overflow-y-auto space-y-1.5 pt-1 pr-0.5">
               {typeMeta.stencils.map((st) => (
                 <button
                   key={`${st.kind}-${st.label}`}
@@ -537,7 +571,10 @@ export function NagaDiagramStudio({
                   onClick={() => addStencilNode(st)}
                   className="flex w-full items-center justify-between gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 py-1.5 text-left text-[11px] font-medium hover:border-[var(--border-strong)]"
                 >
-                  <span className="truncate">{st.label}</span>
+                  <span className="truncate">
+                    {st.group ? <span className="text-[var(--ink-muted)] font-normal mr-1">{st.group} ·</span> : null}
+                    {st.label}
+                  </span>
                   <Plus className="h-3 w-3 shrink-0" />
                 </button>
               ))}
@@ -612,17 +649,7 @@ export function NagaDiagramStudio({
               >
                 {/* SVG Connector Layer + Alignment Snap Guides */}
                 <svg className="pointer-events-none absolute inset-0" width={doc.canvasW} height={doc.canvasH} style={{ zIndex: 10 }}>
-                  <defs>
-                    <marker id="nd-live-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
-                    </marker>
-                    <marker id="nd-live-one" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-                      <line x1="5" y1="1" x2="5" y2="9" stroke="#334155" strokeWidth="1.8" />
-                    </marker>
-                    <marker id="nd-live-many" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="10" markerHeight="9" orient="auto-start-reverse">
-                      <path d="M 1 5 L 11 1 M 1 5 L 11 5 M 1 5 L 11 9" fill="none" stroke="#334155" strokeWidth="1.6" />
-                    </marker>
-                  </defs>
+                  <DiagramMarkerDefs idPrefix="nd-live" />
                   {guides.x !== null && (
                     <line x1={guides.x} y1={0} x2={guides.x} y2={doc.canvasH} stroke="#0284c7" strokeWidth={1.2} strokeDasharray="4 3" />
                   )}
@@ -635,19 +662,8 @@ export function NagaDiagramStudio({
                     if (!from || !to) return null;
                     const { d, lx, ly } = buildEdgePath(from, to, e.routing);
                     const isSel = e.id === selectedEdgeId;
-                    const dashed = e.style === "dashed" || e.style === "include" || e.style === "extend";
-                    const markerStart =
-                      e.style === "one-to-one" || e.style === "one-to-many"
-                        ? "url(#nd-live-one)"
-                        : e.style === "many-to-many"
-                          ? "url(#nd-live-many)"
-                          : undefined;
-                    const markerEnd =
-                      e.style === "one-to-one"
-                        ? "url(#nd-live-one)"
-                        : e.style === "one-to-many" || e.style === "many-to-many"
-                          ? "url(#nd-live-many)"
-                          : "url(#nd-live-arrow)";
+                    const dashed = isDashedEdge(e.style);
+                    const { markerStart, markerEnd } = getEdgeMarkers(e.style, "nd-live");
                     const labelW = e.label ? Math.max(60, Math.round(e.label.length * 6.5 + 16)) : 0;
                     return (
                       <g
@@ -682,7 +698,7 @@ export function NagaDiagramStudio({
                   })}
                 </svg>
 
-                {/* Background Nodes (Boundaries & Swimlanes) */}
+                {/* Background Container Nodes (Boundaries, Scopes, Swimlanes, Subnets) */}
                 {bgNodes.map((n) => (
                   <div
                     key={n.id}
@@ -699,7 +715,7 @@ export function NagaDiagramStudio({
                       width: n.w,
                       height: n.h,
                       background: n.fill,
-                      border: `2px ${n.kind === "boundary" ? "dashed" : "solid"} ${selectedNodeId === n.id ? "#0284c7" : n.stroke}`,
+                      border: `2px ${n.kind === "boundary" || n.kind === "system-scope" || n.kind === "net-subnet" ? "dashed" : "solid"} ${selectedNodeId === n.id ? "#0284c7" : n.stroke}`,
                       borderRadius: 10,
                       padding: 10,
                       zIndex: 2,
@@ -725,12 +741,10 @@ export function NagaDiagramStudio({
                   </div>
                 ))}
 
-                {/* Foreground Stencil Nodes */}
+                {/* Foreground Stencil Nodes (Shared SVG Geometry) */}
                 {fgNodes.map((n) => {
                   const isSel = n.id === selectedNodeId;
                   const isCandidate = Boolean(connectFromId && connectFromId !== n.id);
-                  const hasHeader = n.kind === "entity" || n.kind === "uml-class" || n.kind.startsWith("ipo-");
-                  const isEditing = editingNodeId === n.id;
                   return (
                     <div
                       key={n.id}
@@ -749,75 +763,18 @@ export function NagaDiagramStudio({
                         zIndex: 20,
                         cursor: isCandidate ? "crosshair" : "move",
                         outline: isCandidate ? "2px dashed #10b981" : isSel ? "2px solid #0284c7" : undefined,
-                        borderRadius: n.kind === "usecase" || n.kind === "terminator" || n.kind === "connector" ? "9999px" : 8,
-                        background: n.kind === "decision" || n.kind === "actor" ? "transparent" : n.fill,
-                        border: n.kind === "decision" || n.kind === "actor" ? "none" : `2px solid ${n.stroke}`,
-                        overflow: "visible",
+                        outlineOffset: 2,
+                        borderRadius: 6,
                       }}
                     >
-                      {n.kind === "decision" && (
-                        <svg width={n.w} height={n.h} className="pointer-events-none absolute inset-0">
-                          <polygon points={`${n.w / 2},0 ${n.w},${n.h / 2} ${n.w / 2},${n.h} 0,${n.h / 2}`} fill={n.fill} stroke={n.stroke} strokeWidth={2} />
-                        </svg>
-                      )}
-                      {n.kind === "actor" && (
-                        <svg width={n.w} height={n.h} className="pointer-events-none absolute inset-0">
-                          <circle cx={n.w / 2} cy={18} r={14} fill="#fff" stroke={n.stroke} strokeWidth={2.2} />
-                          <line x1={n.w / 2} y1={32} x2={n.w / 2} y2={68} stroke={n.stroke} strokeWidth={2.2} />
-                          <line x1={n.w / 2 - 22} y1={44} x2={n.w / 2 + 22} y2={44} stroke={n.stroke} strokeWidth={2.2} />
-                          <line x1={n.w / 2} y1={68} x2={n.w / 2 - 18} y2={90} stroke={n.stroke} strokeWidth={2.2} />
-                          <line x1={n.w / 2} y1={68} x2={n.w / 2 + 18} y2={90} stroke={n.stroke} strokeWidth={2.2} />
-                        </svg>
-                      )}
-
-                      {hasHeader ? (
-                        <div className="flex h-full flex-col overflow-hidden rounded-[6px]">
-                          <div className="px-2 py-1 text-center text-[12px] font-bold text-white" style={{ backgroundColor: n.stroke }}>
-                            {isEditing ? (
-                              <input
-                                autoFocus
-                                type="text"
-                                value={n.label}
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onChange={(e) => commit((p) => ({ ...p, nodes: p.nodes.map((x) => (x.id === n.id ? { ...x, label: e.target.value } : x)) }), false)}
-                                onBlur={() => setEditingNodeId(null)}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter" || e.key === "Escape") setEditingNodeId(null);
-                                }}
-                                className="w-full rounded bg-white px-1 text-center text-[11px] font-bold text-slate-900 focus:outline-none"
-                              />
-                            ) : (
-                              n.label
-                            )}
-                          </div>
-                          <pre className="flex-1 overflow-hidden whitespace-pre-wrap p-2 font-mono text-[10px] leading-snug text-slate-800">
-                            {n.details || ""}
-                          </pre>
-                        </div>
-                      ) : (
-                        <div
-                          className={`flex h-full w-full items-center justify-center px-2 text-center text-[12px] font-bold text-slate-900 ${
-                            n.kind === "actor" ? "items-end pb-0.5" : ""
-                          }`}
-                        >
-                          {isEditing ? (
-                            <input
-                              autoFocus
-                              type="text"
-                              value={n.label}
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onChange={(e) => commit((p) => ({ ...p, nodes: p.nodes.map((x) => (x.id === n.id ? { ...x, label: e.target.value } : x)) }), false)}
-                              onBlur={() => setEditingNodeId(null)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" || e.key === "Escape") setEditingNodeId(null);
-                              }}
-                              className="w-full rounded border border-sky-500 bg-white px-1 py-0.5 text-center text-[11px] font-bold text-slate-900 focus:outline-none"
-                            />
-                          ) : (
-                            n.label
-                          )}
-                        </div>
-                      )}
+                      <DiagramNodeShape
+                        node={n}
+                        editing={editingNodeId === n.id}
+                        onChangeLabel={(val) =>
+                          commit((p) => ({ ...p, nodes: p.nodes.map((x) => (x.id === n.id ? { ...x, label: val } : x)) }), false)
+                        }
+                        onFinishEdit={() => setEditingNodeId(null)}
+                      />
 
                       {/* Quick Connect Handle */}
                       <button
@@ -908,7 +865,7 @@ export function NagaDiagramStudio({
                   />
                 </label>
                 <label className="block">
-                  <span className="block text-[10px] text-[var(--ink-muted)]">Attributes / PK / FK / Details</span>
+                  <span className="block text-[10px] text-[var(--ink-muted)]">Attributes / PK / FK / Methods / PERT</span>
                   <textarea
                     rows={4}
                     value={selectedNode.details || ""}
@@ -918,8 +875,8 @@ export function NagaDiagramStudio({
                   />
                 </label>
                 <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
-                  <label>W <input type="number" min={48} max={900} value={selectedNode.w} onChange={(e) => commit((p) => ({ ...p, nodes: p.nodes.map((n) => (n.id === selectedNode.id ? { ...n, w: Number(e.target.value) } : n)) }))} className="w-full rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1.5 py-0.5" /></label>
-                  <label>H <input type="number" min={40} max={700} value={selectedNode.h} onChange={(e) => commit((p) => ({ ...p, nodes: p.nodes.map((n) => (n.id === selectedNode.id ? { ...n, h: Number(e.target.value) } : n)) }))} className="w-full rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1.5 py-0.5" /></label>
+                  <label>W <input type="number" min={20} max={920} value={selectedNode.w} onChange={(e) => commit((p) => ({ ...p, nodes: p.nodes.map((n) => (n.id === selectedNode.id ? { ...n, w: Number(e.target.value) } : n)) }))} className="w-full rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1.5 py-0.5 tabular-nums" /></label>
+                  <label>H <input type="number" min={14} max={720} value={selectedNode.h} onChange={(e) => commit((p) => ({ ...p, nodes: p.nodes.map((n) => (n.id === selectedNode.id ? { ...n, h: Number(e.target.value) } : n)) }))} className="w-full rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1.5 py-0.5 tabular-nums" /></label>
                 </div>
                 <div className="flex items-center gap-2 pt-1">
                   <input type="color" value={selectedNode.fill} onChange={(e) => commit((p) => ({ ...p, nodes: p.nodes.map((n) => (n.id === selectedNode.id ? { ...n, fill: e.target.value } : n)) }))} className="h-7 w-9 rounded border border-[var(--border-hairline)]" />
@@ -955,19 +912,15 @@ export function NagaDiagramStudio({
                   />
                 </label>
                 <label className="block">
-                  <span className="block text-[10px] text-[var(--ink-muted)]">Relation Style</span>
+                  <span className="block text-[10px] text-[var(--ink-muted)]">Relation Style (All 15 Typed Connectors)</span>
                   <select
                     value={selectedEdge.style}
                     onChange={(e) => commit((p) => ({ ...p, edges: p.edges.map((x) => (x.id === selectedEdge.id ? { ...x, style: e.target.value as EdgeRelationStyle } : x)) }))}
                     className="w-full min-h-8 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-xs"
                   >
-                    <option value="arrow">Standard Arrow</option>
-                    <option value="dashed">Dashed Flow</option>
-                    <option value="one-to-one">ERD 1:1</option>
-                    <option value="one-to-many">ERD 1:N</option>
-                    <option value="many-to-many">ERD M:N</option>
-                    <option value="include">&lt;&lt;include&gt;&gt;</option>
-                    <option value="extend">&lt;&lt;extend&gt;&gt;</option>
+                    {EDGE_STYLE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
                   </select>
                 </label>
                 <label className="block">
@@ -994,8 +947,8 @@ export function NagaDiagramStudio({
                 </button>
               </div>
             ) : (
-              <p className="text-[var(--ink-muted)]">
-                Select any node or connector to edit labels, PK/FK attributes, cardinality, or routing. Click the blue <strong>+</strong> dot on a node to connect it.
+              <p className="text-[var(--ink-muted)] leading-relaxed">
+                Select any node or connector to edit labels, PK/FK attributes, UML relations, Crow&apos;s Foot cardinality, or routing. Double-click any shape to rename inline.
               </p>
             )}
           </div>

@@ -14,8 +14,7 @@ import { OfficeSuiteStudio } from "@/components/OfficeSuiteStudio";
 import { OcrStudio } from "@/components/OcrStudio";
 import { CareerDocsBuilder } from "@/components/CareerDocsBuilder";
 import { LetterBuilder } from "@/components/LetterBuilder";
-import { NagaDesignStudio } from "@/components/NagaDesignStudio";
-import { NagaDiagramStudio } from "@/components/NagaDiagramStudio";
+import { NagaUnifiedStudio } from "@/src/components/studio/NagaUnifiedStudio";
 import { DesignCanvasStudio } from "@/components/DesignCanvasStudio";
 import { CreativeStudio } from "@/components/CreativeStudio";
 import type { StudioWorkspaceId } from "@/src/lib/design/workspaceProfiles";
@@ -415,7 +414,7 @@ export function StudioRouter({
         <div className="space-y-5">
           <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-3">
             {[
-              { id: "studio", label: "NagaFrame · NagaCraft · NagaWire" },
+              { id: "studio", label: "Unified Studio (Frame · Craft · Wire · Diagram)" },
               { id: "canvas", label: "Quick Vector Canvas" },
               { id: "quick", label: "Meme, Sticker & WA Tools" },
             ].map((item) => (
@@ -434,7 +433,10 @@ export function StudioRouter({
             ))}
           </div>
           {designTab === "studio" ? (
-            <NagaDesignStudio onNotify={handleNotify} initialWorkspace={designWorkspaceOverride ?? initialDesignWorkspace} />
+            <NagaUnifiedStudio
+              onNotify={handleNotify}
+              initialWorkspace={designWorkspaceOverride ?? initialDesignWorkspace}
+            />
           ) : designTab === "canvas" ? (
             <DesignCanvasStudio onNotify={handleNotify} />
           ) : (
@@ -453,7 +455,7 @@ export function StudioRouter({
       {slug === "text" && <TextStudio />}
       {slug === "business" && <BusinessStudio />}
       {slug === "education" && <EducationStudio />}
-      {slug === "diagrams" && <NagaDiagramStudio onNotify={handleNotify} />}
+      {slug === "diagrams" && <NagaUnifiedStudio onNotify={handleNotify} initialTab="diagram" />}
     </ToolLayout>
   );
 }
