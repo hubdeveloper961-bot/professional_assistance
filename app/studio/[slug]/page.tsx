@@ -13,6 +13,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
+  "use cache";
   const { slug } = await params;
   const studio = getStudioBySlug(slug);
   if (!studio) return { title: "Studio Not Found" };
@@ -31,7 +32,7 @@ export async function generateMetadata({
   };
 }
 
-export default async function StudioPage({
+async function StudioContent({
   params,
 }: {
   params: Promise<{ slug: string }>;
@@ -39,9 +40,17 @@ export default async function StudioPage({
   const { slug } = await params;
   const studio = getStudioBySlug(slug);
   if (!studio) notFound();
+  return <StudioRouter slug={studio.slug as StudioSlug} />;
+}
+
+export default function StudioPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
   return (
     <Suspense fallback={<div className="nf-container py-10 text-sm text-[var(--ink-muted)]">Loading studio...</div>}>
-      <StudioRouter slug={studio.slug as StudioSlug} />
+      <StudioContent params={params} />
     </Suspense>
   );
 }

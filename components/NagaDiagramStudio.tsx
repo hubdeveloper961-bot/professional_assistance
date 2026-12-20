@@ -9,9 +9,13 @@ import {
   Download,
   FileJson,
   FolderOpen,
-  Grid,
+  LayoutGrid,
+  LayoutTemplate,
   Plus,
   Redo2,
+  RotateCcw,
+  Search,
+  ShieldCheck,
   Trash2,
   Undo2,
   X,
@@ -21,7 +25,6 @@ import {
   EDGE_STYLE_OPTIONS,
   analyzeDiagramHealth,
   buildEdgePath,
-  createStarterDiagram,
   exportDiagramToMermaid,
   importMermaidToDiagram,
   isContainerNode,
@@ -34,6 +37,14 @@ import {
   type EdgeRoutingMode,
   type StencilItem,
 } from "@/src/lib/diagrams/diagramSchemas";
+import {
+  DIAGRAM_STARTER_TEMPLATES,
+  autoArrangeDiagramGrid,
+  cloneTemplateDocument,
+  getDiagramTemplateById,
+  getTemplatesForDiagramType,
+  type DiagramStarterTemplate,
+} from "@/src/data/diagramStarterTemplates";
 import {
   DiagramMarkerDefs,
   DiagramNodeShape,
@@ -51,7 +62,9 @@ export function NagaDiagramStudio({
   embeddedInUnified?: boolean;
   initialDiagramType?: DiagramTypeId;
 }) {
-  const [doc, setDoc] = useState<DiagramDocument>(() => createStarterDiagram(initialDiagramType ?? "flowchart"));
+  const initialStarter = getTemplatesForDiagramType(initialDiagramType ?? "flowchart")[0] ?? DIAGRAM_STARTER_TEMPLATES[0];
+  const [activeTemplateId, setActiveTemplateId] = useState<string>(initialStarter.id);
+  const [doc, setDoc] = useState<DiagramDocument>(() => cloneTemplateDocument(initialStarter));
   const [undoStack, setUndoStack] = useState<DiagramDocument[]>([]);
   const [redoStack, setRedoStack] = useState<DiagramDocument[]>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -62,6 +75,9 @@ export function NagaDiagramStudio({
   const [connectFromId, setConnectFromId] = useState<string | null>(null);
   const [mermaidOpen, setMermaidOpen] = useState(false);
   const [mermaidText, setMermaidText] = useState("");
+  const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
+  const [templateQuery, setTemplateQuery] = useState("");
+  const [checkHighlight, setCheckHighlight] = useState(false);
   const [errorBanner, setErrorBanner] = useState("");
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
@@ -76,6 +92,7 @@ export function NagaDiagramStudio({
   } | null>(null);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const checkPanelRef = useRef<HTMLDivElement>(null);
 
   const commit = useCallback((updater: (prev: DiagramDocument) => DiagramDocument, recordUndo = true) => {
     setDoc((prev) => {
@@ -88,18 +105,54 @@ export function NagaDiagramStudio({
     });
   }, []);
 
-  const switchDiagramType = useCallback((type: DiagramTypeId, notify = true) => {
-    const starter = createStarterDiagram(type);
-    setDoc(starter);
-    setUndoStack([]);
-    setRedoStack([]);
+  const loadTemplate = useCallback((template: DiagramStarterTemplate, notify = true, keepUndo = false) => {
+    const fresh = cloneTemplateDocument(template);
+    setActiveTemplateId(template.id);
+    if (keepUndo) {
+      commit(() => fresh, true);
+    } else {
+      setDoc(fresh);
+      setUndoStack([]);
+      setRedoStack([]);
+    }
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
     setEditingNodeId(null);
     setConnectFromId(null);
     setGuides({ x: null, y: null });
-    if (notify) onNotify(`Loaded ${type.toUpperCase()} starter template.`, "success");
-  }, [onNotify]);
+    setTemplatesModalOpen(false);
+    setErrorBanner("");
+    if (notify) onNotify(`Loaded template "${template.title}".`, "success");
+  }, [commit, onNotify]);
+
+  const switchDiagramType = useCallback((type: DiagramTypeId, notify = true) => {
+    const first = getTemplatesForDiagramType(type)[0] ?? DIAGRAM_STARTER_TEMPLATES[0];
+    loadTemplate(first, notify, false);
+  }, [loadTemplate]);
+
+  const handleResetTemplate = () => {
+    const tpl = getDiagramTemplateById(activeTemplateId) ?? getTemplatesForDiagramType(doc.diagramType)[0];
+    if (!tpl) return;
+    loadTemplate(tpl, false, true);
+    onNotify(`Reset to "${tpl.title}".`, "info");
+  };
+
+  const handleAutoArrange = () => {
+    commit((prev) => autoArrangeDiagramGrid(prev), true);
+    onNotify("Auto-arranged diagram nodes onto a clean grid.", "success");
+  };
+
+  const handleStructuralCheck = () => {
+    setCheckHighlight(true);
+    checkPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const issues = analyzeDiagramHealth(doc);
+    if (issues.length === 0) {
+      onNotify("Structural Check passed — clean diagram with zero issues.", "success");
+    } else {
+      onNotify(`Structural Check found ${issues.length} suggestion(s).`, "info");
+    }
+    window.setTimeout(() => setCheckHighlight(false), 1800);
+  };
 
   useEffect(() => {
     const validIds = DIAGRAM_TYPES.map((t) => t.id);
@@ -336,6 +389,23 @@ export function NagaDiagramStudio({
     [doc.diagramType]
   );
 
+  const categoryTemplates = useMemo(
+    () => getTemplatesForDiagramType(doc.diagramType),
+    [doc.diagramType]
+  );
+
+  const filteredAllTemplates = useMemo(() => {
+    const q = templateQuery.trim().toLowerCase();
+    if (!q) return DIAGRAM_STARTER_TEMPLATES;
+    return DIAGRAM_STARTER_TEMPLATES.filter(
+      (tpl) =>
+        tpl.title.toLowerCase().includes(q) ||
+        tpl.subtitle.toLowerCase().includes(q) ||
+        tpl.diagramType.toLowerCase().includes(q) ||
+        tpl.tags.some((tag) => tag.toLowerCase().includes(q))
+    );
+  }, [templateQuery]);
+
   const selectedNode = doc.nodes.find((n) => n.id === selectedNodeId) ?? null;
   const selectedEdge = doc.edges.find((e) => e.id === selectedEdgeId) ?? null;
   const healthIssues = useMemo(() => analyzeDiagramHealth(doc), [doc]);
@@ -539,7 +609,7 @@ export function NagaDiagramStudio({
             />
           )}
           <button type="button" onClick={() => setSnapToGrid((s) => !s)} className={`inline-flex h-7 items-center gap-1 rounded border px-2 whitespace-nowrap ${snapToGrid ? "border-[var(--ink)] font-semibold" : "border-[var(--border-hairline)] text-[var(--ink-muted)]"}`}>
-            <Grid className="h-3 w-3" /> Snap
+            Snap
           </button>
           <select aria-label="Default connector routing" value={defaultRouting} onChange={(e) => setDefaultRouting(e.target.value as EdgeRoutingMode)} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1.5 text-[11px]">
             <option value="orthogonal">Orthogonal</option>
@@ -553,6 +623,81 @@ export function NagaDiagramStudio({
           </select>
           <button type="button" onClick={handleUndo} disabled={undoStack.length === 0} aria-label="Undo" className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] disabled:opacity-40"><Undo2 className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={handleRedo} disabled={redoStack.length === 0} aria-label="Redo" className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] disabled:opacity-40"><Redo2 className="h-3.5 w-3.5" /></button>
+        </div>
+      </div>
+
+      {/* Starter Template Gallery Strip + Quick Diagram Actions (Load / Reset / Auto-Arrange / Structural Check) */}
+      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs">
+            <LayoutTemplate className="h-3.5 w-3.5 text-[var(--ink)] shrink-0" />
+            <span className="font-semibold text-[var(--ink)]">{typeMeta.shortLabel} Starter Templates ({categoryTemplates.length})</span>
+            <button
+              type="button"
+              onClick={() => setTemplatesModalOpen(true)}
+              className="rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-0.5 text-[11px] font-medium hover:bg-[var(--surface-subtle)]"
+            >
+              Browse All {DIAGRAM_STARTER_TEMPLATES.length}
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <button
+              type="button"
+              onClick={handleResetTemplate}
+              className="inline-flex min-h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2.5 font-medium hover:border-[var(--border-strong)] whitespace-nowrap"
+            >
+              <RotateCcw className="h-3 w-3" /> Reset Template
+            </button>
+            <button
+              type="button"
+              onClick={handleAutoArrange}
+              className="inline-flex min-h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2.5 font-medium hover:border-[var(--border-strong)] whitespace-nowrap"
+            >
+              <LayoutGrid className="h-3 w-3" /> Auto-Arrange Grid
+            </button>
+            <button
+              type="button"
+              onClick={handleStructuralCheck}
+              className={`inline-flex min-h-7 items-center gap-1 rounded-md border px-2.5 font-semibold whitespace-nowrap ${
+                healthIssues.length === 0
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  : "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+              }`}
+            >
+              <ShieldCheck className="h-3 w-3" />
+              Structural Check ({healthIssues.length})
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+          {categoryTemplates.map((tpl) => {
+            const isActive = tpl.id === activeTemplateId;
+            return (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => loadTemplate(tpl, true, true)}
+                className={`flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-colors ${
+                  isActive
+                    ? "border-[var(--ink)] bg-[var(--surface)] ring-1 ring-[var(--ink)]"
+                    : "border-[var(--border-hairline)] bg-[var(--surface)] hover:border-[var(--border-strong)]"
+                }`}
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--ink)] leading-snug">{tpl.title}</span>
+                  <span className={`rounded px-1.5 py-0.5 text-[9.5px] font-semibold shrink-0 ${
+                    isActive
+                      ? "bg-[var(--ink)] text-[var(--canvas)]"
+                      : "bg-[var(--surface-subtle)] text-[var(--ink-secondary)]"
+                  }`}>
+                    {isActive ? "Active" : "Load"}
+                  </span>
+                </div>
+                <p className="text-[10.5px] leading-snug text-[var(--ink-muted)] line-clamp-2">{tpl.subtitle}</p>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -581,10 +726,15 @@ export function NagaDiagramStudio({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-1.5">
+          <div
+            ref={checkPanelRef}
+            className={`rounded-xl border bg-[var(--surface)] p-3 space-y-1.5 transition-colors ${
+              checkHighlight ? "border-sky-500 ring-2 ring-sky-500/30" : "border-[var(--border-hairline)]"
+            }`}
+          >
             <h3 className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
               {healthIssues.length === 0 ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />}
-              Rule Check
+              Structural Check
             </h3>
             {healthIssues.length === 0 ? (
               <p className="text-[10px] text-emerald-700 dark:text-emerald-300">Clean diagram structure.</p>
@@ -954,6 +1104,80 @@ export function NagaDiagramStudio({
           </div>
         </div>
       </div>
+
+      {/* All 21 Starter Templates Modal */}
+      {templatesModalOpen && (
+        <div role="dialog" aria-modal="true" aria-label="Browse all starter templates" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setTemplatesModalOpen(false)}>
+          <div className="flex max-h-[85vh] w-full max-w-4xl flex-col gap-3 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[var(--ink)]">
+                  System Analysis &amp; Engineering Starter Templates ({DIAGRAM_STARTER_TEMPLATES.length})
+                </h3>
+                <p className="text-[11px] text-[var(--ink-muted)]">
+                  Click any blueprint to load an editable diagram with stencils and typed connectors.
+                </p>
+              </div>
+              <button type="button" onClick={() => setTemplatesModalOpen(false)} aria-label="Close templates" className="rounded-lg p-1.5 hover:bg-[var(--surface-subtle)]">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]" />
+              <input
+                type="search"
+                value={templateQuery}
+                onChange={(e) => setTemplateQuery(e.target.value)}
+                placeholder="Search templates (e.g., ERD, Attendance, Sequence, Logic, Zero-Trust, Payroll)..."
+                className="w-full min-h-9 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] pl-9 pr-3 text-xs focus:outline-none focus:border-[var(--ink)]"
+              />
+            </div>
+
+            <div className="grid flex-1 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 overflow-y-auto pr-1">
+              {filteredAllTemplates.map((tpl) => {
+                const isActive = tpl.id === activeTemplateId;
+                const suiteLabel = DIAGRAM_TYPES.find((t) => t.id === tpl.diagramType)?.shortLabel ?? tpl.diagramType;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => loadTemplate(tpl, true, true)}
+                    className={`flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition-colors ${
+                      isActive
+                        ? "border-[var(--ink)] bg-[var(--surface-subtle)] ring-1 ring-[var(--ink)]"
+                        : "border-[var(--border-hairline)] bg-[var(--surface)] hover:border-[var(--border-strong)]"
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span className="rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-secondary)]">
+                        {suiteLabel}
+                      </span>
+                      <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                        {isActive ? "Active" : "Load →"}
+                      </span>
+                    </div>
+                    <div className="text-xs font-semibold text-[var(--ink)]">{tpl.title}</div>
+                    <p className="text-[10.5px] leading-snug text-[var(--ink-muted)]">{tpl.subtitle}</p>
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {tpl.tags.map((tag) => (
+                        <span key={tag} className="rounded border border-[var(--border-hairline)] px-1.5 py-0.5 text-[9.5px] text-[var(--ink-secondary)]">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+              {filteredAllTemplates.length === 0 && (
+                <div className="col-span-full py-10 text-center text-xs text-[var(--ink-muted)]">
+                  No starter templates match &ldquo;{templateQuery}&rdquo;.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Mermaid Import / Export Modal */}
       {mermaidOpen && (
