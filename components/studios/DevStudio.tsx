@@ -6,7 +6,7 @@ import SparkMD5 from "spark-md5";
 import { Check, Copy } from "lucide-react";
 import { CodePlayground } from "@/components/CodePlayground";
 
-type DevTab = "editor" | "formatters" | "encoders" | "security" | "css" | "utils";
+export type DevTab = "editor" | "formatters" | "encoders" | "security" | "css" | "utils";
 
 function CopyBtn({ value, label = "Copy" }: { value: string; label?: string }) {
   const [copied, setCopied] = useState(false);
@@ -85,17 +85,21 @@ function computeLineDiff(a: string, b: string) {
   return rows;
 }
 
-export function DevStudio() {
-  const [tab, setTab] = useState<DevTab>("editor");
+export function DevStudio({ initialTab }: { initialTab?: DevTab } = {}) {
+  const [tab, setTab] = useState<DevTab>(initialTab ?? "editor");
 
-  // Sync hash on load
+  // Sync hash / prop
   useEffect(() => {
+    if (initialTab) {
+      const raf = window.requestAnimationFrame(() => setTab(initialTab));
+      return () => window.cancelAnimationFrame(raf);
+    }
     const h = window.location.hash.replace(/^#/, "");
     if (["editor", "formatters", "encoders", "security", "css", "utils"].includes(h)) {
       const raf = window.requestAnimationFrame(() => setTab(h as DevTab));
       return () => window.cancelAnimationFrame(raf);
     }
-  }, []);
+  }, [initialTab]);
 
   // Formatters state
   const [fmtInput, setFmtInput] = useState(`{"name":"NagaFile","free":true,"studios":[1,2,3]}`);

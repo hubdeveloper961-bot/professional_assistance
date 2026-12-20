@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
 import { jsPDF } from "jspdf";
 import { Check, Copy, Download } from "lucide-react";
 
-type TextTab = "counter" | "transform" | "diff" | "export";
+export type TextTab = "counter" | "transform" | "diff" | "export";
 
 function slugify(s: string) {
   return s
@@ -28,8 +28,20 @@ function toCamelCase(s: string) {
     .replace(/[^a-zA-Z0-9]+(.)/g, (_, chr: string) => chr.toUpperCase());
 }
 
-export function TextStudio() {
-  const [tab, setTab] = useState<TextTab>("counter");
+export function TextStudio({ initialTab }: { initialTab?: TextTab } = {}) {
+  const [tab, setTab] = useState<TextTab>(initialTab ?? "counter");
+
+  useEffect(() => {
+    if (initialTab) {
+      const raf = window.requestAnimationFrame(() => setTab(initialTab));
+      return () => window.cancelAnimationFrame(raf);
+    }
+    const h = window.location.hash.replace(/^#/, "");
+    if (["counter", "transform", "diff", "export"].includes(h)) {
+      const raf = window.requestAnimationFrame(() => setTab(h as TextTab));
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [initialTab]);
   const [text, setText] = useState(
     "NagaFile keeps every document private inside your browser.\nWrite, count, clean, sort, and export with zero uploads."
   );

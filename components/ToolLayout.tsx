@@ -3,28 +3,33 @@
 import React, { useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, Lock, Star } from "lucide-react";
-import { getLocalizedTool, getToolsByStudio, type StudioSlug } from "@/data/tools";
+import { type StudioSlug } from "@/data/tools";
 import { useAppState } from "./AppStateProvider";
 import { StudioIcon } from "./StudioIcon";
+import { RelatedTools } from "@/src/components/tools/RelatedTools";
 
 interface ToolLayoutProps {
   toolId: string;
+  activeToolId?: string;
   studio: StudioSlug;
   title: string;
   description: string;
   note?: string;
+  onSelectRelated?: (href: string, toolId: string) => void;
   children: React.ReactNode;
 }
 
 export function ToolLayout({
   toolId,
+  activeToolId,
   studio,
   title,
   description,
   note,
+  onSelectRelated,
   children,
 }: ToolLayoutProps) {
-  const { locale, isFavorite, toggleFavorite, recordHistory, t } = useAppState();
+  const { isFavorite, toggleFavorite, recordHistory, t } = useAppState();
   const fav = isFavorite(toolId);
 
   useEffect(() => {
@@ -35,8 +40,6 @@ export function ToolLayout({
       href: `/studio/${studio}`,
     });
   }, [toolId, studio, title, recordHistory]);
-
-  const related = getToolsByStudio(studio).slice(0, 6);
 
   return (
     <div className="nf-container py-5 sm:py-8 space-y-6">
@@ -98,30 +101,11 @@ export function ToolLayout({
 
       <section className="min-w-0">{children}</section>
 
-      {related.length > 0 && (
-        <section className="pt-6 border-t border-[var(--border-hairline)] space-y-3">
-          <h2 className="font-display text-sm font-semibold text-[var(--ink)]">
-            {t.common.relatedTools}
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {related.map((tool) => {
-              const loc = getLocalizedTool(tool, locale);
-              return (
-                <Link
-                  key={tool.id}
-                  href={tool.href}
-                  className="flex flex-col gap-0.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)]/95 p-3 hover-lift"
-                >
-                  <span className="text-sm font-medium text-[var(--ink)]">{loc.title}</span>
-                  <span className="text-xs text-[var(--ink-muted)] line-clamp-1">
-                    {loc.description}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      <RelatedTools
+        studio={studio}
+        currentToolId={activeToolId ?? toolId}
+        onNavigate={onSelectRelated}
+      />
     </div>
   );
 }

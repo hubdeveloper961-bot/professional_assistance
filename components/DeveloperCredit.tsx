@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Check, Copy, ExternalLink, Mail, MapPin, MessageCircle, Phone, ZoomIn } from "lucide-react";
 import { DEVELOPER } from "@/src/config/developer";
+import { CeoSpotlightModal } from "@/src/components/ceo/CeoSpotlightModal";
 import { useAppState } from "./AppStateProvider";
 
 interface DeveloperCreditProps {
@@ -26,6 +27,7 @@ export function DeveloperCredit({ variant = "footer" }: DeveloperCreditProps) {
   const { t } = useAppState();
   const [imgFailed, setImgFailed] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
 
   const handleCopyEmail = async () => {
     try {
@@ -44,7 +46,13 @@ export function DeveloperCredit({ variant = "footer" }: DeveloperCreditProps) {
         className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)]/95 p-5 sm:p-8 shadow-[var(--elevation-soft)]"
       >
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7">
-          <div className="relative h-24 w-24 sm:h-28 sm:w-28 shrink-0 overflow-hidden rounded-full border border-[var(--border-strong)] bg-[var(--surface-subtle)] flex items-center justify-center">
+          <button
+            type="button"
+            data-nf-focusable="true"
+            onClick={() => setModalOpen(true)}
+            aria-label={`Open full profile and zoomable portrait for ${DEVELOPER.name}`}
+            className="group relative h-24 w-24 sm:h-28 sm:w-28 shrink-0 overflow-hidden rounded-full border border-[var(--border-strong)] bg-[var(--surface-subtle)] flex items-center justify-center transition-all hover:ring-2 hover:ring-[var(--ink)]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] cursor-zoom-in"
+          >
             {imgFailed ? (
               <span className="font-display text-2xl font-semibold text-[var(--ink)] select-none">
                 {DEVELOPER.initials}
@@ -58,10 +66,16 @@ export function DeveloperCredit({ variant = "footer" }: DeveloperCreditProps) {
                 height={112}
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
-                className="h-full w-full object-cover object-top"
+                className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
               />
             )}
-          </div>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100"
+            >
+              <ZoomIn className="h-5 w-5 text-white" />
+            </span>
+          </button>
 
           <div className="flex-1 min-w-0 text-center sm:text-start space-y-3">
             <div className="space-y-1">
@@ -140,6 +154,7 @@ export function DeveloperCredit({ variant = "footer" }: DeveloperCreditProps) {
             </div>
           </div>
         </div>
+        <CeoSpotlightModal open={modalOpen} onClose={() => setModalOpen(false)} />
       </section>
     );
   }
@@ -149,8 +164,14 @@ export function DeveloperCredit({ variant = "footer" }: DeveloperCreditProps) {
       aria-label={t.developer.sectionLabel}
       className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)]/95 p-3 sm:px-4 sm:py-3"
     >
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="relative h-10 w-10 sm:h-11 sm:w-11 shrink-0 overflow-hidden rounded-full border border-[var(--border-strong)] bg-[var(--surface-subtle)] flex items-center justify-center">
+      <button
+        type="button"
+        data-nf-focusable="true"
+        onClick={() => setModalOpen(true)}
+        aria-label={`Open full profile and zoomable portrait for ${DEVELOPER.name}`}
+        className="group flex items-center gap-3 min-w-0 text-start rounded-lg p-1 -m-1 transition-colors hover:bg-[var(--surface-subtle)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] cursor-zoom-in"
+      >
+        <span className="relative h-10 w-10 sm:h-11 sm:w-11 shrink-0 overflow-hidden rounded-full border border-[var(--border-strong)] bg-[var(--surface-subtle)] flex items-center justify-center transition-all group-hover:ring-2 group-hover:ring-[var(--ink)]/25">
           {imgFailed ? (
             <span className="font-display text-xs font-semibold text-[var(--ink)] select-none">
               {DEVELOPER.initials}
@@ -164,19 +185,25 @@ export function DeveloperCredit({ variant = "footer" }: DeveloperCreditProps) {
               height={44}
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}
-              className="h-full w-full object-cover object-top"
+              className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
             />
           )}
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs sm:text-sm font-semibold text-[var(--ink)] truncate">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100"
+          >
+            <ZoomIn className="h-3.5 w-3.5 text-white" />
+          </span>
+        </span>
+        <span className="min-w-0 block">
+          <span className="block text-xs sm:text-sm font-semibold text-[var(--ink)] truncate group-hover:underline underline-offset-2">
             {DEVELOPER.name}
-          </p>
-          <p className="text-[11px] sm:text-xs text-[var(--ink-muted)] truncate">
+          </span>
+          <span className="block text-[11px] sm:text-xs text-[var(--ink-muted)] truncate">
             {t.developer.sectionLabel}
-          </p>
-        </div>
-      </div>
+          </span>
+        </span>
+      </button>
 
       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
         <a
@@ -226,6 +253,7 @@ export function DeveloperCredit({ variant = "footer" }: DeveloperCreditProps) {
           <span>{t.developer.whatsapp}</span>
         </a>
       </div>
+      <CeoSpotlightModal open={modalOpen} onClose={() => setModalOpen(false)} />
     </div>
   );
 }

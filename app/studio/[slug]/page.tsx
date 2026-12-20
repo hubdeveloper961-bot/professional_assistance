@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { STUDIOS, getStudioBySlug, type StudioSlug } from "@/data/tools";
 import { StudioRouter } from "@/components/studios/StudioRouter";
+import { SmartRouteRecovery } from "@/src/components/navigation/SmartRouteRecovery";
 
 export function generateStaticParams() {
   return STUDIOS.map((s) => ({ slug: s.slug }));
@@ -16,7 +16,7 @@ export async function generateMetadata({
   "use cache";
   const { slug } = await params;
   const studio = getStudioBySlug(slug);
-  if (!studio) return { title: "Studio Not Found" };
+  if (!studio) return { title: "Smart Link Recovery" };
   return {
     title: studio.title,
     description: studio.description,
@@ -39,7 +39,7 @@ async function StudioContent({
 }) {
   const { slug } = await params;
   const studio = getStudioBySlug(slug);
-  if (!studio) notFound();
+  if (!studio) return <SmartRouteRecovery attemptedPath={`/studio/${slug}`} />;
   return <StudioRouter slug={studio.slug as StudioSlug} />;
 }
 

@@ -10,16 +10,18 @@ import { QrStudio } from "@/components/QrStudio";
 import { EXTRA_COPY } from "@/lib/toolCopy";
 import type { Locale } from "@/lib/i18n";
 
-type QrTab = "qr" | "barcode" | "bulk" | "reader";
+export type QrTab = "qr" | "barcode" | "bulk" | "reader";
 
 export function QrEnhancedStudio({
   locale = "en",
+  initialTab,
   onNotify = () => {},
 }: {
   locale?: Locale;
+  initialTab?: QrTab;
   onNotify?: (msg: string, kind?: "info" | "success" | "error") => void;
 }) {
-  const [tab, setTab] = useState<QrTab>("qr");
+  const [tab, setTab] = useState<QrTab>(initialTab ?? "qr");
   const [bcValue, setBcValue] = useState("NAGAFILE-2026");
   const [bcFormat, setBcFormat] = useState("CODE128");
   const [bcError, setBcError] = useState("");
@@ -30,12 +32,16 @@ export function QrEnhancedStudio({
   const [decoded, setDecoded] = useState("");
 
   useEffect(() => {
+    if (initialTab) {
+      const raf = window.requestAnimationFrame(() => setTab(initialTab));
+      return () => window.cancelAnimationFrame(raf);
+    }
     const h = window.location.hash.replace(/^#/, "");
     if (["qr", "barcode", "bulk", "reader"].includes(h)) {
       const raf = window.requestAnimationFrame(() => setTab(h as QrTab));
       return () => window.cancelAnimationFrame(raf);
     }
-  }, []);
+  }, [initialTab]);
 
   useEffect(() => {
     if (tab !== "barcode" || !svgRef.current) return;

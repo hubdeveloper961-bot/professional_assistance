@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { jsPDF } from "jspdf";
 import { CheckSquare, Download, Plus, Trash2 } from "lucide-react";
 
-type BizTab = "documents" | "finance" | "dates" | "planner";
+export type BizTab = "documents" | "finance" | "dates" | "planner";
 type DocKind = "INVOICE" | "RECEIPT" | "QUOTATION" | "PURCHASE ORDER";
 
 interface LineItem {
@@ -20,8 +20,20 @@ interface Task {
   done: boolean;
 }
 
-export function BusinessStudio() {
-  const [tab, setTab] = useState<BizTab>("documents");
+export function BusinessStudio({ initialTab }: { initialTab?: BizTab } = {}) {
+  const [tab, setTab] = useState<BizTab>(initialTab ?? "documents");
+
+  useEffect(() => {
+    if (initialTab) {
+      const raf = window.requestAnimationFrame(() => setTab(initialTab));
+      return () => window.cancelAnimationFrame(raf);
+    }
+    const h = window.location.hash.replace(/^#/, "");
+    if (["documents", "finance", "dates", "planner"].includes(h)) {
+      const raf = window.requestAnimationFrame(() => setTab(h as BizTab));
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [initialTab]);
 
   // Document builder
   const [docKind, setDocKind] = useState<DocKind>("INVOICE");

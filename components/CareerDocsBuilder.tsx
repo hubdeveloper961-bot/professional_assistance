@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
   ChevronDown,
@@ -139,15 +139,31 @@ function getPhotoShapeClass(shape: PhotoConfig["shape"]): string {
 }
 
 export function CareerDocsBuilder({
+  initialCategory,
   onNotify = () => {},
 }: {
+  initialCategory?: DocumentCategory;
   onNotify?: (text: string, kind?: "info" | "success" | "error") => void;
 }) {
-  const [category, setCategory] = useState<DocumentCategory>("cv");
-  const [selectedId, setSelectedId] = useState<string>("cv-modern-corporate");
+  const [category, setCategory] = useState<DocumentCategory>(initialCategory ?? "cv");
+  const [selectedId, setSelectedId] = useState<string>(() => {
+    const startCat = initialCategory ?? "cv";
+    const first = getTemplatesByCategory(startCat)[0];
+    return first?.id ?? "cv-modern-corporate";
+  });
   const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!initialCategory) return;
+    const raf = window.requestAnimationFrame(() => {
+      setCategory(initialCategory);
+      const first = getTemplatesByCategory(initialCategory)[0];
+      if (first) setSelectedId(first.id);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [initialCategory]);
 
   const template: DocumentTemplate = useMemo(
     () => DOCUMENT_TEMPLATES.find((t) => t.id === selectedId) ?? DOCUMENT_TEMPLATES[0],

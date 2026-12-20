@@ -18,14 +18,24 @@ import { NagaUnifiedStudio } from "@/src/components/studio/NagaUnifiedStudio";
 import { DesignCanvasStudio } from "@/components/DesignCanvasStudio";
 import { CreativeStudio } from "@/components/CreativeStudio";
 import type { StudioWorkspaceId } from "@/src/lib/design/workspaceProfiles";
-import { QrEnhancedStudio } from "./QrEnhancedStudio";
-import { MediaEnhancedStudio } from "./MediaEnhancedStudio";
-import { DevStudio } from "./DevStudio";
-import { FilesStudio } from "./FilesStudio";
-import { TextStudio } from "./TextStudio";
-import { BusinessStudio } from "./BusinessStudio";
+import { QrEnhancedStudio, type QrTab } from "./QrEnhancedStudio";
+import { MediaEnhancedStudio, type MediaTab } from "./MediaEnhancedStudio";
+import { DevStudio, type DevTab } from "./DevStudio";
+import { FilesStudio, type FileTab } from "./FilesStudio";
+import { TextStudio, type TextTab } from "./TextStudio";
+import { BusinessStudio, type BizTab } from "./BusinessStudio";
 import { EducationStudio, type EduTab } from "./EducationStudio";
 import { PdfPubTransferCard, type TransferMode } from "./PdfPubTransferCard";
+import {
+  TOOL_ROUTE_HASH_EVENT,
+  extractHashFromHref,
+  extractQueryFromHref,
+} from "@/src/lib/navigation/toolRoutes";
+import { CitationStudio } from "@/src/components/citations/CitationStudio";
+import { ExamBuilder } from "@/src/components/exams/ExamBuilder";
+import { BookStudio } from "@/src/components/books/BookStudio";
+import type { DocumentCategory } from "@/data/documentsTemplates";
+import type { DiagramTypeId } from "@/src/lib/diagrams/diagramSchemas";
 import type { Locale } from "@/lib/i18n";
 import type { PdfSuiteToolId } from "@/lib/pdfSuiteCatalog";
 import { isValidPdfSuiteToolId } from "@/lib/pdfSuiteCatalog";
@@ -146,6 +156,9 @@ export function StudioRouter({
   const { locale, t, settings, runScanTask } = useAppState();
   const searchParams = useSearchParams();
   const modeParam = searchParams.get("mode");
+  const tabParam = searchParams.get("tab");
+  const presetParam = searchParams.get("preset");
+  const stencilParam = searchParams.get("stencil");
   const studio = getStudioBySlug(slug);
 
   const legacyLocale: Locale = locale === "sw" || locale === "fr" ? locale : "en";
@@ -156,70 +169,193 @@ export function StudioRouter({
   const [imageTool, setImageTool] = useState<ImageSuiteToolId>("image-converter");
   const [idTool, setIdTool] = useState<IdPhotoToolId>("passport-photo-maker");
   const [officeTool, setOfficeTool] = useState<OfficeToolId>("word-editor");
-  const [docsTab, setDocsTab] = useState<"career" | "letters" | "office" | "ocr" | "scanner">("career");
-  const [designTab, setDesignTab] = useState<"studio" | "canvas" | "quick">("studio");
+  const [docsTab, setDocsTab] = useState<"career" | "letters" | "office" | "ocr" | "scanner" | "exams" | "books" | "citations">(() => {
+    const tKey = (tabParam ?? "").toLowerCase();
+    if (tKey === "letters" || tKey === "letter") return "letters";
+    if (tKey === "ocr") return "ocr";
+    if (tKey === "scanner") return "scanner";
+    if (tKey === "office") return "office";
+    if (tKey === "exams" || tKey === "exam") return "exams";
+    if (tKey === "books" || tKey === "book") return "books";
+    if (tKey === "citations" || tKey === "cite" || tKey === "references") return "citations";
+    return "career";
+  });
+  const [careerCategory, setCareerCategory] = useState<DocumentCategory>(() =>
+    (tabParam ?? "").toLowerCase() === "resume" ? "resume" : "cv"
+  );
+  const [designTab, setDesignTab] = useState<"studio" | "canvas" | "quick">(() => {
+    const tKey = (tabParam ?? "").toLowerCase();
+    if (tKey === "canvas") return "canvas";
+    if (tKey === "quick") return "quick";
+    return "studio";
+  });
   const [designWorkspaceOverride, setDesignWorkspaceOverride] = useState<StudioWorkspaceId | undefined>(undefined);
+  const [mediaTab, setMediaTab] = useState<MediaTab | undefined>(undefined);
+  const [qrTab, setQrTab] = useState<QrTab | undefined>(undefined);
+  const [devTab, setDevTab] = useState<DevTab | undefined>(undefined);
+  const [fileTab, setFileTab] = useState<FileTab | undefined>(undefined);
+  const [textTab, setTextTab] = useState<TextTab | undefined>(undefined);
+  const [bizTab, setBizTab] = useState<BizTab | undefined>(undefined);
   const [eduTab, setEduTab] = useState<EduTab | undefined>(undefined);
+  const [diagramInitial, setDiagramInitial] = useState<DiagramTypeId | undefined>(undefined);
+  const [activeToolRegistryId, setActiveToolRegistryId] = useState<string | undefined>(undefined);
+  const [toolResetKey, setToolResetKey] = useState<number>(0);
   const [notice, setNotice] = useState<{ text: string; kind: "info" | "success" | "error" } | null>(null);
+
+  const applyRouteStateForSlug = useCallback((rawHash: string, rawQuery = "") => {
+    const hash = rawHash.replace(/^#/, "").trim().toLowerCase();
+    const qs = new URLSearchParams(rawQuery);
+    const activeTab = (qs.get("tab") ?? tabParam ?? "").trim().toLowerCase();
+    const activeMode = (qs.get("mode") ?? modeParam ?? "").trim().toLowerCase();
+    const activePreset = (qs.get("preset") ?? presetParam ?? "").trim().toLowerCase();
+    const activeStencil = (qs.get("stencil") ?? stencilParam ?? "").trim().toLowerCase();
+
+    if (slug === "pdf") {
+      if (activeMode === "pub-to-pdf" || activeMode === "pdf-to-pub") {
+        setPubMode(activeMode);
+        setPdfTab("pub");
+      } else if (hash === "pub-transfer" || activeTab === "pub") {
+        setPdfTab("pub");
+      } else if (hash.startsWith("pdf-suite/")) {
+        const sub = hash.slice("pdf-suite/".length);
+        if (isValidPdfSuiteToolId(sub)) setPdfTool(sub);
+        setPdfTab("suite");
+      } else if (activePreset && isValidPdfSuiteToolId(activePreset)) {
+        setPdfTool(activePreset);
+        setPdfTab("suite");
+      } else if (hash === "pdf") {
+        setPdfTool("jpg-to-pdf");
+        setPdfTab("suite");
+      }
+    } else if (slug === "image") {
+      const candidate = activePreset || hash;
+      if (isValidImageSuiteToolId(candidate)) setImageTool(candidate);
+    } else if (slug === "passport") {
+      const candidate = activePreset || hash;
+      if (isValidIdPhotoToolId(candidate)) setIdTool(candidate);
+    } else if (slug === "media") {
+      const valid: MediaTab[] = ["timeline", "studio", "subtitle-tools", "audio-tools", "frame-tools"];
+      const candidate = (activeTab || hash) as MediaTab;
+      if (valid.includes(candidate)) setMediaTab(candidate);
+    } else if (slug === "docs") {
+      const token = activeTab || hash;
+      if (token === "ocr") setDocsTab("ocr");
+      else if (token === "scanner") setDocsTab("scanner");
+      else if (token === "letter" || token === "letters") setDocsTab("letters");
+      else if (token === "exams" || token === "exam") setDocsTab("exams");
+      else if (token === "books" || token === "book") setDocsTab("books");
+      else if (token === "citations" || token === "cite" || token === "references") setDocsTab("citations");
+      else if (token === "resume") {
+        setDocsTab("career");
+        setCareerCategory("resume");
+      } else if (token === "cv" || token === "career-builder" || token === "career") {
+        setDocsTab("career");
+        setCareerCategory("cv");
+      } else if (token === "office") {
+        setDocsTab("office");
+        if (activePreset && isValidOfficeToolId(activePreset)) setOfficeTool(activePreset);
+      } else if (isValidOfficeToolId(hash)) {
+        setDocsTab("office");
+        setOfficeTool(hash);
+      }
+    } else if (slug === "design") {
+      const directWorkspaces: StudioWorkspaceId[] = ["poster", "flyer", "banner", "cards", "frame", "craft", "wire"];
+      const token = activeTab || hash;
+      if (token === "quick") setDesignTab("quick");
+      else if (token === "fabric" || token === "canvas") setDesignTab("canvas");
+      else if (activePreset && directWorkspaces.includes(activePreset as StudioWorkspaceId)) {
+        setDesignTab("studio");
+        setDesignWorkspaceOverride(activePreset as StudioWorkspaceId);
+      } else if (directWorkspaces.includes(token as StudioWorkspaceId)) {
+        setDesignTab("studio");
+        setDesignWorkspaceOverride(token as StudioWorkspaceId);
+      } else if (token === "diagram" || token === "studio" || token === "naga-design" || token === "prototype") {
+        setDesignTab("studio");
+      }
+    } else if (slug === "qr") {
+      const valid: QrTab[] = ["qr", "barcode", "bulk", "reader"];
+      const candidate = (activeTab || hash) as QrTab;
+      if (valid.includes(candidate)) setQrTab(candidate);
+      else setQrTab("qr");
+    } else if (slug === "dev") {
+      const valid: DevTab[] = ["editor", "formatters", "encoders", "security", "css", "utils"];
+      const candidate = (activeTab || hash) as DevTab;
+      if (valid.includes(candidate)) setDevTab(candidate);
+    } else if (slug === "files") {
+      const valid: FileTab[] = ["zip", "tar", "rename", "split", "hash", "analyze"];
+      const candidate = (activeTab || hash) as FileTab;
+      if (valid.includes(candidate)) setFileTab(candidate);
+    } else if (slug === "text") {
+      const valid: TextTab[] = ["counter", "transform", "diff", "export"];
+      const candidate = (activeTab || hash) as TextTab;
+      if (valid.includes(candidate)) setTextTab(candidate);
+    } else if (slug === "business") {
+      const valid: BizTab[] = ["documents", "finance", "dates", "planner"];
+      const candidate = (activeTab || hash) as BizTab;
+      if (valid.includes(candidate)) setBizTab(candidate);
+    } else if (slug === "education") {
+      const token = activeTab || hash;
+      const eduTabs: EduTab[] = ["citations", "exam", "book", "calc", "gpa", "chemistry", "study"];
+      if (eduTabs.includes(token as EduTab)) {
+        setEduTab(token as EduTab);
+      } else if (token === "cite" || token === "references") {
+        setEduTab("citations");
+      } else if (token === "exams") {
+        setEduTab("exam");
+      } else if (token === "books") {
+        setEduTab("book");
+      }
+    } else if (slug === "diagrams") {
+      const rawDiag = activeTab || activePreset || activeStencil || hash;
+      const normalized = rawDiag === "use-case" ? "usecase" : rawDiag;
+      const valid: DiagramTypeId[] = ["flowchart", "erd", "uml", "usecase", "dfd", "ipo", "swimlane", "engineering"];
+      if (valid.includes(normalized as DiagramTypeId)) {
+        setDiagramInitial(normalized as DiagramTypeId);
+      }
+    }
+  }, [slug, modeParam, tabParam, presetParam, stencilParam]);
 
   useEffect(() => {
     const syncFromLocation = () => {
-      const hash = window.location.hash.replace(/^#/, "");
-      if (slug === "pdf") {
-        if (modeParam === "pub-to-pdf" || modeParam === "pdf-to-pub") {
-          setPubMode(modeParam);
-          setPdfTab("pub");
-        } else if (hash === "pub-transfer") {
-          setPdfTab("pub");
-        } else if (hash.startsWith("pdf-suite/")) {
-          const sub = hash.slice("pdf-suite/".length);
-          if (isValidPdfSuiteToolId(sub)) setPdfTool(sub);
-          setPdfTab("suite");
-        }
-      } else if (slug === "image" && isValidImageSuiteToolId(hash)) {
-        setImageTool(hash);
-      } else if (slug === "passport" && isValidIdPhotoToolId(hash)) {
-        setIdTool(hash);
-      } else if (slug === "docs") {
-        if (hash === "ocr") setDocsTab("ocr");
-        else if (hash === "scanner") setDocsTab("scanner");
-        else if (hash === "letter" || hash === "letters") setDocsTab("letters");
-        else if (hash === "career-builder" || hash === "cv" || hash === "resume") setDocsTab("career");
-        else if (isValidOfficeToolId(hash)) {
-          setDocsTab("office");
-          setOfficeTool(hash);
-        }
-      } else if (slug === "design") {
-        const directWorkspaces: StudioWorkspaceId[] = ["poster", "flyer", "banner", "cards", "frame", "craft", "wire"];
-        if (hash === "quick") setDesignTab("quick");
-        else if (hash === "fabric") setDesignTab("canvas");
-        else if (directWorkspaces.includes(hash as StudioWorkspaceId)) {
-          setDesignTab("studio");
-          setDesignWorkspaceOverride(hash as StudioWorkspaceId);
-        } else if (hash === "canvas" || hash === "studio" || hash === "naga-design" || hash === "prototype") {
-          setDesignTab("studio");
-        }
-      } else if (slug === "education") {
-        const eduTabs: EduTab[] = ["citations", "exam", "book", "calc", "gpa", "chemistry", "study"];
-        if (eduTabs.includes(hash as EduTab)) {
-          setEduTab(hash as EduTab);
-        } else if (hash === "cite" || hash === "references") {
-          setEduTab("citations");
-        } else if (hash === "exams") {
-          setEduTab("exam");
-        } else if (hash === "books") {
-          setEduTab("book");
-        }
+      applyRouteStateForSlug(window.location.hash, window.location.search.replace(/^\?/, ""));
+    };
+
+    const onCustomRoute = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ href?: string; path?: string; query?: string; hash?: string }>).detail;
+      if (!detail) return;
+      if (!detail.path || detail.path === window.location.pathname) {
+        setNotice(null);
+        const nextHash = detail.hash ?? extractHashFromHref(detail.href ?? "");
+        const nextQuery = detail.query ?? extractQueryFromHref(detail.href ?? "");
+        applyRouteStateForSlug(nextHash, nextQuery);
+        setToolResetKey((k) => k + 1);
       }
     };
 
     const raf = window.requestAnimationFrame(syncFromLocation);
     window.addEventListener("hashchange", syncFromLocation);
+    window.addEventListener("popstate", syncFromLocation);
+    window.addEventListener(TOOL_ROUTE_HASH_EVENT, onCustomRoute);
     return () => {
       window.cancelAnimationFrame(raf);
       window.removeEventListener("hashchange", syncFromLocation);
+      window.removeEventListener("popstate", syncFromLocation);
+      window.removeEventListener(TOOL_ROUTE_HASH_EVENT, onCustomRoute);
     };
-  }, [slug, modeParam]);
+  }, [applyRouteStateForSlug]);
+
+  const handleSelectRelated = useCallback((href: string, toolId: string) => {
+    setNotice(null);
+    setActiveToolRegistryId(toolId);
+    const hash = extractHashFromHref(href);
+    const query = extractQueryFromHref(href);
+    const path = href.split(/[?#]/)[0];
+    if (typeof window !== "undefined" && path === window.location.pathname) {
+      applyRouteStateForSlug(hash, query);
+      setToolResetKey((k) => k + 1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [applyRouteStateForSlug]);
 
   const handleNotify = useCallback((text: string, kind: "info" | "success" | "error" = "info") => {
     setNotice({ text, kind });
@@ -282,10 +418,12 @@ export function StudioRouter({
   return (
     <ToolLayout
       toolId={`studio-${slug}`}
+      activeToolId={activeToolRegistryId}
       studio={slug}
       title={localized.title}
       description={localized.short}
       note={note}
+      onSelectRelated={handleSelectRelated}
     >
       {notice && (
         <div
@@ -378,7 +516,14 @@ export function StudioRouter({
         />
       )}
 
-      {slug === "media" && <MediaEnhancedStudio locale={legacyLocale} onNotify={handleNotify} />}
+      {slug === "media" && (
+        <MediaEnhancedStudio
+          key={`media-${mediaTab ?? "default"}-${toolResetKey}`}
+          locale={legacyLocale}
+          initialTab={mediaTab}
+          onNotify={handleNotify}
+        />
+      )}
 
       {slug === "docs" && (
         <div className="space-y-5">
@@ -386,6 +531,9 @@ export function StudioRouter({
             {[
               { id: "career", label: "CV & Resume Builder (13)" },
               { id: "letters", label: "Official Letters Engine (12)" },
+              { id: "exams", label: "Exam Builder" },
+              { id: "books", label: "Book Studio" },
+              { id: "citations", label: "Citations" },
               { id: "office", label: "Office & Data Suite (29)" },
               { id: "ocr", label: "Offline OCR (tesseract.js)" },
               { id: "scanner", label: "Camera Document Scanner" },
@@ -393,7 +541,11 @@ export function StudioRouter({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setDocsTab(item.id as "career" | "letters" | "office" | "ocr" | "scanner")}
+                onClick={() =>
+                  setDocsTab(
+                    item.id as "career" | "letters" | "office" | "ocr" | "scanner" | "exams" | "books" | "citations"
+                  )
+                }
                 className={`min-h-9 rounded-lg border px-3 text-xs font-medium whitespace-nowrap shrink-0 ${
                   docsTab === item.id
                     ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
@@ -405,8 +557,25 @@ export function StudioRouter({
             ))}
           </div>
 
-          {docsTab === "career" && <CareerDocsBuilder onNotify={handleNotify} />}
-          {docsTab === "letters" && <LetterBuilder onNotify={handleNotify} />}
+          {docsTab === "career" && (
+            <CareerDocsBuilder
+              key={`career-${careerCategory}-${toolResetKey}`}
+              initialCategory={careerCategory}
+              onNotify={handleNotify}
+            />
+          )}
+          {docsTab === "letters" && (
+            <LetterBuilder key={`letters-${toolResetKey}`} onNotify={handleNotify} />
+          )}
+          {docsTab === "exams" && (
+            <ExamBuilder key={`docs-exams-${toolResetKey}`} onNotify={handleNotify} />
+          )}
+          {docsTab === "books" && (
+            <BookStudio key={`docs-books-${toolResetKey}`} onNotify={handleNotify} />
+          )}
+          {docsTab === "citations" && (
+            <CitationStudio key={`docs-citations-${toolResetKey}`} onNotify={handleNotify} />
+          )}
           {docsTab === "office" && (
             <OfficeSuiteStudio
               locale={legacyLocale}
@@ -461,13 +630,33 @@ export function StudioRouter({
         </div>
       )}
 
-      {slug === "qr" && <QrEnhancedStudio locale={legacyLocale} onNotify={handleNotify} />}
-      {slug === "dev" && <DevStudio />}
-      {slug === "files" && <FilesStudio />}
-      {slug === "text" && <TextStudio />}
-      {slug === "business" && <BusinessStudio />}
-      {slug === "education" && <EducationStudio initialTab={eduTab} onNotify={handleNotify} />}
-      {slug === "diagrams" && <NagaUnifiedStudio onNotify={handleNotify} initialTab="diagram" />}
+      {slug === "qr" && (
+        <QrEnhancedStudio
+          key={`qr-${qrTab ?? "default"}-${toolResetKey}`}
+          locale={legacyLocale}
+          initialTab={qrTab}
+          onNotify={handleNotify}
+        />
+      )}
+      {slug === "dev" && <DevStudio key={`dev-${devTab ?? "default"}-${toolResetKey}`} initialTab={devTab} />}
+      {slug === "files" && <FilesStudio key={`files-${fileTab ?? "default"}-${toolResetKey}`} initialTab={fileTab} />}
+      {slug === "text" && <TextStudio key={`text-${textTab ?? "default"}-${toolResetKey}`} initialTab={textTab} />}
+      {slug === "business" && <BusinessStudio key={`biz-${bizTab ?? "default"}-${toolResetKey}`} initialTab={bizTab} />}
+      {slug === "education" && (
+        <EducationStudio
+          key={`edu-${eduTab ?? "default"}-${toolResetKey}`}
+          initialTab={eduTab}
+          onNotify={handleNotify}
+        />
+      )}
+      {slug === "diagrams" && (
+        <NagaUnifiedStudio
+          key={`diag-${diagramInitial ?? "default"}-${toolResetKey}`}
+          onNotify={handleNotify}
+          initialTab="diagram"
+          initialDiagramType={diagramInitial}
+        />
+      )}
     </ToolLayout>
   );
 }

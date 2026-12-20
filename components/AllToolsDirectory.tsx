@@ -6,6 +6,8 @@ import { ArrowRight, Search, Star, X } from "lucide-react";
 import { STUDIOS, TOOL_REGISTRY, getLocalizedTool, type StudioSlug } from "@/data/tools";
 import { useAppState } from "./AppStateProvider";
 import { StudioIcon } from "./StudioIcon";
+import { rankToolsByQuery } from "@/src/lib/navigation/searchTools";
+import { getToolHref } from "@/src/lib/navigation/toolRoutes";
 
 export function AllToolsDirectory() {
   const { locale, t, isFavorite, toggleFavorite } = useAppState();
@@ -13,21 +15,13 @@ export function AllToolsDirectory() {
   const [activeStudio, setActiveStudio] = useState<"all" | StudioSlug>("all");
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return TOOL_REGISTRY.filter((tool) => {
-      if (activeStudio !== "all" && tool.studio !== activeStudio) return false;
-      if (!q) return true;
-      const loc = getLocalizedTool(tool, locale);
-      return (
-        tool.title.toLowerCase().includes(q) ||
-        tool.description.toLowerCase().includes(q) ||
-        loc.title.toLowerCase().includes(q) ||
-        loc.description.toLowerCase().includes(q) ||
-        tool.keywords.some((k) => k.includes(q)) ||
-        t.studios[tool.studio].title.toLowerCase().includes(q)
-      );
-    });
-  }, [query, activeStudio, t.studios, locale]);
+    const pool =
+      activeStudio === "all"
+        ? TOOL_REGISTRY
+        : TOOL_REGISTRY.filter((tool) => tool.studio === activeStudio);
+    if (!query.trim()) return pool;
+    return rankToolsByQuery(query, locale, pool);
+  }, [query, activeStudio, locale]);
 
   const visibleStudios = useMemo(
     () =>
@@ -137,7 +131,7 @@ export function AllToolsDirectory() {
                         key={tool.id}
                         className="flex items-start justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)]/95 p-3.5 hover-lift"
                       >
-                        <Link href={tool.href} className="flex-1 min-w-0 space-y-1">
+                        <Link href={getToolHref(tool)} className="flex-1 min-w-0 space-y-1">
                           <h3 className="text-sm font-semibold text-[var(--ink)]">{loc.title}</h3>
                           <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
                             {loc.description}

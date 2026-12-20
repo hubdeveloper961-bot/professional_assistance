@@ -6,7 +6,7 @@ import { CapCutVideoEditor } from "@/components/CapCutVideoEditor";
 import { MediaStudio } from "@/components/MediaStudio";
 import type { Locale } from "@/lib/i18n";
 
-type MediaTab = "timeline" | "studio" | "subtitle-tools" | "audio-tools" | "frame-tools";
+export type MediaTab = "timeline" | "studio" | "subtitle-tools" | "audio-tools" | "frame-tools";
 
 function srtToVtt(srt: string) {
   return "WEBVTT\n\n" + srt.replace(/\r/g, "").replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
@@ -21,12 +21,14 @@ function vttToSrt(vtt: string) {
 
 export function MediaEnhancedStudio({
   locale = "en",
+  initialTab,
   onNotify = () => {},
 }: {
   locale?: Locale;
+  initialTab?: MediaTab;
   onNotify?: (msg: string, kind?: "info" | "success" | "error") => void;
 }) {
-  const [tab, setTab] = useState<MediaTab>("timeline");
+  const [tab, setTab] = useState<MediaTab>(initialTab ?? "timeline");
   const [subInput, setSubInput] = useState("1\n00:00:01,000 --> 00:00:04,000\nWelcome to NagaFile!\n");
   const [subOutput, setSubOutput] = useState("");
 
@@ -43,12 +45,16 @@ export function MediaEnhancedStudio({
   const [frameUrl, setFrameUrl] = useState("");
 
   useEffect(() => {
+    if (initialTab) {
+      const raf = window.requestAnimationFrame(() => setTab(initialTab));
+      return () => window.cancelAnimationFrame(raf);
+    }
     const h = window.location.hash.replace(/^#/, "");
     if (["timeline", "studio", "subtitle-tools", "audio-tools", "frame-tools"].includes(h)) {
       const raf = window.requestAnimationFrame(() => setTab(h as MediaTab));
       return () => window.cancelAnimationFrame(raf);
     }
-  }, []);
+  }, [initialTab]);
 
   const toggleRecording = async () => {
     setRecError("");

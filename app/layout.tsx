@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, DM_Sans, JetBrains_Mono } from "next/font/google";
 import { AppStateProvider } from "@/components/AppStateProvider";
@@ -6,6 +7,7 @@ import { PubPdfQuickBar } from "@/components/PubPdfQuickBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { OfflineIndicator } from "@/components/PWAInstallButton";
 import { DraftGridBackdrop } from "@/components/DraftGridBackdrop";
+import { TvDpadNavigator } from "@/src/components/navigation/TvDpadNavigator";
 import "./globals.css";
 
 const SITE_URL = "https://nagafile.vercel.app";
@@ -194,11 +196,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full flex flex-col bg-[var(--canvas)] text-[var(--ink)]">
         <DraftGridBackdrop />
         <AppStateProvider>
-          <SiteHeader />
+          <Suspense fallback={<header className="h-14 sm:h-16 w-full border-b border-[var(--border-hairline)]" />}>
+            <SiteHeader />
+          </Suspense>
           <PubPdfQuickBar />
           <main className="flex-1 min-w-0">{children}</main>
           <SiteFooter />
           <OfflineIndicator />
+          <TvDpadNavigator />
         </AppStateProvider>
       </body>
     </html>

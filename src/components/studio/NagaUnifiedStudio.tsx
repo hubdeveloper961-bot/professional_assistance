@@ -48,53 +48,88 @@ function tabFromWorkspace(ws?: StudioWorkspaceId): UnifiedStudioTab {
   return "craft";
 }
 
+function normalizeDiagramParam(raw: string | null | undefined): DiagramTypeId | undefined {
+  if (!raw) return undefined;
+  const clean = raw.trim().toLowerCase().replace(/_/g, "-");
+  if (clean === "use-case" || clean === "usecase") return "usecase";
+  if (VALID_DIAGRAM_HASHES.includes(clean as DiagramTypeId)) return clean as DiagramTypeId;
+  return undefined;
+}
+
 export function NagaUnifiedStudio({
   onNotify = () => {},
   initialTab,
   initialWorkspace,
+  initialDiagramType,
 }: {
   onNotify?: (msg: string, kind?: "info" | "success" | "error") => void;
   initialTab?: UnifiedStudioTab;
   initialWorkspace?: StudioWorkspaceId;
+  initialDiagramType?: DiagramTypeId;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const tabParam = searchParams.get("tab") as UnifiedStudioTab | null;
+  const tabParam = searchParams.get("tab")?.toLowerCase() ?? null;
+  const presetParam = searchParams.get("preset")?.toLowerCase() ?? null;
+  const stencilParam = searchParams.get("stencil")?.toLowerCase() ?? null;
+
+  const diagramFromParams =
+    normalizeDiagramParam(tabParam) ??
+    normalizeDiagramParam(presetParam) ??
+    normalizeDiagramParam(stencilParam) ??
+    initialDiagramType;
 
   const resolvedStartTab: UnifiedStudioTab =
     tabParam === "frame" || tabParam === "craft" || tabParam === "wire" || tabParam === "diagram"
       ? tabParam
-      : initialTab ?? tabFromWorkspace(initialWorkspace);
+      : diagramFromParams
+        ? "diagram"
+        : initialTab ?? tabFromWorkspace(initialWorkspace);
 
   const [activeTab, setActiveTab] = useState<UnifiedStudioTab>(resolvedStartTab);
-  const [frameSubMode, setFrameSubMode] = useState<StudioWorkspaceId>(
-    initialWorkspace && ["frame", "poster", "flyer", "banner", "cards"].includes(initialWorkspace)
+  const [frameSubMode, setFrameSubMode] = useState<StudioWorkspaceId>(() => {
+    if (presetParam && ["frame", "poster", "flyer", "banner", "cards"].includes(presetParam)) {
+      return presetParam as StudioWorkspaceId;
+    }
+    return initialWorkspace && ["frame", "poster", "flyer", "banner", "cards"].includes(initialWorkspace)
       ? initialWorkspace
-      : "frame"
-  );
+      : "frame";
+  });
   const [studioMode, setStudioMode] = useState<"edit" | "prototype">("edit");
   const [protoOpenSignal, setProtoOpenSignal] = useState(0);
-  const [diagramInitType, setDiagramInitType] = useState<DiagramTypeId | undefined>(undefined);
+  const [diagramInitType, setDiagramInitType] = useState<DiagramTypeId | undefined>(diagramFromParams);
 
-  // Sync deep-link ?tab=... and #hash on mount / navigation
+  // Live URL-to-state sync for ?tab=, ?preset=, ?stencil=, and #hash
   useEffect(() => {
     const sync = () => {
       const hash = window.location.hash.replace(/^#/, "").toLowerCase();
+      const paramDiag =
+        normalizeDiagramParam(tabParam) ??
+        normalizeDiagramParam(presetParam) ??
+        normalizeDiagramParam(stencilParam) ??
+        normalizeDiagramParam(hash);
+
       if (tabParam === "frame" || tabParam === "craft" || tabParam === "wire" || tabParam === "diagram") {
         setActiveTab(tabParam);
-        if (tabParam === "frame" && ["frame", "poster", "flyer", "banner", "cards"].includes(hash)) {
-          setFrameSubMode(hash as StudioWorkspaceId);
+        if (tabParam === "frame") {
+          const sub =
+            presetParam && ["frame", "poster", "flyer", "banner", "cards"].includes(presetParam)
+              ? presetParam
+              : ["frame", "poster", "flyer", "banner", "cards"].includes(hash)
+                ? hash
+                : undefined;
+          if (sub) setFrameSubMode(sub as StudioWorkspaceId);
         }
-        if (tabParam === "diagram" && VALID_DIAGRAM_HASHES.includes(hash as DiagramTypeId)) {
-          setDiagramInitType(hash as DiagramTypeId);
+        if (tabParam === "diagram" && paramDiag) {
+          setDiagramInitType(paramDiag);
         }
         return;
       }
-      if (hash === "diagram" || VALID_DIAGRAM_HASHES.includes(hash as DiagramTypeId)) {
+
+      if (paramDiag || hash === "diagram" || initialTab === "diagram") {
         setActiveTab("diagram");
-        if (VALID_DIAGRAM_HASHES.includes(hash as DiagramTypeId)) {
-          setDiagramInitType(hash as DiagramTypeId);
-        }
+        if (paramDiag) setDiagramInitType(paramDiag);
+        else if (initialDiagramType) setDiagramInitType(initialDiagramType);
       } else if (hash === "wire" || hash === "prototype") {
         setActiveTab("wire");
       } else if (hash === "craft") {
@@ -106,11 +141,13 @@ export function NagaUnifiedStudio({
     };
     const raf = window.requestAnimationFrame(sync);
     window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
     return () => {
       window.cancelAnimationFrame(raf);
       window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
     };
-  }, [tabParam]);
+  }, [tabParam, presetParam, stencilParam, initialTab, initialDiagramType]);
 
   const handleSelectTab = (next: UnifiedStudioTab) => {
     setActiveTab(next);

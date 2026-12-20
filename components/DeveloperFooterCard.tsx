@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useCallback, useState } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -9,8 +8,9 @@ import {
   Mail,
   MessageCircle,
   Phone,
-  X,
+  ZoomIn,
 } from "lucide-react";
+import { CeoSpotlightModal } from "@/src/components/ceo/CeoSpotlightModal";
 
 import {
   DEVELOPER_LINKEDIN_URL,
@@ -41,8 +41,6 @@ interface DeveloperFooterCardProps {
   t: Translations;
 }
 
-const MODAL_EASE = [0.16, 1, 0.3, 1] as const;
-
 /**
  * Locked Developer Footer & Contact Card.
  * The portrait asset, name, and primary contacts are statically bundled in lib/brand.ts.
@@ -53,22 +51,6 @@ export function DeveloperFooterCard({ t }: DeveloperFooterCardProps) {
   const [portraitOpen, setPortraitOpen] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
-
-  useEffect(() => {
-    if (!portraitOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setPortraitOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [portraitOpen]);
 
   const handleCopyEmail = useCallback(async () => {
     try {
@@ -124,12 +106,19 @@ export function DeveloperFooterCard({ t }: DeveloperFooterCardProps) {
           <div className="flex items-center gap-4 min-w-0">
             <button
               type="button"
+              data-nf-focusable="true"
               onClick={() => setPortraitOpen(true)}
               aria-label={copy.viewPortrait}
               title={copy.viewPortrait}
-              className="group relative shrink-0 rounded-full p-0.5 ring-1 ring-[var(--border-strong)] transition-transform duration-200 ease-out hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
+              className="group relative shrink-0 overflow-hidden rounded-full p-0.5 ring-1 ring-[var(--border-strong)] transition-transform duration-200 ease-out hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)] cursor-zoom-in"
             >
               {renderAvatarImage("h-16 w-16 sm:h-[72px] sm:w-[72px]", "rounded-full")}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0.5 flex items-center justify-center rounded-full bg-black/40 opacity-0 transition-opacity group-hover:opacity-100"
+              >
+                <ZoomIn className="h-4 w-4 text-white" />
+              </span>
             </button>
 
             <div className="min-w-0">
@@ -231,55 +220,8 @@ export function DeveloperFooterCard({ t }: DeveloperFooterCardProps) {
         </div>
       </div>
 
-      {/* Portrait Preview Modal */}
-      <AnimatePresence>
-        {portraitOpen && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 print:hidden"
-            role="dialog"
-            aria-modal="true"
-            aria-label={copy.portraitAlt}
-          >
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.18, ease: MODAL_EASE }}
-              onClick={() => setPortraitOpen(false)}
-              className="absolute inset-0 bg-black/60 backdrop-blur-xs"
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ duration: 0.2, ease: MODAL_EASE }}
-              className="relative z-10 w-full max-w-sm overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] shadow-2xl"
-            >
-              <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
-                <div className="min-w-0">
-                  <p className="font-display text-sm font-semibold text-[var(--ink)] truncate">
-                    {LOCKED_DEVELOPER_NAME}
-                  </p>
-                  <p className="text-xs text-[var(--ink-muted)] truncate">{copy.attribution}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPortraitOpen(false)}
-                  aria-label={copy.closePortrait}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-              <div className="p-4">
-                <div className="overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]">
-                  {renderAvatarImage("aspect-square w-full", "block")}
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {/* Interactive Zoomable CEO Lightbox Modal */}
+      <CeoSpotlightModal open={portraitOpen} onClose={() => setPortraitOpen(false)} />
     </>
   );
 }

@@ -14,6 +14,8 @@ import { useAppState } from "./AppStateProvider";
 import { StudioIcon } from "./StudioIcon";
 import { CeoSpotlight101 } from "./CeoSpotlight101";
 import { TypewriterHeadline } from "./TypewriterHeadline";
+import { searchNagaFile } from "@/src/lib/navigation/searchTools";
+import { getToolHref } from "@/src/lib/navigation/toolRoutes";
 
 export function HomePortal() {
   const { locale, t, isFavorite, toggleFavorite } = useAppState();
@@ -21,47 +23,10 @@ export function HomePortal() {
 
   const totalCount = useMemo(() => getTotalToolCount(), []);
 
-  const searchResults = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    const studioMatches = STUDIOS.filter(
-      (s) =>
-        s.title.toLowerCase().includes(q) ||
-        t.studios[s.slug].title.toLowerCase().includes(q) ||
-        s.shortDesc.toLowerCase().includes(q) ||
-        s.keywords.some((k) => k.includes(q))
-    ).map((s) => ({
-      type: "studio" as const,
-      id: `studio-${s.slug}`,
-      studio: s.slug,
-      title: t.studios[s.slug].title,
-      description: t.studios[s.slug].short,
-      href: `/studio/${s.slug}`,
-    }));
-
-    const toolMatches = TOOL_REGISTRY.filter((item) => {
-      const loc = getLocalizedTool(item, locale);
-      return (
-        item.title.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q) ||
-        loc.title.toLowerCase().includes(q) ||
-        loc.description.toLowerCase().includes(q) ||
-        item.keywords.some((k) => k.includes(q))
-      );
-    }).map((item) => {
-      const loc = getLocalizedTool(item, locale);
-      return {
-        type: "tool" as const,
-        id: item.id,
-        studio: item.studio,
-        title: loc.title,
-        description: loc.description,
-        href: item.href,
-      };
-    });
-
-    return [...studioMatches, ...toolMatches].slice(0, 12);
-  }, [query, t.studios, locale]);
+  const searchResults = useMemo(
+    () => searchNagaFile(query, locale, t.studios, 12),
+    [query, t.studios, locale]
+  );
 
   const popularTools = useMemo(
     () =>
@@ -175,7 +140,7 @@ export function HomePortal() {
               return (
                 <Link
                   key={item.id}
-                  href={item.href}
+                  href={getToolHref(item)}
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface)]/95 px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink)] whitespace-nowrap shrink-0"
                 >
                   <StudioIcon slug={item.studio} className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
@@ -202,14 +167,14 @@ export function HomePortal() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs nf-watch-stack">
             {[
-              { label: "CV & Resume Builder", href: "/studio/docs#cv" },
-              { label: "Official Letters (12)", href: "/studio/docs#letters" },
-              { label: "Citations & References", href: "/studio/education#citations" },
-              { label: "Teacher Exam Builder", href: "/studio/education#exam" },
-              { label: "Book Authoring Studio", href: "/studio/education#book" },
-              { label: "NagaDiagram Studio", href: "/studio/design?tab=diagram" },
+              { label: "CV & Resume Builder", href: "/studio/docs?tab=cv" },
+              { label: "Official Letters (12)", href: "/studio/docs?tab=letters" },
+              { label: "Citations & References", href: "/studio/education?tab=citations" },
+              { label: "Teacher Exam Builder", href: "/studio/education?tab=exam" },
+              { label: "Book Authoring Studio", href: "/studio/education?tab=book" },
+              { label: "NagaDiagram Studio", href: "/studio/diagrams?tab=flowchart" },
               { label: "NagaWire Prototype", href: "/studio/design?tab=wire" },
-              { label: "Offline OCR Scanner", href: "/studio/docs#ocr" },
+              { label: "Offline OCR Scanner", href: "/studio/docs?tab=ocr" },
             ].map((item) => (
               <Link
                 key={item.href}
@@ -240,8 +205,8 @@ export function HomePortal() {
               { label: "Compress PDF (KB)", href: "/studio/pdf#pdf-suite/compress-pdf" },
               { label: "Merge & Split PDF", href: "/studio/pdf#pdf-suite/merge-pdf" },
               { label: "PDF ↔ PUB Transfer", href: "/studio/pdf?mode=pub-to-pdf#pub-transfer" },
-              { label: "Cards & Certificates", href: "/studio/design?tab=frame#cards" },
-              { label: "Poster & Flyer Studio", href: "/studio/design?tab=frame#poster" },
+              { label: "Cards & Certificates", href: "/studio/design?tab=frame&preset=cards" },
+              { label: "Poster & Flyer Studio", href: "/studio/design?tab=frame&preset=poster" },
             ].map((item) => (
               <Link
                 key={item.href}
@@ -256,10 +221,7 @@ export function HomePortal() {
         </div>
       </section>
 
-      {/* Prominent CEO & Founder Spotlight + 101 Instant-Searchable Facts */}
-      <CeoSpotlight101 variant="home" />
-
-      {/* 13 Studios Directory Grid */}
+      {/* 13 Studios Directory Grid (Rendered ABOVE CEO / Developer Spotlight) */}
       <section className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div className="space-y-1">
@@ -320,6 +282,9 @@ export function HomePortal() {
           })}
         </div>
       </section>
+
+      {/* Prominent CEO & Founder Spotlight + 101 Instant-Searchable Facts (Below 13 Studios) */}
+      <CeoSpotlight101 variant="home" />
 
       {/* Quiet Local-First Promise Strip */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-[var(--border-hairline)] pt-8 sm:pt-10">

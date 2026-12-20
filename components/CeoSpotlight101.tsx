@@ -12,6 +12,7 @@ import {
   MessageCircle,
   Search,
   X,
+  ZoomIn,
 } from "lucide-react";
 import { DEVELOPER } from "@/src/config/developer";
 import {
@@ -19,6 +20,7 @@ import {
   CEO_FACT_CATEGORIES,
   type CeoFactCategory,
 } from "@/src/data/ceoFacts101";
+import { CeoSpotlightModal } from "@/src/components/ceo/CeoSpotlightModal";
 import { useAppState } from "./AppStateProvider";
 
 function LinkedInIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
@@ -41,6 +43,7 @@ export function CeoSpotlight101({ variant = "home" }: { variant?: "home" | "full
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<"all" | CeoFactCategory>("all");
+  const [modalOpen, setModalOpen] = useState(false);
 
   const handleCopyEmail = async () => {
     try {
@@ -102,8 +105,14 @@ export function CeoSpotlight101({ variant = "home" }: { variant?: "home" | "full
     >
       {/* Executive CEO Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[var(--border-hairline)]">
-        <div className="flex flex-col sm:flex-row items-center sm:items-start lg:items-center gap-4 min-w-0 text-center sm:text-start">
-          <div className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-full border border-[var(--border-strong)] bg-[var(--surface-subtle)] flex items-center justify-center">
+        <button
+          type="button"
+          data-nf-focusable="true"
+          onClick={() => setModalOpen(true)}
+          aria-label={`Open full profile and zoomable portrait for ${DEVELOPER.name}`}
+          className="group flex flex-col sm:flex-row items-center sm:items-start lg:items-center gap-4 min-w-0 text-center sm:text-start rounded-xl p-1.5 -m-1.5 transition-colors hover:bg-[var(--surface-subtle)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] cursor-zoom-in"
+        >
+          <span className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-full border border-[var(--border-strong)] bg-[var(--surface-subtle)] flex items-center justify-center ring-0 transition-all group-hover:ring-2 group-hover:ring-[var(--ink)]/25">
             {imgFailed ? (
               <span className="font-display text-lg font-semibold text-[var(--ink)] select-none">
                 {DEVELOPER.initials}
@@ -117,27 +126,39 @@ export function CeoSpotlight101({ variant = "home" }: { variant?: "home" | "full
                 height={80}
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
-                className="h-full w-full object-cover object-top"
+                className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
               />
             )}
-          </div>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100"
+            >
+              <ZoomIn className="h-4 w-4 text-white" />
+            </span>
+          </span>
 
-          <div className="min-w-0 space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+          <span className="min-w-0 space-y-1 block">
+            <span className="block text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
               {t.ceo.eyebrow}
-            </p>
-            <h2 className="font-display text-lg sm:text-2xl font-semibold tracking-tight text-[var(--ink)]">
+            </span>
+            <span className="block font-display text-lg sm:text-2xl font-semibold tracking-tight text-[var(--ink)] group-hover:underline underline-offset-4 decoration-[var(--border-strong)]">
               {DEVELOPER.name}
-            </h2>
-            <p className="text-xs sm:text-sm font-medium text-[var(--ink-secondary)]">
+            </span>
+            <span className="block text-xs sm:text-sm font-medium text-[var(--ink-secondary)]">
               {t.developer.sectionLabel}
-            </p>
-            <p className="inline-flex items-center justify-center sm:justify-start gap-1 text-xs text-[var(--ink-muted)]">
-              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t.developer.location}</span>
-            </p>
-          </div>
-        </div>
+            </span>
+            <span className="inline-flex items-center justify-center sm:justify-start gap-2 text-xs text-[var(--ink-muted)]">
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{t.developer.location}</span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-secondary)]">
+                <ZoomIn className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>Expand</span>
+              </span>
+            </span>
+          </span>
+        </button>
 
         {/* Direct CEO Contact Controls */}
         <div className="flex flex-wrap items-center justify-center lg:justify-end gap-2 shrink-0">
@@ -333,6 +354,7 @@ export function CeoSpotlight101({ variant = "home" }: { variant?: "home" | "full
           </Link>
         </div>
       )}
+      <CeoSpotlightModal open={modalOpen} onClose={() => setModalOpen(false)} />
     </section>
   );
 }

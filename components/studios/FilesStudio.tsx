@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import JSZip from "jszip";
 import SparkMD5 from "spark-md5";
 import { Download, FileArchive, FolderTree, Hash, Scissors, Trash2 } from "lucide-react";
 
-type FileTab = "zip" | "tar" | "rename" | "split" | "hash" | "analyze";
+export type FileTab = "zip" | "tar" | "rename" | "split" | "hash" | "analyze";
 
 function downloadBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -44,8 +44,20 @@ function parseTarBuffer(buffer: ArrayBuffer): Array<{ name: string; size: number
   return entries;
 }
 
-export function FilesStudio() {
-  const [tab, setTab] = useState<FileTab>("zip");
+export function FilesStudio({ initialTab }: { initialTab?: FileTab } = {}) {
+  const [tab, setTab] = useState<FileTab>(initialTab ?? "zip");
+
+  useEffect(() => {
+    if (initialTab) {
+      const raf = window.requestAnimationFrame(() => setTab(initialTab));
+      return () => window.cancelAnimationFrame(raf);
+    }
+    const h = window.location.hash.replace(/^#/, "");
+    if (["zip", "tar", "rename", "split", "hash", "analyze"].includes(h)) {
+      const raf = window.requestAnimationFrame(() => setTab(h as FileTab));
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [initialTab]);
 
   // ZIP state
   const [zipFiles, setZipFiles] = useState<File[]>([]);
