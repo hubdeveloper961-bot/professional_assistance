@@ -400,8 +400,8 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
         <div className="space-y-5">
           <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-3">
             {[
-              { id: "studio", label: "Naga Design Studio (Layers + Figma + Prototype)" },
-              { id: "canvas", label: "Quick Fabric Canvas" },
+              { id: "studio", label: "NagaFrame · NagaCraft · NagaWire" },
+              { id: "canvas", label: "Quick Vector Canvas" },
               { id: "quick", label: "Meme, Sticker & WA Tools" },
             ].map((item) => (
               <button

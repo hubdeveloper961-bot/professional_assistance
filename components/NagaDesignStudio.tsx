@@ -79,7 +79,8 @@ import {
   type DevicePresetId,
 } from "@/src/data/devicePresets";
 import { PrototypeDeviceStage } from "./PrototypeDeviceStage";
-import { PrototypeFlowCanvas } from "./PrototypeFlowCanvas";
+import { PrototypeFlowCanvas, type WireConnection } from "./PrototypeFlowCanvas";
+import { TRANSITION_LABELS, TransitionPreviewBox } from "./TransitionPreviewBox";
 
 interface BrandKit {
   name: string;
@@ -101,7 +102,7 @@ const DEFAULT_BRAND_KIT: BrandKit = {
 
 const BRAND_KIT_STORAGE_KEY = "nagafile-brand-kit-v1";
 
-type WorkspaceMode = "design" | "prototype" | "inspect";
+type WorkspaceMode = "print" | "frame" | "craft" | "wire";
 type PrintPaperId = "a4" | "4r" | "5r" | "6r";
 
 const PRINT_PAPERS: Record<PrintPaperId, { label: string; w: number; h: number }> = {
@@ -137,7 +138,9 @@ export function NagaDesignStudio({
   const [undoStack, setUndoStack] = useState<DesignProject[]>([]);
   const [redoStack, setRedoStack] = useState<DesignProject[]>([]);
 
-  const [mode, setMode] = useState<WorkspaceMode>("design");
+  const [mode, setMode] = useState<WorkspaceMode>("craft");
+  const [showInspect, setShowInspect] = useState(false);
+  const [selectedWireKey, setSelectedWireKey] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<DesignToolId>("move");
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [zoom, setZoom] = useState<number>(0.6);
@@ -159,7 +162,7 @@ export function NagaDesignStudio({
   const [devicePresetId, setDevicePresetId] = useState<DevicePresetId>("iphone-16-pro");
   const [deviceOrientation, setDeviceOrientation] = useState<DeviceOrientation>("portrait");
 
-  // Canva-style Brand Kit (persisted locally in localStorage) & left panel sub-tab
+  // Local Brand Kit (persisted locally in localStorage) & left panel sub-tab
   const [leftTab, setLeftTab] = useState<"layers" | "stickers" | "brand" | "resize">("layers");
   const [brandKit, setBrandKit] = useState<BrandKit>(DEFAULT_BRAND_KIT);
   const [newBrandColor, setNewBrandColor] = useState("#2563eb");
@@ -551,7 +554,7 @@ export function NagaDesignStudio({
   }, [activeFrame.height, activeFrame.layers.length, activeFrame.width, selectedLayer, updateActiveFrame]);
 
   const handleCanvasPointerDown = async (e: React.PointerEvent<HTMLDivElement>) => {
-    if (mode !== "design") return;
+    if (mode === "wire") return;
     const pt = toFrameCoords(e);
 
     // Eyedropper samples real rendered pixel
@@ -689,7 +692,7 @@ export function NagaDesignStudio({
   };
 
   const handleLayerPointerDown = (e: React.PointerEvent, layer: DesignLayer, handle: "move" | "resize") => {
-    if (mode !== "design" || activeTool !== "move" || layer.locked) return;
+    if (mode === "wire" || activeTool !== "move" || layer.locked) return;
     e.stopPropagation();
     const pt = toFrameCoords(e);
     setSelectedLayerId(layer.id);
@@ -876,7 +879,7 @@ export function NagaDesignStudio({
 
   const exportPrototypeJson = () => {
     const payload = {
-      type: "nagafile-prototype-embed",
+      type: "nagawire-flow-spec",
       version: "1.0",
       projectName: project.name,
       devicePresetId,
@@ -890,10 +893,63 @@ export function NagaDesignStudio({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.prototype.json`;
+    a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.nagawire.json`;
     a.click();
     URL.revokeObjectURL(url);
-    onNotify("Exported & copied interactive Prototype Share JSON.", "success");
+    onNotify("Exported & copied .nagawire.json flow spec.", "success");
+  };
+
+  const exportStandaloneHtmlSnapshot = () => {
+    const safeData = JSON.stringify({
+      name: project.name,
+      devicePresetId,
+      deviceOrientation,
+      startFrameId: projectFlows[0]?.startFrameId ?? activeFrame.id,
+      frames: project.frames,
+    }).replace(/</g, "\\u003c");
+    const html = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>${project.name} — NagaWire Snapshot</title>
+<style>
+body{margin:0;background:#0f172a;color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:16px;box-sizing:border-box}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;font-size:13px}
+button{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:8px;padding:6px 12px;cursor:pointer}
+.stage{position:relative;overflow:hidden;border-radius:18px;border:10px solid #18181b;box-shadow:0 24px 60px rgba(0,0,0,.55);transition:all .32s ease}
+</style></head>
+<body>
+<div class="bar"><strong id="ttl"></strong><button id="backBtn" style="display:none">← Back</button><button id="rstBtn">Restart</button></div>
+<div id="stage" class="stage"></div>
+<script>
+const D=${safeData};let cur=D.startFrameId;const hist=[];
+const esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function draw(){const f=D.frames.find(x=>x.id===cur)||D.frames[0];if(!f)return;
+document.getElementById("ttl").textContent=f.name+" ("+D.devicePresetId+")";
+document.getElementById("backBtn").style.display=hist.length?"inline-block":"none";
+const s=document.getElementById("stage");const scale=Math.min(1,520/f.height,(innerWidth-48)/f.width);
+s.style.width=Math.round(f.width*scale)+"px";s.style.height=Math.round(f.height*scale)+"px";
+s.style.background=f.bgGradient?"linear-gradient("+f.bgGradient.angle+"deg,"+f.bgGradient.from+","+f.bgGradient.to+")":f.background;
+s.innerHTML='<div style="position:relative;width:'+f.width+'px;height:'+f.height+'px;transform:scale('+scale+');transform-origin:top left">'+
+f.layers.filter(l=>l.visible).sort((a,b)=>a.zIndex-b.zIndex).map(l=>{
+const p=l.prototype;const click=p?' data-t="'+esc(p.targetFrameId)+'" data-tr="'+esc(p.trigger)+'" style="cursor:pointer;':' style="';
+const bg=(l.kind==="rect"||l.kind==="circle"||l.kind==="line")?l.fill:"transparent";
+const inner=l.kind==="text"?esc(l.text):((l.kind==="image"||l.kind==="raster")&&l.imageDataUrl?'<img src="'+l.imageDataUrl+'" style="width:100%;height:100%;object-fit:cover"/>':'');
+return '<div'+click+'position:absolute;left:'+l.x+'px;top:'+l.y+'px;width:'+l.w+'px;height:'+l.h+'px;opacity:'+l.opacity+';background:'+bg+';color:'+l.fill+';font-size:'+(l.fontSize||24)+'px;font-weight:'+(l.fontWeight||600)+';text-align:'+(l.textAlign||"left")+';white-space:pre-wrap;border-radius:'+(l.kind==="circle"?"9999px":l.radius+"px")+'">'+inner+'</div>';
+}).join("")+'</div>';
+s.querySelectorAll("[data-t]").forEach(el=>{el.onclick=()=>{const tr=el.getAttribute("data-tr");if(tr==="back"&&hist.length){cur=hist.pop();}else{hist.push(cur);cur=el.getAttribute("data-t");}draw();};});
+}
+document.getElementById("backBtn").onclick=()=>{if(hist.length){cur=hist.pop();draw();}};
+document.getElementById("rstBtn").onclick=()=>{hist.length=0;cur=D.startFrameId;draw();};
+draw();
+</script></body></html>`;
+    const blob = new Blob([html], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-nagawire-snapshot.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify("Downloaded standalone offline HTML flow snapshot.", "success");
   };
 
   // Explicit hardware preset lookup (never falls back to Desktop)
@@ -979,7 +1035,27 @@ export function NagaDesignStudio({
             }
       ),
     }));
-    onNotify("Connected prototype wire between screens.", "success");
+    setSelectedWireKey(`${sourceFrameId}::${sourceLayerId}`);
+    onNotify("Connected NagaWire arrow between screens.", "success");
+  };
+
+  const handleAutoArrangeFlow = (positions: Record<string, { x: number; y: number }>) => {
+    commit((prev) => ({
+      ...prev,
+      frames: prev.frames.map((f) =>
+        positions[f.id] ? { ...f, flowX: positions[f.id].x, flowY: positions[f.id].y } : f
+      ),
+    }));
+  };
+
+  const handleSelectWire = (wire: WireConnection | null) => {
+    if (!wire) {
+      setSelectedWireKey(null);
+      return;
+    }
+    setSelectedWireKey(wire.key);
+    commit((prev) => ({ ...prev, activeFrameId: wire.sourceFrameId }), false);
+    setSelectedLayerId(wire.sourceLayerId);
   };
 
   const handleUpdateWire = (
@@ -1151,29 +1227,40 @@ export function NagaDesignStudio({
 
   return (
     <div className="space-y-4">
-      {/* 3-Step Flow & Mode Bar */}
+      {/* 3-Step Flow & Strict Mode Separation Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-4 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--ink-secondary)]">
-          <span><strong className="text-[var(--ink)]">1.</strong> Pick Grid Template</span>
+          <span><strong className="text-[var(--ink)]">1.</strong> Pick Mode & Template</span>
           <span className="text-[var(--ink-muted)]">·</span>
-          <span><strong className="text-[var(--ink)]">2.</strong> Edit Layers & Auto-Layout</span>
+          <span><strong className="text-[var(--ink)]">2.</strong> Edit / Wire</span>
           <span className="text-[var(--ink-muted)]">·</span>
-          <span><strong className="text-[var(--ink)]">3.</strong> Prototype & Export</span>
+          <span><strong className="text-[var(--ink)]">3.</strong> Preview & Export</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {(["design", "prototype", "inspect"] as WorkspaceMode[]).map((m) => (
+          {(
+            [
+              { id: "print", label: "Print & Promo" },
+              { id: "frame", label: "NagaFrame" },
+              { id: "craft", label: "NagaCraft" },
+              { id: "wire", label: "NagaWire" },
+            ] as Array<{ id: WorkspaceMode; label: string }>
+          ).map((m) => (
             <button
-              key={m}
+              key={m.id}
               type="button"
-              onClick={() => setMode(m)}
-              className={`min-h-8 rounded-lg border px-3 text-xs font-semibold capitalize ${
-                mode === m
+              onClick={() => {
+                setMode(m.id);
+                if (m.id === "frame" && leftTab === "layers") setLeftTab("resize");
+                if (m.id === "craft" && leftTab !== "layers") setLeftTab("layers");
+              }}
+              className={`min-h-8 rounded-lg border px-3 text-xs font-semibold whitespace-nowrap ${
+                mode === m.id
                   ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
                   : "border-[var(--border-hairline)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
               }`}
             >
-              {m === "inspect" ? "Dev Inspect" : m}
+              {m.label}
             </button>
           ))}
           <button
@@ -1262,14 +1349,51 @@ export function NagaDesignStudio({
         </div>
       </div>
 
-      {/* Main 3-Pane Photoshop + Figma Workspace */}
+      {/* Main Separated 3-Pane Studio Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* LEFT PANE: Tool Rail, Layer Stack, Design Tokens */}
+        {/* LEFT PANE: Tool Rail (NagaCraft / Print), Brand/Resize (NagaFrame), Layers */}
         <div className="xl:col-span-3 space-y-3">
-          {/* Photoshop + Figma Tool Rail */}
+          {/* Mode-Specific Left Card (Zero Mixing) */}
+          {mode === "print" && (
+            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2 text-xs">
+              <h3 className="font-semibold text-[var(--ink)]">Print & Promo Presets</h3>
+              <p className="text-[11px] text-[var(--ink-secondary)]">
+                Grid-locked flyers, banners, posters, cards & certificates. Pick a template above, click text to edit, and export PDF or Print Sheet.
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {(["poster", "flyer", "banner", "business-card", "id-card", "certificate", "invitation"] as TemplatePresetId[]).map((pid) => (
+                  <button
+                    key={pid}
+                    type="button"
+                    onClick={() => loadTemplate(pid)}
+                    className={`rounded border px-2 py-1 text-[10px] font-medium capitalize ${
+                      project.presetId === pid
+                        ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                        : "border-[var(--border-hairline)] text-[var(--ink-secondary)]"
+                    }`}
+                  >
+                    {pid.replace("-", " ")}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {mode === "wire" && (
+            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-1.5 text-xs">
+              <h3 className="font-semibold text-[var(--ink)]">NagaWire Quick Guide</h3>
+              <p className="text-[11px] text-[var(--ink-secondary)]">
+                1. Drag the blue edge handle from one screen to another.<br />
+                2. Click any wire to preview its motion before playing.<br />
+                3. Pick an exact iPhone, Android, Tablet, Watch, or Desktop shell on the right.
+              </p>
+            </div>
+          )}
+
+          {(mode === "craft" || mode === "frame") && (
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2.5 text-xs">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-[var(--ink)]">Tools</h3>
+              <h3 className="font-semibold text-[var(--ink)]">{mode === "craft" ? "NagaCraft Tools" : "NagaFrame Tools"}</h3>
               <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-[var(--border-hairline)] px-2 py-0.5 text-[11px] hover:border-[var(--border-strong)]">
                 <ImagePlus className="h-3 w-3" /> Image
                 <input type="file" accept="image/*" className="sr-only" onChange={(e) => { handleUploadImageLayer(e.target.files?.[0]); e.target.value = ""; }} />
@@ -1311,8 +1435,9 @@ export function NagaDesignStudio({
               </p>
             )}
           </div>
+          )}
 
-          {/* Tabbed Canva Speed Panel: Layers / Stickers / Brand Kit / Magic Resize */}
+          {/* Tabbed Workspace Panel: Layers / Stickers / Brand Kit / Magic Resize */}
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2.5 text-xs">
             <div className="grid grid-cols-4 gap-1 rounded-lg bg-[var(--surface-subtle)] p-1 text-[10px] font-semibold">
               {(
@@ -1650,7 +1775,7 @@ export function NagaDesignStudio({
                                 transform: l.rotation ? `rotate(${l.rotation}deg)` : undefined,
                                 filter: filterStr,
                                 boxShadow: l.shadow ? "0 12px 30px rgba(15,23,42,0.28)" : undefined,
-                                outline: isSel ? "2px solid #0ea5e9" : mode === "prototype" && l.prototype ? "2px dashed #10b981" : undefined,
+                                outline: isSel ? "2px solid #0ea5e9" : mode === "wire" && l.prototype ? "2px dashed #10b981" : undefined,
                                 overflow: l.clipMask ? "hidden" : "visible",
                                 borderRadius: l.kind === "circle" ? "9999px" : l.radius,
                                 background:
@@ -1694,14 +1819,14 @@ export function NagaDesignStudio({
                                   style={{ width: "100%", height: "100%", objectFit: l.kind === "image" ? "cover" : "fill", pointerEvents: "none" }}
                                 />
                               )}
-                              {/* Prototype Flow Tag */}
-                              {mode === "prototype" && l.prototype?.targetFrameId && (
+                              {/* NagaWire Flow Tag */}
+                              {mode === "wire" && l.prototype?.targetFrameId && (
                                 <div className="pointer-events-none absolute -top-6 right-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[11px] font-bold text-white whitespace-nowrap">
                                   → {project.frames.find((f) => f.id === l.prototype?.targetFrameId)?.name ?? "Frame"}
                                 </div>
                               )}
                               {/* Corner Resize Handle */}
-                              {isSel && !l.locked && mode === "design" && (
+                              {isSel && !l.locked && mode !== "wire" && (
                                 <div
                                   onPointerDown={(e) => handleLayerPointerDown(e, l, "resize")}
                                   style={{
@@ -1722,7 +1847,7 @@ export function NagaDesignStudio({
                         })}
 
                       {/* Spacing Measurement Readout */}
-                      {selectedLayer && mode !== "prototype" && (
+                      {selectedLayer && mode !== "wire" && (
                         <div
                           className="pointer-events-none absolute rounded bg-sky-600 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white whitespace-nowrap"
                           style={{ left: Math.max(0, selectedLayer.x), top: Math.max(0, selectedLayer.y - 26), zIndex: 999 }}
@@ -1758,13 +1883,14 @@ export function NagaDesignStudio({
             </div>
           </div>
 
-          {/* Interactive Figma Page-to-Page Flow Canvas (visible in Prototype Mode) */}
-          {mode === "prototype" && (
+          {/* Dedicated NagaWire Pointer-Captured Flow Canvas (NagaWire mode only) */}
+          {mode === "wire" && (
             <PrototypeFlowCanvas
               frames={project.frames}
               activeFrameId={activeFrame.id}
               flows={projectFlows}
-              selectedLayerId={selectedLayerId}
+              selectedWireKey={selectedWireKey}
+              onSelectWire={handleSelectWire}
               onSelectFrame={(id) => {
                 commit((prev) => ({ ...prev, activeFrameId: id }), false);
                 setSelectedLayerId(null);
@@ -1772,10 +1898,12 @@ export function NagaDesignStudio({
               onCreateWire={handleCreateWire}
               onUpdateWire={handleUpdateWire}
               onDeleteWire={handleDeleteWire}
+              onAutoArrange={handleAutoArrangeFlow}
               onAddFlow={handleAddFlow}
               onRenameFlow={handleRenameFlow}
               onDeleteFlow={handleDeleteFlow}
               onPlayFlow={(flow) => startPrototypePlayer(flow.startFrameId, flow.id)}
+              onNotify={onNotify}
             />
           )}
 
@@ -1795,8 +1923,11 @@ export function NagaDesignStudio({
                 ))}
               </select>
               <button type="button" onClick={() => void exportPrintSheet()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 font-medium"><Printer className="h-3.5 w-3.5" /> Print Sheet</button>
-              <button type="button" onClick={exportPrototypeJson} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-sky-500/50 bg-sky-500/10 px-2 text-[11px] font-medium text-sky-700 dark:text-sky-300" title="Export interactive prototype embed JSON">
-                Proto JSON
+              <button type="button" onClick={exportPrototypeJson} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-sky-500/50 bg-sky-500/10 px-2 text-[11px] font-medium text-sky-700 dark:text-sky-300" title="Export .nagawire.json flow spec">
+                .nagawire.json
+              </button>
+              <button type="button" onClick={exportStandaloneHtmlSnapshot} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-2 text-[11px] font-medium text-emerald-700 dark:text-emerald-300" title="Download standalone interactive offline HTML snapshot">
+                HTML Snapshot
               </button>
               <button type="button" onClick={exportProjectJson} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]" title="Save local backup"><FileJson className="h-3.5 w-3.5" /> Save</button>
               <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]" title="Open local backup">
@@ -1809,10 +1940,10 @@ export function NagaDesignStudio({
 
         {/* RIGHT PANE: Context Inspector (Design / Prototype / Dev Inspect) */}
         <div className="xl:col-span-3 space-y-3 text-xs">
-          {/* PROTOTYPE PANEL */}
-          {mode === "prototype" && (
+          {/* NAGAWIRE INSPECTOR */}
+          {mode === "wire" && (
             <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-3">
-              <h3 className="font-semibold text-[var(--ink)]">Interactive Prototyping</h3>
+              <h3 className="font-semibold text-[var(--ink)]">NagaWire Flow Inspector</h3>
 
               <label className="block">
                 <span className="block mb-1 text-[var(--ink-secondary)]">Device Preset (Exact Shell)</span>
@@ -1916,13 +2047,9 @@ export function NagaDesignStudio({
                           onChange={(e) => updateSelectedLayer({ prototype: { ...selectedLayer.prototype!, transition: e.target.value as PrototypeTransition } })}
                           className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-xs"
                         >
-                          <option value="instant">Instant</option>
-                          <option value="dissolve">Dissolve</option>
-                          <option value="slide-left">Slide Left</option>
-                          <option value="slide-right">Slide Right</option>
-                          <option value="slide-up">Slide Up</option>
-                          <option value="push">Push</option>
-                          <option value="smart-animate">Smart Animate</option>
+                          {(Object.keys(TRANSITION_LABELS) as PrototypeTransition[]).map((tk) => (
+                            <option key={tk} value={tk}>{TRANSITION_LABELS[tk]}</option>
+                          ))}
                         </select>
                       </label>
                       <label className="block">
@@ -1937,11 +2064,22 @@ export function NagaDesignStudio({
                           className="w-full accent-[var(--ink)]"
                         />
                       </label>
+
+                      {/* Live Mini-Animation Preview Box before launching full Device Player */}
+                      <TransitionPreviewBox
+                        sourceName={activeFrame.name}
+                        targetName={
+                          project.frames.find((f) => f.id === selectedLayer.prototype?.targetFrameId)?.name ??
+                          "Previous Screen"
+                        }
+                        transition={selectedLayer.prototype.transition}
+                        durationMs={selectedLayer.prototype.durationMs}
+                      />
                     </>
                   )}
                 </div>
               ) : (
-                <p className="text-[var(--ink-muted)]">Select any layer or click <strong>+ Wire</strong> on a screen card to connect pages.</p>
+                <p className="text-[var(--ink-muted)]">Select any layer or drag a blue handle on the NagaWire Flow Canvas to connect screens.</p>
               )}
 
               <div className="border-t border-[var(--border-hairline)] pt-2">
@@ -1953,35 +2091,44 @@ export function NagaDesignStudio({
             </div>
           )}
 
-          {/* DEV INSPECT PANEL */}
-          {mode === "inspect" && (
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-3">
-              <h3 className="flex items-center gap-1.5 font-semibold text-[var(--ink)]"><Code2 className="h-3.5 w-3.5" /> Dev Inspect (Read-Only)</h3>
-              {inspectSnippets ? (
-                <>
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-[var(--ink-secondary)]">CSS</span>
-                      <button type="button" onClick={() => copySnippet("css", inspectSnippets.css)} className="text-[11px] underline">{copiedKey === "css" ? "Copied" : "Copy"}</button>
+          {/* DEV INSPECT TOGGLE & PANEL (Inside NagaCraft / NagaFrame) */}
+          {mode !== "wire" && (
+            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2">
+              <button
+                type="button"
+                onClick={() => setShowInspect((v) => !v)}
+                className="flex w-full items-center justify-between text-xs font-semibold text-[var(--ink)]"
+              >
+                <span className="inline-flex items-center gap-1.5"><Code2 className="h-3.5 w-3.5" /> Dev Inspect (CSS / Tailwind)</span>
+                <span className="text-[10px] text-[var(--ink-muted)]">{showInspect ? "Hide" : "Show"}</span>
+              </button>
+              {showInspect && (
+                inspectSnippets ? (
+                  <div className="space-y-2 pt-1">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-[var(--ink-secondary)]">CSS</span>
+                        <button type="button" onClick={() => copySnippet("css", inspectSnippets.css)} className="text-[11px] underline">{copiedKey === "css" ? "Copied" : "Copy"}</button>
+                      </div>
+                      <pre className="max-h-40 overflow-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2 font-mono text-[10px]">{inspectSnippets.css}</pre>
                     </div>
-                    <pre className="max-h-48 overflow-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2 font-mono text-[10px]">{inspectSnippets.css}</pre>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-[var(--ink-secondary)]">Tailwind Hints</span>
-                      <button type="button" onClick={() => copySnippet("tw", inspectSnippets.tailwind)} className="text-[11px] underline">{copiedKey === "tw" ? "Copied" : "Copy"}</button>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-[var(--ink-secondary)]">Tailwind Hints</span>
+                        <button type="button" onClick={() => copySnippet("tw", inspectSnippets.tailwind)} className="text-[11px] underline">{copiedKey === "tw" ? "Copied" : "Copy"}</button>
+                      </div>
+                      <pre className="overflow-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2 font-mono text-[10px]">{inspectSnippets.tailwind}</pre>
                     </div>
-                    <pre className="overflow-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2 font-mono text-[10px]">{inspectSnippets.tailwind}</pre>
                   </div>
-                </>
-              ) : (
-                <p className="text-[var(--ink-muted)]">Select a layer to inspect CSS, dimensions, and Tailwind tokens.</p>
+                ) : (
+                  <p className="text-[11px] text-[var(--ink-muted)]">Select a layer to inspect CSS & Tailwind tokens.</p>
+                )
               )}
             </div>
           )}
 
-          {/* DESIGN PANEL (Frame Auto-Layout + Selected Layer Photoshop & Figma Props) */}
-          {mode === "design" && (
+          {/* DESIGN PANEL (Print & Promo / NagaFrame / NagaCraft Props) */}
+          {mode !== "wire" && (
             <>
               {/* Frame Auto-Layout & Size */}
               <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2.5">
@@ -2147,7 +2294,7 @@ export function NagaDesignStudio({
                     </div>
                   )}
 
-                  {/* Photoshop Adjustments & Filters */}
+                  {/* NagaCraft Adjustments & Filters */}
                   <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-2">
                     <span className="font-semibold text-[var(--ink)]">Adjustments & Filters</span>
                     <div className="flex flex-wrap gap-1">

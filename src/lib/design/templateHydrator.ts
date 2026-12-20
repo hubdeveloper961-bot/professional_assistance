@@ -1,7 +1,7 @@
 /**
- * Grid-locked, normalized template & layout engine for NagaDesignStudio.
- * Pure client-side data model covering Photoshop-class layer/blend/filter state,
- * Figma-class frames/auto-layout/constraints/components, and multi-device prototyping.
+ * Grid-locked, normalized template & layout engine for NagaFrame, NagaCraft & NagaWire.
+ * Pure client-side data model covering layer/blend/filter state,
+ * frames/auto-layout/constraints/components, and multi-device flow prototyping.
  */
 
 import type { DevicePresetId } from "@/src/data/devicePresets";
@@ -167,6 +167,8 @@ export interface DesignFrame {
   bgGradient?: { from: string; to: string; angle: number };
   autoLayout: AutoLayoutConfig;
   layers: DesignLayer[];
+  flowX?: number;
+  flowY?: number;
 }
 
 export interface DesignTokens {
@@ -340,7 +342,7 @@ export function normalizeFrameLayers(frame: DesignFrame): DesignFrame {
   return { ...frame, layers };
 }
 
-/** Applies Figma-style Auto-Layout stack rules to unlocked visible layers inside a frame. */
+/** Applies NagaCraft Auto-Layout stack rules to unlocked visible layers inside a frame. */
 export function applyAutoLayout(frame: DesignFrame): DesignFrame {
   if (!frame.autoLayout.enabled) return frame;
   const { direction, gap, padding, align, sizing } = frame.autoLayout;
@@ -371,7 +373,7 @@ export function applyAutoLayout(frame: DesignFrame): DesignFrame {
   return { ...frame, layers: nextLayers };
 }
 
-/** Applies Figma-style constraints when resizing a frame. */
+/** Applies NagaCraft layout constraints when resizing a frame. */
 export function resizeFrameWithConstraints(frame: DesignFrame, nextW: number, nextH: number): DesignFrame {
   const dw = nextW - frame.width;
   const dh = nextH - frame.height;

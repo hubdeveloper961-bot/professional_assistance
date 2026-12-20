@@ -155,7 +155,7 @@ export function PrototypeDeviceStage({
     };
   }, [dur, enterActive, transition]);
 
-  // Lookup matching layer names from previous frame for Smart Animate interpolation
+  // Lookup matching layer names from previous frame for Smart Match interpolation
   const prevByName = useMemo(() => {
     const map = new Map<string, DesignLayer>();
     if (prevFrame) {
