@@ -268,5 +268,21 @@
     "formattedTitle": "Visualização formatada validada",
     "syntaxHint": "Executa localmente no navegador sem servidor.",
     "printError": "Não foi possível abrir a prévia de impressão."
+  },
+  "heroTypewriter": {
+    "pause": "Pausar",
+    "play": "Retomar",
+    "paused": "Pausado",
+    "lines": [
+      "Toda ferramenta digital que você precisa, direto no navegador.",
+      "O NagaFile não é só mais um site — é o espaço de trabalho livre e soberano.",
+      "Domine PDFs, junte, comprima, assine e conecte PDF ↔ PUB sem atrito.",
+      "Crie imagens de estúdio, folhas de passaporte, limpe EXIF e exporte em segundos.",
+      "Corte vídeos, masterize áudio, escaneie documentos e execute OCR offline.",
+      "Monte currículos, faturas, cartazes, códigos QR e arquivos ZIP em um só lugar.",
+      "Programe, visualize em somente leitura e aprenda formatos web e de dados ao vivo.",
+      "Sem paywalls. Sem marcas d’água. Sem contas. Seus arquivos continuam seus.",
+      "Projetado do relógio à tela ultrawide — em 10 idiomas africanos e globais."
+    ]
   }
 }

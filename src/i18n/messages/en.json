@@ -268,5 +268,21 @@
     "formattedTitle": "Validated Formatted View",
     "syntaxHint": "Runs locally with client-side syntax rules — no server runtime needed.",
     "printError": "Could not open print preview in this browser."
+  },
+  "heroTypewriter": {
+    "pause": "Pause",
+    "play": "Play",
+    "paused": "Paused",
+    "lines": [
+      "Every digital tool you need, right in your browser.",
+      "NagaFile isn’t just another utility site — it’s the sovereign free workspace.",
+      "Command PDFs, merge, compress, sign, and bridge PDF ↔ PUB with zero friction.",
+      "Craft studio images, passport sheets, EXIF wipes, and crisp exports in seconds.",
+      "Trim videos, master audio, scan documents, and run offline OCR — all local.",
+      "Build resumes, invoices, posters, QR codes, and ZIP archives under one roof.",
+      "Code, inspect, view-only preview, and learn across web & data formats with live clarity.",
+      "No paywalls. No watermarks. No accounts. NagaFile keeps your files yours.",
+      "Engineered from watch to ultrawide — speaking 10 African & global languages."
+    ]
   }
 }

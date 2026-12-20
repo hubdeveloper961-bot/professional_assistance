@@ -41,7 +41,7 @@ export function ToolLayout({
   return (
     <div className="nf-container py-5 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 text-xs text-[var(--ink-muted)]">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--ink-muted)]">
           <Link
             href="/"
             className="inline-flex items-center gap-1 hover:text-[var(--ink)] transition-colors"

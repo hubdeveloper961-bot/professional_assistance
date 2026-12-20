@@ -461,6 +461,58 @@ details > summary::-webkit-details-marker {
   );
 }
 
+/* Signature Typewriter Headline accents (champagne-gold & emerald/ivory) */
+@keyframes nf-cursor-blink {
+  0%, 48% {
+    opacity: 1;
+  }
+  52%, 100% {
+    opacity: 0.14;
+  }
+}
+
+.nf-brand-gold-emerald {
+  background-image: linear-gradient(
+    110deg,
+    #b45309 0%,
+    #ca8a04 42%,
+    #047857 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .nf-brand-gold-emerald {
+  background-image: linear-gradient(
+    110deg,
+    #fde68a 0%,
+    #f5c542 46%,
+    #34d399 100%
+  );
+}
+
+.nf-type-cursor {
+  display: inline-block;
+  width: 0.08em;
+  height: 0.92em;
+  margin-inline-start: 0.1em;
+  vertical-align: -0.1em;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #d97706 0%, #eab308 45%, #10b981 100%);
+  animation: nf-cursor-blink 1.05s steps(1, end) infinite;
+}
+
+.dark .nf-type-cursor {
+  background: linear-gradient(180deg, #fef3c7 0%, #fbbf24 45%, #34d399 100%);
+  box-shadow: 0 0 12px rgba(245, 197, 66, 0.35);
+}
+
+.nf-type-cursor-paused {
+  animation: none;
+  opacity: 0.55;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -473,7 +525,8 @@ details > summary::-webkit-details-marker {
   .nf-glow-gold,
   .nf-glow-emerald,
   .holo-scan-beam,
-  .scan-indeterminate-bar {
+  .scan-indeterminate-bar,
+  .nf-type-cursor {
     animation: none !important;
   }
   *,

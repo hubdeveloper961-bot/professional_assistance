@@ -268,5 +268,21 @@
     "formattedTitle": "Vista formateada validada",
     "syntaxHint": "Se ejecuta localmente en el navegador sin servidor.",
     "printError": "No se pudo abrir la vista de impresión."
+  },
+  "heroTypewriter": {
+    "pause": "Pausar",
+    "play": "Reanudar",
+    "paused": "Pausado",
+    "lines": [
+      "Cada herramienta digital que necesitas, directo en tu navegador.",
+      "NagaFile no es otro sitio de utilidades — es el espacio libre y soberano.",
+      "Domina PDF, une, comprime, firma y conecta PDF ↔ PUB sin fricción.",
+      "Crea imágenes de estudio, hojas de pasaporte, limpia EXIF y exporta al instante.",
+      "Recorta videos, edita audio, escanea documentos y usa OCR sin conexión.",
+      "Crea currículums, facturas, pósters, códigos QR y archivos ZIP bajo un mismo techo.",
+      "Programa, inspecciona en solo lectura y aprende formatos web y de datos en vivo.",
+      "Sin muros de pago. Sin marcas de agua. Sin cuentas. Tus archivos son tuyos.",
+      "Diseñado de reloj a pantalla ultraancha — en 10 idiomas africanos y globales."
+    ]
   }
 }

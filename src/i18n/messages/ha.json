@@ -268,5 +268,21 @@
     "formattedTitle": "Tsarin da aka Tabbatar",
     "syntaxHint": "Yana gudana a cikin burauza — ba a buƙatar sabar.",
     "printError": "Ba a iya buɗe shafin bugawa ba."
+  },
+  "heroTypewriter": {
+    "pause": "Dakatar",
+    "play": "Kunna",
+    "paused": "An dakatar",
+    "lines": [
+      "Duk kayan aikin dijital da kake bukata, kai tsaye a cikin burauzar ka.",
+      "NagaFile ba kawai shafin kayan aiki ba ne — shi ne babban wurin aiki kyauta mai cikakken ’yanci.",
+      "Sarrafa PDF, haɗa, matse, sanya hannu, da haɗa PDF ↔ PUB ba tare da wahala ba.",
+      "Shirya hotuna, fasfo, goge EXIF, da fitar da hotuna masu kyau cikin ’yan dakiku.",
+      "Yanke bidiyo, gyara sauti, dauki hoton takardu, da OCR ba tare da intanet ba.",
+      "Gina CV, rasitoci, fosta, lambobin QR, da ZIP duk a wuri ɗaya.",
+      "Rubuta lamba, duba kawai (view-only), kuma ka koya da haske kai tsaye.",
+      "Babu kuɗi. Babu alamar ruwa. Babu asusu. NagaFile na tsare fayilolinka naka.",
+      "An tsara daga agogo zuwa babbar allo — cikin harsuna 10 na Afirka da duniya."
+    ]
   }
 }

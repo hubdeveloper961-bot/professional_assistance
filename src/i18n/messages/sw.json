@@ -268,5 +268,21 @@
     "formattedTitle": "Mwonekano Uliopangwa na Kuthibitishwa",
     "syntaxHint": "Hukaguliwa ndani ya kivinjari — hauhitaji seva.",
     "printError": "Haikuweza kufungua mwonekano wa uchapishaji."
+  },
+  "heroTypewriter": {
+    "pause": "Sitisha",
+    "play": "Cheza",
+    "paused": "Imesitishwa",
+    "lines": [
+      "Kila zana ya kidijitali unayohitaji, moja kwa moja kwenye kivinjari chako.",
+      "NagaFile si tovuti ya kawaida — ni nafasi huru ya kazi yenye ubora wa juu.",
+      "Dhibiti PDF, unganisha, punguza, saini, na unganisha PDF ↔ PUB bila kikwazo.",
+      "Tengeneza picha za studio, pasipoti, futa EXIF, na pakua kwa ubora wa juu.",
+      "Kata video, hariri sauti, skani nyaraka, na fanya OCR nje ya mtandao — yote ndani ya kifaa.",
+      "Tengeneza wasifu, ankara, mabango, misimbo ya QR, na faili za ZIP sehemu moja.",
+      "Andika kodi, kagua hali ya kusoma tu, na jifunze fomati za wavuti na data moja kwa moja.",
+      "Hakuna malipo. Hakuna alama za maji. Hakuna akaunti. Faili zako zinabaki zako.",
+      "Imejengwa kuanzia saa hadi skrini kubwa — ikizungumza lugha 10 za Afrika na dunia."
+    ]
   }
 }

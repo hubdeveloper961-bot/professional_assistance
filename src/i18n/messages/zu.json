@@ -268,5 +268,21 @@
     "formattedTitle": "Ukubuka Okuhleliwe Okuqinisekisiwe",
     "syntaxHint": "Kusebenza endaweni yakho ngaphandle kweseva.",
     "printError": "Ayikwazanga ukuvula ukubuka kokuphrinta."
+  },
+  "heroTypewriter": {
+    "pause": "Misa",
+    "play": "Dlala",
+    "paused": "Imisiwe",
+    "lines": [
+      "Wonke amathuluzi edijithali owadingayo, ngqo kusiphequluli sakho.",
+      "I-NagaFile akuyona nje isiza esijwayelekile — iyisikhala somsebenzi samahhala esizimele.",
+      "Lawula ama-PDF, hlanganisa, cindezela, sayina, uhlanganise ne-PDF ↔ PUB kalula.",
+      "Yenza izithombe zestudiyo, amaphasipoti, ususe i-EXIF, ukhiphe ikhwalithi ngemizuzwana.",
+      "Sika amavidiyo, lungisa umsindo, skena amadokhumenti, usebenzise ne-OCR ngaphandle kwe-inthanethi.",
+      "Yakha ama-CV, ama-invoyisi, amaphosta, amakhodi e-QR, nama-ZIP endaweni eyodwa.",
+      "Bhala ikhodi, hlola ngemodi yokubuka kuphela, ufunde ngokucacile bukhoma.",
+      "Akukho ukukhokha. Akukho ma-watermark. Akukho ma-akhawunti. Amafayela akho ahlala engawakho.",
+      "Yakhelwe kusukela ewashini kuya kusikrini esibanzi — ngezilimi eziyi-10 zase-Afrika nezomhlaba."
+    ]
   }
 }

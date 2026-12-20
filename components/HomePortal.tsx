@@ -13,6 +13,7 @@ import {
 import { useAppState } from "./AppStateProvider";
 import { StudioIcon } from "./StudioIcon";
 import { CeoSpotlight101 } from "./CeoSpotlight101";
+import { TypewriterHeadline } from "./TypewriterHeadline";
 
 export function HomePortal() {
   const { locale, t, isFavorite, toggleFavorite } = useAppState();
@@ -73,15 +74,13 @@ export function HomePortal() {
   return (
     <div className="nf-container py-8 sm:py-14 lg:py-16 space-y-12 sm:space-y-16">
       {/* Hero + Instant Global Search */}
-      <section className="mx-auto max-w-3xl text-center space-y-5 sm:space-y-6">
+      <section className="mx-auto max-w-4xl text-center space-y-5 sm:space-y-6">
         <div className="inline-flex items-center justify-center gap-2 text-xs text-[var(--ink-muted)]">
-          <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
           <span>{t.trustLine}</span>
         </div>
 
-        <h1 className="font-display nf-hero-title font-semibold text-[var(--ink)]">
-          {t.heroTitle}
-        </h1>
+        <TypewriterHeadline />
 
         <p className="mx-auto max-w-2xl text-sm sm:text-base leading-relaxed text-[var(--ink-secondary)]">
           {t.heroSubtitle}

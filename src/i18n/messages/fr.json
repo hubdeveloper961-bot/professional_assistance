@@ -268,5 +268,21 @@
     "formattedTitle": "Vue formatée et validée",
     "syntaxHint": "Analyse locale dans le navigateur — aucun serveur requis.",
     "printError": "Impossible d’ouvrir l’aperçu avant impression."
+  },
+  "heroTypewriter": {
+    "pause": "Pause",
+    "play": "Lire",
+    "paused": "En pause",
+    "lines": [
+      "Tous les outils numériques dont vous avez besoin, directement dans votre navigateur.",
+      "NagaFile n’est pas un simple site d’utilitaires — c’est l’espace de travail libre et souverain.",
+      "Maîtrisez vos PDF, fusionnez, compressez, signez et reliez PDF ↔ PUB sans friction.",
+      "Créez des images studio, planches passeport, nettoyez l’EXIF et exportez en quelques secondes.",
+      "Coupez vos vidéos, maîtrisez l’audio, scannez et lancez l’OCR hors ligne — tout reste local.",
+      "Générez CV, factures, affiches, codes QR et archives ZIP sous un seul toit.",
+      "Codez, inspectez en lecture seule et apprenez les formats web et données en direct.",
+      "Sans abonnement. Sans filigrane. Sans compte. NagaFile garde vos fichiers à vous.",
+      "Conçu de la montre à l’écran ultra-large — en 10 langues africaines et internationales."
+    ]
   }
 }

@@ -268,5 +268,21 @@
     "formattedTitle": "Ìrísí Tí A Fìdí Rẹ̀ Múlẹ̀",
     "syntaxHint": "Ó ń ṣiṣẹ́ lórí ẹ̀rọ rẹ láì nílò sáfà.",
     "printError": "Kò lè ṣí àwòrán títẹ̀."
+  },
+  "heroTypewriter": {
+    "pause": "Dúró",
+    "play": "Bẹ̀rẹ̀",
+    "paused": "Ti dúró",
+    "lines": [
+      "Gbogbo irinṣẹ́ oní-nó̀mbà tí o nílò, tààrà nínú aṣàwákiri rẹ.",
+      "NagaFile kì í ṣe ojú-ìwé lásán — ó jẹ́ ibi iṣẹ́ ọ̀fẹ́ tó lágbára.",
+      "Ṣàkóso PDF, darapọ̀, fún, fọwọ́sí, kí o sì so PDF ↔ PUB láì sí wàhálà.",
+      "Ṣe àwòrán, fọ́òmù pásípọ̀ọ̀tì, pa EXIF, kí o sì gbe jáde ní ìsẹ́jú.",
+      "Ge fídíò, ṣàtúnṣe ohùn, ṣe àyẹ̀wò ìwé, kí o sì lo OCR láì sí íntánẹ́ẹ̀tì.",
+      "Kọ́ CV, rìsítì, póstà, kóòdù QR, àti ZIP nínú ilé kan ṣoṣo.",
+      "Kọ kóòdù, wò níkan (view-only), kí o sì kẹ́kọ̀ọ́ pẹ̀lú ìṣàfihàn lásìkò.",
+      "Kò sí owó. Kò sí àmì omi. Kò sí àkáùntì. Fáìlì rẹ wà fún ẹ.",
+      "A ṣe é láti orí aago ọwọ́ dé ìbòjú níà — ní èdè 10 Áfíríkà àti àgbáyé."
+    ]
   }
 }
