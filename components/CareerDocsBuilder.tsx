@@ -20,6 +20,7 @@ import {
   type DocumentCategory,
   type DocumentTemplate,
 } from "@/data/documentsTemplates";
+import { LetterBuilder } from "@/components/LetterBuilder";
 import { triggerDownload } from "@/lib/utils";
 
 interface ExperienceItem {
@@ -694,8 +695,12 @@ export function CareerDocsBuilder({
         </span>
       </div>
 
-      {/* Template Gallery */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      {category === "letter" ? (
+        <LetterBuilder onNotify={onNotify} />
+      ) : (
+        <>
+          {/* Template Gallery */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {categoryTemplates.map((tpl) => {
           const active = tpl.id === template.id;
           return (
@@ -923,76 +928,7 @@ export function CareerDocsBuilder({
             </label>
           </div>
 
-          {/* Conditional: Letter Fields vs CV/Resume Fields */}
-          {category === "letter" ? (
-            <div className="space-y-3 border-t border-[var(--border-hairline)] pt-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="space-y-1 text-xs">
-                  <span className="text-[var(--ink-secondary)]">Date</span>
-                  <input
-                    type="date"
-                    value={letterDate}
-                    onChange={(e) => setLetterDate(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-2.5 text-xs text-[var(--ink)]"
-                  />
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="text-[var(--ink-secondary)]">Recipient Name</span>
-                  <input
-                    type="text"
-                    value={recipientName}
-                    onChange={(e) => setRecipientName(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-2.5 text-xs text-[var(--ink)]"
-                  />
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="text-[var(--ink-secondary)]">Organization</span>
-                  <input
-                    type="text"
-                    value={recipientOrg}
-                    onChange={(e) => setRecipientOrg(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-2.5 text-xs text-[var(--ink)]"
-                  />
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="text-[var(--ink-secondary)]">Address</span>
-                  <input
-                    type="text"
-                    value={recipientAddress}
-                    onChange={(e) => setRecipientAddress(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-2.5 text-xs text-[var(--ink)]"
-                  />
-                </label>
-              </div>
-              <label className="block space-y-1 text-xs">
-                <span className="text-[var(--ink-secondary)]">Subject Line</span>
-                <input
-                  type="text"
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-2.5 text-xs text-[var(--ink)]"
-                />
-              </label>
-              <label className="block space-y-1 text-xs">
-                <span className="text-[var(--ink-secondary)]">Letter Body</span>
-                <textarea
-                  rows={8}
-                  value={letterBody}
-                  onChange={(e) => setLetterBody(e.target.value)}
-                  className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] p-2.5 text-xs leading-relaxed text-[var(--ink)]"
-                />
-              </label>
-              <label className="block space-y-1 text-xs">
-                <span className="text-[var(--ink-secondary)]">Sign-off / Closing</span>
-                <input
-                  type="text"
-                  value={closing}
-                  onChange={(e) => setClosing(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] px-2.5 text-xs text-[var(--ink)]"
-                />
-              </label>
-            </div>
-          ) : (
+          {/* CV / Resume Fields */}
             <div className="space-y-4 border-t border-[var(--border-hairline)] pt-4">
               <label className="block space-y-1 text-xs">
                 <span className="text-[var(--ink-secondary)]">Profile Summary</span>
@@ -1149,7 +1085,6 @@ export function CareerDocsBuilder({
                 />
               </label>
             </div>
-          )}
 
           {/* Collapsible More Options */}
           <div className="border-t border-[var(--border-hairline)] pt-3 space-y-3">
@@ -1244,49 +1179,7 @@ export function CareerDocsBuilder({
               fontStyle === "serif" ? "font-serif" : "font-sans"
             }`}
           >
-            {category === "letter" ? (
-              <div>
-                <div className="h-3 w-full" style={{ backgroundColor: accent }} />
-                <div className="p-6 sm:p-10 space-y-6 text-[13px] leading-relaxed">
-                  <header className="flex items-start justify-between gap-4 border-b border-slate-200 pb-5">
-                    <div className="space-y-1 min-w-0">
-                      <h2 className="text-xl font-bold tracking-tight" style={{ color: accent }}>
-                        {fullName || "Your Name"}
-                      </h2>
-                      <p className="text-xs text-slate-600">{headline}</p>
-                      <p className="text-[11px] text-slate-500">
-                        {[email, phone, location].filter(Boolean).join(" · ")}
-                      </p>
-                    </div>
-                    {renderPhotoBlock(62)}
-                  </header>
-
-                  <div className="space-y-0.5 text-xs text-slate-700">
-                    <p className="font-mono text-[11px] text-slate-500 mb-3 tabular-nums">{letterDate}</p>
-                    <p className="font-semibold text-slate-900">{recipientName}</p>
-                    <p>{recipientOrg}</p>
-                    <p>{recipientAddress}</p>
-                  </div>
-
-                  <p className="text-sm font-semibold" style={{ color: accent }}>
-                    Subject: {subject}
-                  </p>
-
-                  <div className="space-y-3 whitespace-pre-line text-slate-800">
-                    <p>Dear {recipientName || "Sir/Madam"},</p>
-                    <p>{letterBody}</p>
-                  </div>
-
-                  <div className="pt-4 space-y-4">
-                    <p>{closing}</p>
-                    <div>
-                      <p className="font-semibold text-slate-900">{fullName}</p>
-                      <p className="text-xs text-slate-500">{headline}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : template.layout === "sidebar-left" ? (
+            {template.layout === "sidebar-left" ? (
               <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] min-h-[680px]">
                 <aside className="p-6 text-white space-y-5" style={{ backgroundColor: accent }}>
                   <div className="flex justify-center">{renderPhotoBlock(92)}</div>
@@ -1455,6 +1348,8 @@ export function CareerDocsBuilder({
           </article>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

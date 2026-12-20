@@ -11,6 +11,7 @@ import {
   Cpu,
   Download,
   Film,
+  ImagePlus,
   Music,
   Pause,
   Play,
@@ -26,6 +27,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { inspectMediaFile, type InspectedMediaResult } from "@/src/lib/media/inspectMediaFile";
 
 type AspectRatioKey = "16:9" | "9:16" | "1:1" | "4:5";
 type TransitionKind = "none" | "fade" | "dissolve" | "slide";
@@ -36,6 +38,8 @@ interface VideoClip {
   id: string;
   name: string;
   url: string;
+  width: number;
+  height: number;
   sourceDuration: number;
   trimStart: number;
   trimEnd: number;
@@ -46,17 +50,20 @@ interface VideoClip {
   filter: FilterKind;
 }
 
-interface TextOverlay {
+interface OverlayItem {
   id: string;
   text: string;
+  imageUrl?: string;
+  imageAspect?: number;
   start: number;
   duration: number;
   x: number;
   y: number;
+  widthRatio: number;
   color: string;
   bgColor: string;
   fontSize: number;
-  kind: "caption" | "sticker";
+  kind: "caption" | "sticker" | "image";
 }
 
 interface AudioClip {
@@ -73,7 +80,7 @@ interface AudioClip {
 interface ProjectState {
   aspect: AspectRatioKey;
   videos: VideoClip[];
-  overlays: TextOverlay[];
+  overlays: OverlayItem[];
   audios: AudioClip[];
 }
 
@@ -86,6 +93,14 @@ interface DeviceCaps {
   recommended: Exclude<ExportProfileKey, "auto">;
   tierLabel: string;
   summary: string;
+}
+
+interface RoutedNotice {
+  kind: "audio-redirect" | "unsupported" | "error";
+  title: string;
+  message: string;
+  suggestion?: string;
+  pendingAudio?: InspectedMediaResult;
 }
 
 type SelectedItem =
@@ -194,38 +209,7 @@ function detectDeviceCaps(): DeviceCaps {
   const memText = memoryGb !== null ? `${memoryGb} GB RAM` : "Memory auto";
   const summary = `${memText} · ${cores} CPU cores · ${webCodecs ? "WebCodecs available" : "Canvas + MediaRecorder"} · Output ${preferredExt.toUpperCase()}`;
 
-  return {
-    memoryGb,
-    cores,
-    webCodecs,
-    preferredMime,
-    preferredExt,
-    recommended,
-    tierLabel,
-    summary,
-  };
-}
-
-function readMediaDuration(url: string, kind: "video" | "audio"): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const el = document.createElement(kind);
-    el.preload = "metadata";
-    const timer = window.setTimeout(() => {
-      el.src = "";
-      reject(new Error(`Timed out reading ${kind} metadata.`));
-    }, 10000);
-    el.onloadedmetadata = () => {
-      window.clearTimeout(timer);
-      const d = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 5;
-      el.src = "";
-      resolve(d);
-    };
-    el.onerror = () => {
-      window.clearTimeout(timer);
-      reject(new Error(`Could not decode this ${kind} file in your browser.`));
-    };
-    el.src = url;
-  });
+  return { memoryGb, cores, webCodecs, preferredMime, preferredExt, recommended, tierLabel, summary };
 }
 
 function drawCoverVideo(
@@ -262,14 +246,26 @@ function drawCoverVideo(
 
 function drawOverlays(
   ctx: CanvasRenderingContext2D,
-  overlays: TextOverlay[],
+  overlays: OverlayItem[],
   time: number,
   width: number,
-  height: number
+  height: number,
+  imageMap: Map<string, HTMLImageElement>
 ) {
   const scale = width / 720;
   for (const ov of overlays) {
     if (time < ov.start || time > ov.start + ov.duration) continue;
+
+    if (ov.kind === "image" && ov.imageUrl) {
+      const img = imageMap.get(ov.id);
+      if (img && img.complete && img.naturalWidth > 0) {
+        const w = Math.max(40, width * ov.widthRatio);
+        const h = w / (ov.imageAspect || img.naturalWidth / img.naturalHeight || 1);
+        ctx.drawImage(img, ov.x * width - w / 2, ov.y * height - h / 2, w, h);
+      }
+      continue;
+    }
+
     const text = ov.text.trim();
     if (!text) continue;
     ctx.save();
@@ -315,6 +311,8 @@ export function CapCutVideoEditor({
   const [selected, setSelected] = useState<SelectedItem>(null);
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [frameTick, setFrameTick] = useState(0);
+  const [probingLabel, setProbingLabel] = useState("");
   const [showMore, setShowMore] = useState(false);
   const [exportProfile, setExportProfile] = useState<ExportProfileKey>("auto");
   const [exportFps, setExportFps] = useState<24 | 30>(24);
@@ -324,13 +322,15 @@ export function CapCutVideoEditor({
   const [exportedUrl, setExportedUrl] = useState("");
   const [exportedName, setExportedName] = useState("nagafile-video.webm");
   const [exportedSize, setExportedSize] = useState(0);
-  const [errorBanner, setErrorBanner] = useState("");
+  const [notice, setNotice] = useState<RoutedNotice | null>(null);
   const [dragClipId, setDragClipId] = useState<string | null>(null);
+  const [dragOverZone, setDragOverZone] = useState<"video" | "audio" | "image" | null>(null);
   const [newCaptionText, setNewCaptionText] = useState("Your caption here");
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
   const videoElMapRef = useRef<Map<string, HTMLVideoElement>>(new Map());
   const audioElMapRef = useRef<Map<string, HTMLAudioElement>>(new Map());
+  const imageElMapRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const rafRef = useRef<number | null>(null);
   const lastTickRef = useRef<number>(0);
   const abortExportRef = useRef<boolean>(false);
@@ -341,7 +341,6 @@ export function CapCutVideoEditor({
     return () => window.cancelAnimationFrame(raf);
   }, []);
 
-  // Compute timeline positions for video clips
   const videoSegments = useMemo(() => {
     return project.videos.reduce<Array<{ clip: VideoClip; start: number; end: number; duration: number }>>(
       (acc, clip) => {
@@ -397,7 +396,7 @@ export function CapCutVideoEditor({
     });
   };
 
-  // Keep pooled hidden HTMLVideoElement and HTMLAudioElement synced
+  // Sync hidden video elements and re-render canvas as soon as first frame decodes
   useEffect(() => {
     const vMap = videoElMapRef.current;
     const activeIds = new Set(project.videos.map((v) => v.id));
@@ -415,6 +414,8 @@ export function CapCutVideoEditor({
         el.muted = true;
         el.playsInline = true;
         el.preload = "auto";
+        el.onloadeddata = () => setFrameTick((t) => t + 1);
+        el.onseeked = () => setFrameTick((t) => t + 1);
         vMap.set(v.id, el);
       }
     }
@@ -440,7 +441,22 @@ export function CapCutVideoEditor({
     }
   }, [project.audios]);
 
-  // Draw preview frame at given time
+  useEffect(() => {
+    const iMap = imageElMapRef.current;
+    const activeIds = new Set(project.overlays.filter((o) => o.kind === "image").map((o) => o.id));
+    for (const id of iMap.keys()) {
+      if (!activeIds.has(id)) iMap.delete(id);
+    }
+    for (const o of project.overlays) {
+      if (o.kind === "image" && o.imageUrl && !iMap.has(o.id)) {
+        const img = new Image();
+        img.onload = () => setFrameTick((t) => t + 1);
+        img.src = o.imageUrl;
+        iMap.set(o.id, img);
+      }
+    }
+  }, [project.overlays]);
+
   const renderPreviewFrame = useCallback(
     (time: number, syncSeek: boolean) => {
       const canvas = previewCanvasRef.current;
@@ -480,15 +496,14 @@ export function CapCutVideoEditor({
               // ignore unready seek
             }
           }
-          if (vEl.readyState >= 2) {
+          if (vEl.readyState >= 2 && vEl.videoWidth > 0) {
             const elapsed = time - activeSeg.start;
             const trDur = Math.min(activeSeg.clip.transitionDuration, activeSeg.duration * 0.45);
             const inTransition = activeSeg.clip.transition !== "none" && elapsed < trDur;
             if (inTransition && trDur > 0.05) {
               const p = Math.max(0, Math.min(1, elapsed / trDur));
               if (activeSeg.clip.transition === "slide") {
-                const offsetX = (1 - p) * canvas.width;
-                drawCoverVideo(ctx, vEl, offsetX, 0, canvas.width, canvas.height, getFilterCss(activeSeg.clip.filter), 1);
+                drawCoverVideo(ctx, vEl, (1 - p) * canvas.width, 0, canvas.width, canvas.height, getFilterCss(activeSeg.clip.filter), 1);
               } else {
                 drawCoverVideo(
                   ctx,
@@ -508,7 +523,7 @@ export function CapCutVideoEditor({
             ctx.fillStyle = "#e4e4e7";
             ctx.font = "600 14px system-ui, sans-serif";
             ctx.textAlign = "center";
-            ctx.fillText(activeSeg.clip.name, canvas.width / 2, canvas.height / 2);
+            ctx.fillText(`Loading frame: ${activeSeg.clip.name}`, canvas.width / 2, canvas.height / 2);
           }
         }
       } else {
@@ -516,22 +531,26 @@ export function CapCutVideoEditor({
         ctx.font = "500 15px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("Import video or audio to start editing", canvas.width / 2, canvas.height / 2);
+        ctx.fillText(
+          project.audios.length > 0
+            ? "Audio track ready · Add a video clip to see frames"
+            : "Drop video into the Video Track below to start",
+          canvas.width / 2,
+          canvas.height / 2
+        );
       }
 
-      drawOverlays(ctx, project.overlays, time, canvas.width, canvas.height);
+      drawOverlays(ctx, project.overlays, time, canvas.width, canvas.height, imageElMapRef.current);
     },
-    [project.aspect, project.overlays, totalDuration, videoSegments]
+    [project.aspect, project.audios.length, project.overlays, totalDuration, videoSegments]
   );
 
-  // Sync preview whenever paused/scrubbed/edited
   useEffect(() => {
     if (!playing) {
       renderPreviewFrame(playhead, true);
     }
-  }, [playhead, playing, renderPreviewFrame]);
+  }, [playhead, playing, frameTick, renderPreviewFrame]);
 
-  // Real-time playback loop
   useEffect(() => {
     if (!playing) {
       for (const el of videoElMapRef.current.values()) el.pause();
@@ -540,9 +559,7 @@ export function CapCutVideoEditor({
       return;
     }
 
-    if (totalDuration <= 0) {
-      return;
-    }
+    if (totalDuration <= 0) return;
 
     lastTickRef.current = performance.now();
 
@@ -557,7 +574,6 @@ export function CapCutVideoEditor({
           return 0;
         }
 
-        // Sync active video element
         const activeSeg = videoSegments.find((s) => next >= s.start && next < s.end);
         for (const [id, el] of videoElMapRef.current.entries()) {
           if (activeSeg && id === activeSeg.clip.id) {
@@ -578,7 +594,6 @@ export function CapCutVideoEditor({
           }
         }
 
-        // Sync audio tracks
         for (const a of project.audios) {
           const el = audioElMapRef.current.get(a.id);
           if (!el) continue;
@@ -612,77 +627,122 @@ export function CapCutVideoEditor({
     };
   }, [playing, project.audios, renderPreviewFrame, totalDuration, videoSegments]);
 
-  // Cleanup object URLs on unmount
   useEffect(() => {
     return () => {
       if (exportedUrl) URL.revokeObjectURL(exportedUrl);
     };
   }, [exportedUrl]);
 
+  const addAudioFromResult = (res: InspectedMediaResult) => {
+    const clip: AudioClip = {
+      id: makeId("aud"),
+      name: res.name,
+      url: res.url,
+      sourceDuration: res.duration,
+      start: 0,
+      trimStart: 0,
+      trimEnd: res.duration,
+      volume: 0.85,
+    };
+    commit((prev) => ({ ...prev, audios: [...prev.audios, clip] }));
+    setSelected({ track: "audio", id: clip.id });
+    setNotice(null);
+    onNotify(`Added "${res.name}" to Audio Track.`, "success");
+  };
+
+  // STRICT Track-Routed Imports via inspectMediaFile
   const handleImportVideos = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
-    setErrorBanner("");
+    setNotice(null);
+    setProbingLabel("Inspecting video track...");
     const added: VideoClip[] = [];
+
     for (const file of Array.from(fileList)) {
-      if (!file.type.startsWith("video/")) {
-        setErrorBanner(`Skipped "${file.name}" because it is not a supported video file.`);
-        continue;
-      }
-      const url = URL.createObjectURL(file);
-      try {
-        const dur = await readMediaDuration(url, "video");
+      const res = await inspectMediaFile(file);
+
+      if (res.kind === "video") {
         added.push({
           id: makeId("vid"),
-          name: file.name,
-          url,
-          sourceDuration: dur,
+          name: res.name,
+          url: res.url,
+          width: res.width,
+          height: res.height,
+          sourceDuration: res.duration,
           trimStart: 0,
-          trimEnd: dur,
+          trimEnd: res.duration,
           speed: 1,
           transition: added.length === 0 && project.videos.length === 0 ? "none" : "fade",
           transitionDuration: 0.6,
           volume: 1,
           filter: "none",
         });
-      } catch (err) {
-        URL.revokeObjectURL(url);
-        setErrorBanner(err instanceof Error ? err.message : `Could not import "${file.name}".`);
+      } else if (res.kind === "audio-only") {
+        setNotice({
+          kind: "audio-redirect",
+          title: `Audio-only file blocked from Video Track: "${res.name}"`,
+          message: "This file only contains audio. Send it to the Audio Track instead.",
+          suggestion: res.suggestion,
+          pendingAudio: res,
+        });
+      } else if (res.kind === "image") {
+        if (res.url) URL.revokeObjectURL(res.url);
+        setNotice({
+          kind: "unsupported",
+          title: `Image dropped in Video Track: "${res.name}"`,
+          message: "Use the Image / Overlay Track dropzone to place photos, logos, or watermarks over your video.",
+        });
+      } else {
+        setNotice({
+          kind: "unsupported",
+          title: `Cannot decode "${res.name}" as video`,
+          message: res.reason || "Unsupported codec or container.",
+          suggestion: res.suggestion,
+        });
       }
     }
+
+    setProbingLabel("");
     if (added.length > 0) {
       commit((prev) => ({ ...prev, videos: [...prev.videos, ...added] }));
       setSelected({ track: "video", id: added[0].id });
-      onNotify(`Added ${added.length} video clip${added.length > 1 ? "s" : ""} to timeline.`, "success");
+      onNotify(
+        `Added ${added.length} verified video clip${added.length > 1 ? "s" : ""} (${added[0].width}×${added[0].height}).`,
+        "success"
+      );
     }
   };
 
   const handleImportAudio = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
-    setErrorBanner("");
+    setNotice(null);
+    setProbingLabel("Inspecting audio track...");
     const added: AudioClip[] = [];
+
     for (const file of Array.from(fileList)) {
-      if (!file.type.startsWith("audio/")) {
-        setErrorBanner(`Skipped "${file.name}" because it is not a supported audio file.`);
-        continue;
-      }
-      const url = URL.createObjectURL(file);
-      try {
-        const dur = await readMediaDuration(url, "audio");
+      const res = await inspectMediaFile(file);
+      if (res.kind === "audio-only" || (res.kind === "video" && res.duration > 0)) {
         added.push({
           id: makeId("aud"),
-          name: file.name,
-          url,
-          sourceDuration: dur,
+          name: res.name,
+          url: res.url,
+          sourceDuration: res.duration,
           start: 0,
           trimStart: 0,
-          trimEnd: dur,
-          volume: 0.8,
+          trimEnd: res.duration,
+          volume: 0.85,
         });
-      } catch (err) {
-        URL.revokeObjectURL(url);
-        setErrorBanner(err instanceof Error ? err.message : `Could not import "${file.name}".`);
+      } else {
+        if (res.url) URL.revokeObjectURL(res.url);
+        setNotice({
+          kind: "unsupported",
+          title: `Not a playable audio file: "${res.name}"`,
+          message: res.reason || "Use MP3, WAV, M4A (AAC), OGG, or audio-only WebM.",
+          suggestion: res.suggestion,
+        });
       }
     }
+
+    setProbingLabel("");
     if (added.length > 0) {
       commit((prev) => ({ ...prev, audios: [...prev.audios, ...added] }));
       setSelected({ track: "audio", id: added[0].id });
@@ -690,15 +750,58 @@ export function CapCutVideoEditor({
     }
   };
 
-  const addOverlay = (kind: "caption" | "sticker", textOverride?: string) => {
+  const handleImportImages = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setNotice(null);
+    setProbingLabel("Inspecting image overlay...");
+    const added: OverlayItem[] = [];
+
+    for (const file of Array.from(fileList)) {
+      const res = await inspectMediaFile(file);
+      if (res.kind === "image") {
+        added.push({
+          id: makeId("img"),
+          text: res.name,
+          imageUrl: res.url,
+          imageAspect: res.width / Math.max(1, res.height),
+          start: Math.max(0, playhead),
+          duration: 4,
+          x: 0.5,
+          y: 0.3,
+          widthRatio: 0.32,
+          color: "#ffffff",
+          bgColor: "transparent",
+          fontSize: 24,
+          kind: "image",
+        });
+      } else {
+        if (res.url) URL.revokeObjectURL(res.url);
+        setNotice({
+          kind: "unsupported",
+          title: `Not an image file: "${res.name}"`,
+          message: "Use PNG, JPG, WEBP, or GIF in the Image / Overlay Track.",
+        });
+      }
+    }
+
+    setProbingLabel("");
+    if (added.length > 0) {
+      commit((prev) => ({ ...prev, overlays: [...prev.overlays, ...added] }));
+      setSelected({ track: "overlay", id: added[0].id });
+      onNotify(`Added ${added.length} image overlay${added.length > 1 ? "s" : ""}.`, "success");
+    }
+  };
+
+  const addTextOverlay = (kind: "caption" | "sticker", textOverride?: string) => {
     const text = (textOverride ?? newCaptionText).trim() || (kind === "sticker" ? "NEW" : "Caption");
-    const ov: TextOverlay = {
+    const ov: OverlayItem = {
       id: makeId("ov"),
       text,
       start: Math.max(0, playhead),
       duration: 3,
       x: 0.5,
       y: kind === "sticker" ? 0.22 : 0.82,
+      widthRatio: 0.3,
       color: kind === "sticker" ? "#09090b" : "#ffffff",
       bgColor: kind === "sticker" ? "#facc15" : "rgba(9,9,11,0.72)",
       fontSize: kind === "sticker" ? 28 : 26,
@@ -711,18 +814,17 @@ export function CapCutVideoEditor({
   const handleSplitAtPlayhead = () => {
     const seg = videoSegments.find((s) => playhead > s.start + 0.15 && playhead < s.end - 0.15);
     if (!seg) {
-      setErrorBanner("Move the playhead inside a video clip (away from its edges) to split it.");
+      setNotice({
+        kind: "error",
+        title: "Cannot split at current position",
+        message: "Move the playhead inside a video clip (away from its start and end edges) to split it.",
+      });
       return;
     }
-    setErrorBanner("");
+    setNotice(null);
     const splitSourceTime = seg.clip.trimStart + (playhead - seg.start) * seg.clip.speed;
     const first: VideoClip = { ...seg.clip, trimEnd: splitSourceTime };
-    const second: VideoClip = {
-      ...seg.clip,
-      id: makeId("vid"),
-      trimStart: splitSourceTime,
-      transition: "none",
-    };
+    const second: VideoClip = { ...seg.clip, id: makeId("vid"), trimStart: splitSourceTime, transition: "none" };
     commit((prev) => {
       const idx = prev.videos.findIndex((v) => v.id === seg.clip.id);
       if (idx < 0) return prev;
@@ -748,15 +850,13 @@ export function CapCutVideoEditor({
       commit((prev) => {
         const item = prev.overlays.find((o) => o.id === selected.id);
         if (!item) return prev;
-        const copy: TextOverlay = { ...item, id: makeId("ov"), start: item.start + 0.5 };
-        return { ...prev, overlays: [...prev.overlays, copy] };
+        return { ...prev, overlays: [...prev.overlays, { ...item, id: makeId("ov"), start: item.start + 0.5 }] };
       });
     } else if (selected.track === "audio") {
       commit((prev) => {
         const item = prev.audios.find((a) => a.id === selected.id);
         if (!item) return prev;
-        const copy: AudioClip = { ...item, id: makeId("aud"), start: item.start + 1 };
-        return { ...prev, audios: [...prev.audios, copy] };
+        return { ...prev, audios: [...prev.audios, { ...item, id: makeId("aud"), start: item.start + 1 }] };
       });
     }
   };
@@ -810,7 +910,7 @@ export function CapCutVideoEditor({
     }));
   };
 
-  const updateSelectedOverlay = (patch: Partial<TextOverlay>) => {
+  const updateSelectedOverlay = (patch: Partial<OverlayItem>) => {
     if (!selected || selected.track !== "overlay") return;
     commit((prev) => ({
       ...prev,
@@ -828,16 +928,24 @@ export function CapCutVideoEditor({
 
   const handleExport = async () => {
     if (project.videos.length === 0) {
-      setErrorBanner("Import at least one video clip before exporting.");
+      setNotice({
+        kind: "error",
+        title: "No video clip on Video Track",
+        message: "Import at least one verified video clip into the Video Track before exporting.",
+      });
       return;
     }
     if (typeof MediaRecorder === "undefined") {
-      setErrorBanner("Your browser does not support client-side MediaRecorder export. Try Chrome, Edge, or Firefox.");
+      setNotice({
+        kind: "error",
+        title: "Export unsupported",
+        message: "Your browser does not support client-side MediaRecorder export. Try Chrome, Edge, or Firefox.",
+      });
       return;
     }
 
     setPlaying(false);
-    setErrorBanner("");
+    setNotice(null);
     setExporting(true);
     setExportProgress(0);
     setExportStatus("Preparing canvas encoder...");
@@ -851,7 +959,7 @@ export function CapCutVideoEditor({
     offCanvas.height = dims.height;
     const ctx = offCanvas.getContext("2d");
     if (!ctx) {
-      setErrorBanner("Could not initialize 2D canvas context for export.");
+      setNotice({ kind: "error", title: "Canvas error", message: "Could not initialize 2D canvas context for export." });
       setExporting(false);
       return;
     }
@@ -862,7 +970,6 @@ export function CapCutVideoEditor({
       audioCtx = new AudioContext();
       const dest = audioCtx.createMediaStreamDestination();
 
-      // Attach any imported audio tracks cleanly
       const exportAudioEls: Array<{ el: HTMLAudioElement; clip: AudioClip; started: boolean }> = [];
       for (const a of project.audios) {
         const el = document.createElement("audio");
@@ -875,31 +982,21 @@ export function CapCutVideoEditor({
         gain.connect(dest);
         exportAudioEls.push({ el, clip: a, started: false });
       }
-
       if (exportAudioEls.length > 0) {
-        for (const track of dest.stream.getAudioTracks()) {
-          stream.addTrack(track);
-        }
+        for (const track of dest.stream.getAudioTracks()) stream.addTrack(track);
       }
 
       const chunks: Blob[] = [];
-      const mr = new MediaRecorder(stream, {
-        mimeType: caps.preferredMime,
-        videoBitsPerSecond: bitrate,
-      });
+      const mr = new MediaRecorder(stream, { mimeType: caps.preferredMime, videoBitsPerSecond: bitrate });
       mediaRecorderRef.current = mr;
-
       mr.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) chunks.push(e.data);
       };
 
       const donePromise = new Promise<Blob>((resolve, reject) => {
         mr.onstop = () => {
-          if (abortExportRef.current) {
-            reject(new Error("Export cancelled."));
-            return;
-          }
-          resolve(new Blob(chunks, { type: caps.preferredMime }));
+          if (abortExportRef.current) reject(new Error("Export cancelled."));
+          else resolve(new Blob(chunks, { type: caps.preferredMime }));
         };
         mr.onerror = () => reject(new Error("Browser video encoder reported an error."));
       });
@@ -910,7 +1007,6 @@ export function CapCutVideoEditor({
       const total = Math.max(0.2, totalDuration);
       let elapsedTimeline = 0;
 
-      // Render sequentially through video segments at real-time pace so MediaRecorder captures clean frames
       for (let i = 0; i < videoSegments.length; i++) {
         if (abortExportRef.current) break;
         const seg = videoSegments[i];
@@ -948,7 +1044,6 @@ export function CapCutVideoEditor({
             const segElapsed = (performance.now() - segStartWall) / 1000;
             const globalTime = elapsedTimeline + segElapsed;
 
-            // Start/stop audio clips matching globalTime
             for (const ae of exportAudioEls) {
               const aDur = clipDuration(ae.clip);
               if (globalTime >= ae.clip.start && globalTime < ae.clip.start + aDur && !ae.started) {
@@ -984,7 +1079,7 @@ export function CapCutVideoEditor({
               drawCoverVideo(ctx, vEl, 0, 0, offCanvas.width, offCanvas.height, getFilterCss(seg.clip.filter), 1);
             }
 
-            drawOverlays(ctx, project.overlays, globalTime, offCanvas.width, offCanvas.height);
+            drawOverlays(ctx, project.overlays, globalTime, offCanvas.width, offCanvas.height, imageElMapRef.current);
             setExportProgress(Math.min(99, Math.round((globalTime / total) * 100)));
 
             if (segElapsed >= seg.duration) {
@@ -1019,7 +1114,11 @@ export function CapCutVideoEditor({
       onNotify(`Exported ${outName} (${(blob.size / 1024 / 1024).toFixed(2)} MB)`, "success");
     } catch (err) {
       if (!abortExportRef.current) {
-        setErrorBanner(err instanceof Error ? err.message : "Export failed. Try lowering export resolution to 480p.");
+        setNotice({
+          kind: "error",
+          title: "Export failed",
+          message: err instanceof Error ? err.message : "Try lowering export resolution to 480p.",
+        });
       }
       setExportStatus("");
     } finally {
@@ -1054,17 +1153,11 @@ export function CapCutVideoEditor({
       {/* 3-Step Flow Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-4 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--ink-secondary)]">
-          <span>
-            <strong className="text-[var(--ink)]">1.</strong> Import Media
-          </span>
+          <span><strong className="text-[var(--ink)]">1.</strong> Import to Track</span>
           <span className="text-[var(--ink-muted)]">·</span>
-          <span>
-            <strong className="text-[var(--ink)]">2.</strong> Edit Timeline
-          </span>
+          <span><strong className="text-[var(--ink)]">2.</strong> Edit Timeline</span>
           <span className="text-[var(--ink-muted)]">·</span>
-          <span>
-            <strong className="text-[var(--ink)]">3.</strong> Export Video
-          </span>
+          <span><strong className="text-[var(--ink)]">3.</strong> Export Video</span>
         </div>
         <div className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)] tabular-nums">
           <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1072,58 +1165,174 @@ export function CapCutVideoEditor({
         </div>
       </div>
 
-      {/* Error Banner */}
-      {errorBanner && (
+      {/* Strict Routing / Codec / Error Banner */}
+      {notice && (
         <div
           role="alert"
-          className="flex items-start justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-700 dark:text-red-300"
+          className={`flex flex-col sm:flex-row sm:items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+            notice.kind === "audio-redirect"
+              ? "border-amber-500/45 bg-amber-500/10 text-amber-900 dark:text-amber-200"
+              : "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
+          }`}
         >
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-2 min-w-0">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{errorBanner}</span>
+            <div className="space-y-1 min-w-0">
+              <p className="font-semibold">{notice.title}</p>
+              <p>{notice.message}</p>
+              {notice.suggestion && <p className="opacity-85">{notice.suggestion}</p>}
+            </div>
           </div>
-          <button type="button" onClick={() => setErrorBanner("")} aria-label="Dismiss error">
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {notice.kind === "audio-redirect" && notice.pendingAudio && (
+              <button
+                type="button"
+                onClick={() => addAudioFromResult(notice.pendingAudio!)}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 text-xs font-semibold text-[var(--canvas)] whitespace-nowrap"
+              >
+                <Music className="h-3.5 w-3.5" /> Send to Audio Track
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (notice.pendingAudio?.url) URL.revokeObjectURL(notice.pendingAudio.url);
+                setNotice(null);
+              }}
+              aria-label="Dismiss notice"
+              className="p-1 opacity-75 hover:opacity-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
+      )}
+
+      {/* Step 1: Separate Routed Dropzones (Video / Audio / Image Overlay) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {/* Video Dropzone */}
+        <label
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOverZone("video");
+          }}
+          onDragLeave={() => setDragOverZone(null)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOverZone(null);
+            void handleImportVideos(e.dataTransfer.files);
+          }}
+          className={`flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-3.5 transition ${
+            dragOverZone === "video"
+              ? "border-[var(--ink)] bg-[var(--surface-subtle)]"
+              : "border-[var(--border-strong)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)]"
+          }`}
+        >
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--ink)] text-[var(--canvas)]">
+            <Film className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 text-xs">
+            <p className="font-semibold text-[var(--ink)]">Video Track Dropzone</p>
+            <p className="text-[11px] text-[var(--ink-muted)] truncate">MP4 (H.264), WebM, MOV · Verified frames</p>
+          </div>
+          <input
+            type="file"
+            accept="video/*,.mp4,.webm,.mov,.m4v,.mkv,.avi"
+            multiple
+            className="sr-only"
+            onChange={(e) => {
+              void handleImportVideos(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+
+        {/* Audio Dropzone */}
+        <label
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOverZone("audio");
+          }}
+          onDragLeave={() => setDragOverZone(null)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOverZone(null);
+            void handleImportAudio(e.dataTransfer.files);
+          }}
+          className={`flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-3.5 transition ${
+            dragOverZone === "audio"
+              ? "border-[var(--ink)] bg-[var(--surface-subtle)]"
+              : "border-[var(--border-hairline)] bg-[var(--surface)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
+          }`}
+        >
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[var(--ink)]">
+            <Music className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 text-xs">
+            <p className="font-semibold text-[var(--ink)]">Audio Track Dropzone</p>
+            <p className="text-[11px] text-[var(--ink-muted)] truncate">MP3, M4A, WAV, OGG · Music & voiceover</p>
+          </div>
+          <input
+            type="file"
+            accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.weba"
+            multiple
+            className="sr-only"
+            onChange={(e) => {
+              void handleImportAudio(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+
+        {/* Image / Overlay Dropzone */}
+        <label
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOverZone("image");
+          }}
+          onDragLeave={() => setDragOverZone(null)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOverZone(null);
+            void handleImportImages(e.dataTransfer.files);
+          }}
+          className={`flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-3.5 transition ${
+            dragOverZone === "image"
+              ? "border-[var(--ink)] bg-[var(--surface-subtle)]"
+              : "border-[var(--border-hairline)] bg-[var(--surface)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
+          }`}
+        >
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[var(--ink)]">
+            <ImagePlus className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 text-xs">
+            <p className="font-semibold text-[var(--ink)]">Image / Overlay Dropzone</p>
+            <p className="text-[11px] text-[var(--ink-muted)] truncate">PNG, JPG, WEBP · Logos & stickers</p>
+          </div>
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            className="sr-only"
+            onChange={(e) => {
+              void handleImportImages(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      </div>
+
+      {probingLabel && (
+        <p className="text-xs font-medium text-[var(--ink-secondary)]">{probingLabel}</p>
       )}
 
       {/* Main Workspace Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        {/* Left: Preview & Step 1 Import */}
+        {/* Left: Preview & Timeline */}
         <div className="xl:col-span-8 space-y-4">
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 space-y-3">
-            {/* Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 text-xs font-semibold text-[var(--canvas)] hover:opacity-90 whitespace-nowrap">
-                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Add Video</span>
-                  <input
-                    type="file"
-                    accept="video/*"
-                    multiple
-                    className="sr-only"
-                    onChange={(e) => {
-                      void handleImportVideos(e.target.files);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-                <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] px-3 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] whitespace-nowrap">
-                  <Music className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Add Audio</span>
-                  <input
-                    type="file"
-                    accept="audio/*"
-                    multiple
-                    className="sr-only"
-                    onChange={(e) => {
-                      void handleImportAudio(e.target.files);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
                 <select
                   aria-label="Aspect ratio"
                   value={project.aspect}
@@ -1136,30 +1345,25 @@ export function CapCutVideoEditor({
                     </option>
                   ))}
                 </select>
+                <span className="text-[11px] text-[var(--ink-muted)] tabular-nums">
+                  {project.videos.length > 0 && selected?.track === "video"
+                    ? (() => {
+                        const v = project.videos.find((x) => x.id === selected.id);
+                        return v ? `Source ${v.width}×${v.height}px` : "";
+                      })()
+                    : "Video tracks strictly verified"}
+                </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleUndo}
-                  disabled={undoStack.length === 0}
-                  aria-label="Undo"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink)] disabled:opacity-40 hover:border-[var(--border-strong)]"
-                >
+                <button type="button" onClick={handleUndo} disabled={undoStack.length === 0} aria-label="Undo" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] disabled:opacity-40 hover:border-[var(--border-strong)]">
                   <Undo2 className="h-3.5 w-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={handleRedo}
-                  disabled={redoStack.length === 0}
-                  aria-label="Redo"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink)] disabled:opacity-40 hover:border-[var(--border-strong)]"
-                >
+                <button type="button" onClick={handleRedo} disabled={redoStack.length === 0} aria-label="Redo" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] disabled:opacity-40 hover:border-[var(--border-strong)]">
                   <Redo2 className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
 
-            {/* Canvas Stage */}
             <div className="flex items-center justify-center rounded-xl bg-zinc-950 p-3 min-h-[260px] max-h-[440px]">
               <canvas
                 ref={previewCanvasRef}
@@ -1167,12 +1371,11 @@ export function CapCutVideoEditor({
               />
             </div>
 
-            {/* Playback & Quick Actions */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setPlaying((p) => !p)}
+                  onClick={() => setPlaying((p) => (totalDuration > 0 ? !p : false))}
                   disabled={totalDuration <= 0}
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[var(--ink)] px-3.5 text-xs font-semibold text-[var(--canvas)] disabled:opacity-40"
                 >
@@ -1184,28 +1387,13 @@ export function CapCutVideoEditor({
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleSplitAtPlayhead}
-                  disabled={project.videos.length === 0}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 text-xs font-medium text-[var(--ink)] disabled:opacity-40 hover:border-[var(--border-strong)]"
-                >
+                <button type="button" onClick={handleSplitAtPlayhead} disabled={project.videos.length === 0} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 text-xs font-medium disabled:opacity-40 hover:border-[var(--border-strong)]">
                   <Scissors className="h-3.5 w-3.5" /> Split
                 </button>
-                <button
-                  type="button"
-                  onClick={handleDuplicateSelected}
-                  disabled={!selected}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 text-xs font-medium text-[var(--ink)] disabled:opacity-40 hover:border-[var(--border-strong)]"
-                >
+                <button type="button" onClick={handleDuplicateSelected} disabled={!selected} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 text-xs font-medium disabled:opacity-40 hover:border-[var(--border-strong)]">
                   <Copy className="h-3.5 w-3.5" /> Duplicate
                 </button>
-                <button
-                  type="button"
-                  onClick={handleDeleteSelected}
-                  disabled={!selected}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-red-500/30 px-2.5 text-xs font-medium text-red-600 dark:text-red-400 disabled:opacity-40"
-                >
+                <button type="button" onClick={handleDeleteSelected} disabled={!selected} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-red-500/30 px-2.5 text-xs font-medium text-red-600 dark:text-red-400 disabled:opacity-40">
                   <Trash2 className="h-3.5 w-3.5" /> Delete
                 </button>
               </div>
@@ -1214,14 +1402,13 @@ export function CapCutVideoEditor({
 
           {/* Multi-Track Timeline */}
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-semibold text-[var(--ink)]">Multi-Track Timeline</h3>
               <span className="text-[11px] text-[var(--ink-muted)] tabular-nums">
-                Drag clips to reorder · {project.videos.length} video · {project.overlays.length} text · {project.audios.length} audio
+                {project.videos.length} video · {project.overlays.length} overlay · {project.audios.length} audio
               </span>
             </div>
 
-            {/* Playhead Scrubber */}
             <div className="space-y-1">
               <input
                 type="range"
@@ -1245,12 +1432,12 @@ export function CapCutVideoEditor({
 
             {/* Track 1: Video */}
             <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ink-muted)]">
-                <Film className="h-3.5 w-3.5" /> Video Track
+              <div className="flex items-center justify-between text-[11px] font-medium text-[var(--ink-muted)]">
+                <span className="flex items-center gap-1.5"><Film className="h-3.5 w-3.5" /> Video Track (Drag clips to reorder)</span>
               </div>
               {videoSegments.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-[var(--border-hairline)] px-3 py-4 text-center text-xs text-[var(--ink-muted)]">
-                  No video clips yet. Click <strong>Add Video</strong> above.
+                  No verified video clips yet. Drop MP4/WebM/MOV files into the <strong>Video Track Dropzone</strong> above.
                 </div>
               ) : (
                 <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -1264,7 +1451,7 @@ export function CapCutVideoEditor({
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={() => handleDropVideoClip(clip.id)}
                         onClick={() => setSelected({ track: "video", id: clip.id })}
-                        style={{ minWidth: `${Math.max(108, Math.round((duration / timelineTotal) * 480))}px` }}
+                        style={{ minWidth: `${Math.max(120, Math.round((duration / timelineTotal) * 480))}px` }}
                         className={`cursor-pointer rounded-lg border px-2.5 py-2 text-left transition ${
                           isSel
                             ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
@@ -1276,30 +1463,12 @@ export function CapCutVideoEditor({
                           <span className="font-mono text-[10px] opacity-80 tabular-nums shrink-0">{duration.toFixed(1)}s</span>
                         </div>
                         <div className="mt-1 flex items-center justify-between text-[10px] opacity-75 tabular-nums">
-                          <span>{clip.speed}x · {clip.transition}</span>
+                          <span>{clip.width}×{clip.height} · {clip.speed}x</span>
                           <span className="flex items-center gap-0.5">
-                            <button
-                              type="button"
-                              aria-label="Move clip left"
-                              disabled={idx === 0}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                moveVideoClip(clip.id, -1);
-                              }}
-                              className="p-0.5 disabled:opacity-30"
-                            >
+                            <button type="button" aria-label="Move clip left" disabled={idx === 0} onClick={(e) => { e.stopPropagation(); moveVideoClip(clip.id, -1); }} className="p-0.5 disabled:opacity-30">
                               <ArrowLeft className="h-3 w-3" />
                             </button>
-                            <button
-                              type="button"
-                              aria-label="Move clip right"
-                              disabled={idx === videoSegments.length - 1}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                moveVideoClip(clip.id, 1);
-                              }}
-                              className="p-0.5 disabled:opacity-30"
-                            >
+                            <button type="button" aria-label="Move clip right" disabled={idx === videoSegments.length - 1} onClick={(e) => { e.stopPropagation(); moveVideoClip(clip.id, 1); }} className="p-0.5 disabled:opacity-30">
                               <ArrowRight className="h-3 w-3" />
                             </button>
                           </span>
@@ -1311,25 +1480,15 @@ export function CapCutVideoEditor({
               )}
             </div>
 
-            {/* Track 2: Text & Stickers */}
+            {/* Track 2: Text, Stickers & Image Overlays */}
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ink-muted)]">
-                  <Type className="h-3.5 w-3.5" /> Text & Stickers Track
+                  <Type className="h-3.5 w-3.5" /> Text, Stickers & Image Overlays
                 </span>
                 <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={newCaptionText}
-                    onChange={(e) => setNewCaptionText(e.target.value)}
-                    placeholder="Caption text"
-                    className="h-7 w-36 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-[11px]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => addOverlay("caption")}
-                    className="inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border-strong)] px-2 text-[11px] font-medium hover:bg-[var(--surface-subtle)]"
-                  >
+                  <input type="text" value={newCaptionText} onChange={(e) => setNewCaptionText(e.target.value)} placeholder="Caption text" className="h-7 w-36 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-[11px]" />
+                  <button type="button" onClick={() => addTextOverlay("caption")} className="inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border-strong)] px-2 text-[11px] font-medium hover:bg-[var(--surface-subtle)]">
                     <Plus className="h-3 w-3" /> Caption
                   </button>
                 </div>
@@ -1349,7 +1508,7 @@ export function CapCutVideoEditor({
                             : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink)]"
                         }`}
                       >
-                        {ov.kind === "sticker" ? "Badge" : "Text"}: {ov.text.slice(0, 16)} ({fmtTime(ov.start)})
+                        {ov.kind === "image" ? "Image" : ov.kind === "sticker" ? "Sticker" : "Text"}: {ov.text.slice(0, 16)} ({fmtTime(ov.start)})
                       </button>
                     );
                   })}
@@ -1360,12 +1519,7 @@ export function CapCutVideoEditor({
                   <Smile className="h-3 w-3" /> Stickers:
                 </span>
                 {STICKER_PRESETS.map((label) => (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => addOverlay("sticker", label)}
-                    className="rounded border border-[var(--border-hairline)] px-2 py-0.5 text-[10px] font-bold hover:border-[var(--border-strong)]"
-                  >
+                  <button key={label} type="button" onClick={() => addTextOverlay("sticker", label)} className="rounded border border-[var(--border-hairline)] px-2 py-0.5 text-[10px] font-bold hover:border-[var(--border-strong)]">
                     +{label}
                   </button>
                 ))}
@@ -1378,7 +1532,7 @@ export function CapCutVideoEditor({
                 <Music className="h-3.5 w-3.5" /> Audio Track
               </div>
               {project.audios.length === 0 ? (
-                <p className="text-[11px] text-[var(--ink-muted)]">No background music added (optional).</p>
+                <p className="text-[11px] text-[var(--ink-muted)]">No background audio added (optional).</p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {project.audios.map((a) => {
@@ -1404,16 +1558,17 @@ export function CapCutVideoEditor({
           </div>
         </div>
 
-        {/* Right: Inspector & Step 3 Export */}
+        {/* Right: Inspector & Export */}
         <div className="xl:col-span-4 space-y-4">
-          {/* Inspector */}
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold text-[var(--ink)]">
                 {selectedVideo
                   ? "Selected Video Clip"
                   : selectedOverlay
-                  ? "Selected Caption / Sticker"
+                  ? selectedOverlay.kind === "image"
+                    ? "Selected Image Overlay"
+                    : "Selected Caption / Sticker"
                   : selectedAudio
                   ? "Selected Audio Track"
                   : "Clip Inspector"}
@@ -1431,56 +1586,34 @@ export function CapCutVideoEditor({
 
             {!selected && (
               <p className="text-xs text-[var(--ink-muted)]">
-                Select any video, caption, sticker, or audio clip on the timeline to trim, change speed, or apply transitions.
+                Select any clip, overlay, or audio track on the timeline to trim, adjust speed, or edit transitions.
               </p>
             )}
 
             {selectedVideo && (
               <div className="space-y-3 text-xs">
+                <p className="font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
+                  {selectedVideo.width} × {selectedVideo.height} px · {selectedVideo.sourceDuration.toFixed(1)}s source
+                </p>
                 <div>
                   <div className="flex justify-between mb-1">
                     <span className="text-[var(--ink-secondary)]">Trim Start</span>
                     <span className="font-mono tabular-nums">{selectedVideo.trimStart.toFixed(1)}s</span>
                   </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={Math.max(0.1, selectedVideo.trimEnd - 0.2)}
-                    step={0.1}
-                    value={selectedVideo.trimStart}
-                    onChange={(e) => updateSelectedVideo({ trimStart: Number(e.target.value) })}
-                    className="w-full accent-[var(--ink)]"
-                  />
+                  <input type="range" min={0} max={Math.max(0.1, selectedVideo.trimEnd - 0.2)} step={0.1} value={selectedVideo.trimStart} onChange={(e) => updateSelectedVideo({ trimStart: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
                 </div>
                 <div>
                   <div className="flex justify-between mb-1">
                     <span className="text-[var(--ink-secondary)]">Trim End</span>
                     <span className="font-mono tabular-nums">{selectedVideo.trimEnd.toFixed(1)}s</span>
                   </div>
-                  <input
-                    type="range"
-                    min={Math.min(selectedVideo.sourceDuration, selectedVideo.trimStart + 0.2)}
-                    max={selectedVideo.sourceDuration}
-                    step={0.1}
-                    value={selectedVideo.trimEnd}
-                    onChange={(e) => updateSelectedVideo({ trimEnd: Number(e.target.value) })}
-                    className="w-full accent-[var(--ink)]"
-                  />
+                  <input type="range" min={Math.min(selectedVideo.sourceDuration, selectedVideo.trimStart + 0.2)} max={selectedVideo.sourceDuration} step={0.1} value={selectedVideo.trimEnd} onChange={(e) => updateSelectedVideo({ trimEnd: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
                 </div>
                 <div>
                   <span className="block mb-1 text-[var(--ink-secondary)]">Speed</span>
                   <div className="grid grid-cols-3 gap-1">
                     {SPEED_OPTIONS.map((sp) => (
-                      <button
-                        key={sp}
-                        type="button"
-                        onClick={() => updateSelectedVideo({ speed: sp })}
-                        className={`min-h-8 rounded-md border text-[11px] font-medium tabular-nums ${
-                          selectedVideo.speed === sp
-                            ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
-                            : "border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
-                        }`}
-                      >
+                      <button key={sp} type="button" onClick={() => updateSelectedVideo({ speed: sp })} className={`min-h-8 rounded-md border text-[11px] font-medium tabular-nums ${selectedVideo.speed === sp ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)] hover:border-[var(--border-strong)]"}`}>
                         {sp}x
                       </button>
                     ))}
@@ -1490,67 +1623,28 @@ export function CapCutVideoEditor({
                   <span className="block mb-1 text-[var(--ink-secondary)]">Transition In</span>
                   <div className="grid grid-cols-4 gap-1">
                     {TRANSITIONS.map((tr) => (
-                      <button
-                        key={tr.id}
-                        type="button"
-                        onClick={() => updateSelectedVideo({ transition: tr.id })}
-                        className={`min-h-8 rounded-md border text-[11px] font-medium ${
-                          selectedVideo.transition === tr.id
-                            ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
-                            : "border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
-                        }`}
-                      >
+                      <button key={tr.id} type="button" onClick={() => updateSelectedVideo({ transition: tr.id })} className={`min-h-8 rounded-md border text-[11px] font-medium ${selectedVideo.transition === tr.id ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)] hover:border-[var(--border-strong)]"}`}>
                         {tr.label}
                       </button>
                     ))}
                   </div>
                 </div>
-
                 {showMore && (
                   <div className="space-y-3 border-t border-[var(--border-hairline)] pt-3">
-                    <div>
+                    <label className="block">
                       <span className="block mb-1 text-[var(--ink-secondary)]">Color Filter</span>
-                      <select
-                        value={selectedVideo.filter}
-                        onChange={(e) => updateSelectedVideo({ filter: e.target.value as FilterKind })}
-                        className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-xs"
-                      >
+                      <select value={selectedVideo.filter} onChange={(e) => updateSelectedVideo({ filter: e.target.value as FilterKind })} className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-xs">
                         {FILTERS.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.label}
-                          </option>
+                          <option key={f.id} value={f.id}>{f.label}</option>
                         ))}
                       </select>
-                    </div>
+                    </label>
                     <div>
                       <div className="flex justify-between mb-1">
                         <span className="text-[var(--ink-secondary)]">Clip Preview Volume</span>
                         <span className="font-mono tabular-nums">{Math.round(selectedVideo.volume * 100)}%</span>
                       </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={1}
-                        step={0.05}
-                        value={selectedVideo.volume}
-                        onChange={(e) => updateSelectedVideo({ volume: Number(e.target.value) })}
-                        className="w-full accent-[var(--ink)]"
-                      />
-                    </div>
-                    <div>
-                      <div className="flex justify-between mb-1">
-                        <span className="text-[var(--ink-secondary)]">Transition Length</span>
-                        <span className="font-mono tabular-nums">{selectedVideo.transitionDuration.toFixed(1)}s</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0.2}
-                        max={1.8}
-                        step={0.1}
-                        value={selectedVideo.transitionDuration}
-                        onChange={(e) => updateSelectedVideo({ transitionDuration: Number(e.target.value) })}
-                        className="w-full accent-[var(--ink)]"
-                      />
+                      <input type="range" min={0} max={1} step={0.05} value={selectedVideo.volume} onChange={(e) => updateSelectedVideo({ volume: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
                     </div>
                   </div>
                 )}
@@ -1559,86 +1653,49 @@ export function CapCutVideoEditor({
 
             {selectedOverlay && (
               <div className="space-y-3 text-xs">
-                <label className="block">
-                  <span className="block mb-1 text-[var(--ink-secondary)]">Text</span>
-                  <input
-                    type="text"
-                    value={selectedOverlay.text}
-                    onChange={(e) => updateSelectedOverlay({ text: e.target.value })}
-                    className="w-full min-h-9 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2.5 text-xs"
-                  />
-                </label>
+                {selectedOverlay.kind !== "image" ? (
+                  <label className="block">
+                    <span className="block mb-1 text-[var(--ink-secondary)]">Text</span>
+                    <input type="text" value={selectedOverlay.text} onChange={(e) => updateSelectedOverlay({ text: e.target.value })} className="w-full min-h-9 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2.5 text-xs" />
+                  </label>
+                ) : (
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="text-[var(--ink-secondary)]">Overlay Size</span>
+                      <span className="font-mono tabular-nums">{Math.round(selectedOverlay.widthRatio * 100)}%</span>
+                    </div>
+                    <input type="range" min={0.1} max={0.9} step={0.02} value={selectedOverlay.widthRatio} onChange={(e) => updateSelectedOverlay({ widthRatio: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-2">
                   <label>
                     <span className="block mb-1 text-[var(--ink-secondary)]">Start (s)</span>
-                    <input
-                      type="number"
-                      min={0}
-                      step={0.1}
-                      value={selectedOverlay.start}
-                      onChange={(e) => updateSelectedOverlay({ start: Math.max(0, Number(e.target.value)) })}
-                      className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono text-xs"
-                    />
+                    <input type="number" min={0} step={0.1} value={selectedOverlay.start} onChange={(e) => updateSelectedOverlay({ start: Math.max(0, Number(e.target.value)) })} className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono text-xs" />
                   </label>
                   <label>
                     <span className="block mb-1 text-[var(--ink-secondary)]">Duration (s)</span>
-                    <input
-                      type="number"
-                      min={0.2}
-                      step={0.1}
-                      value={selectedOverlay.duration}
-                      onChange={(e) => updateSelectedOverlay({ duration: Math.max(0.2, Number(e.target.value)) })}
-                      className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono text-xs"
-                    />
+                    <input type="number" min={0.2} step={0.1} value={selectedOverlay.duration} onChange={(e) => updateSelectedOverlay({ duration: Math.max(0.2, Number(e.target.value)) })} className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono text-xs" />
                   </label>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <label>
-                    <span className="block mb-1 text-[var(--ink-secondary)]">Horizontal Position</span>
-                    <input
-                      type="range"
-                      min={0.1}
-                      max={0.9}
-                      step={0.02}
-                      value={selectedOverlay.x}
-                      onChange={(e) => updateSelectedOverlay({ x: Number(e.target.value) })}
-                      className="w-full accent-[var(--ink)]"
-                    />
+                    <span className="block mb-1 text-[var(--ink-secondary)]">X Position</span>
+                    <input type="range" min={0.1} max={0.9} step={0.02} value={selectedOverlay.x} onChange={(e) => updateSelectedOverlay({ x: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
                   </label>
                   <label>
-                    <span className="block mb-1 text-[var(--ink-secondary)]">Vertical Position</span>
-                    <input
-                      type="range"
-                      min={0.1}
-                      max={0.92}
-                      step={0.02}
-                      value={selectedOverlay.y}
-                      onChange={(e) => updateSelectedOverlay({ y: Number(e.target.value) })}
-                      className="w-full accent-[var(--ink)]"
-                    />
+                    <span className="block mb-1 text-[var(--ink-secondary)]">Y Position</span>
+                    <input type="range" min={0.1} max={0.92} step={0.02} value={selectedOverlay.y} onChange={(e) => updateSelectedOverlay({ y: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
                   </label>
                 </div>
-                {showMore && (
+                {showMore && selectedOverlay.kind !== "image" && (
                   <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-3">
                     <label>
                       <span className="block mb-1 text-[var(--ink-secondary)]">Text Color</span>
-                      <input
-                        type="color"
-                        value={selectedOverlay.color}
-                        onChange={(e) => updateSelectedOverlay({ color: e.target.value })}
-                        className="h-8 w-full rounded border border-[var(--border-hairline)]"
-                      />
+                      <input type="color" value={selectedOverlay.color} onChange={(e) => updateSelectedOverlay({ color: e.target.value })} className="h-8 w-full rounded border border-[var(--border-hairline)]" />
                     </label>
                     <label>
                       <span className="block mb-1 text-[var(--ink-secondary)]">Font Size</span>
-                      <input
-                        type="number"
-                        min={14}
-                        max={72}
-                        value={selectedOverlay.fontSize}
-                        onChange={(e) => updateSelectedOverlay({ fontSize: Number(e.target.value) })}
-                        className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono text-xs"
-                      />
+                      <input type="number" min={14} max={72} value={selectedOverlay.fontSize} onChange={(e) => updateSelectedOverlay({ fontSize: Number(e.target.value) })} className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono text-xs" />
                     </label>
                   </div>
                 )}
@@ -1652,68 +1709,23 @@ export function CapCutVideoEditor({
                     <span className="text-[var(--ink-secondary)]">Timeline Offset</span>
                     <span className="font-mono tabular-nums">{selectedAudio.start.toFixed(1)}s</span>
                   </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={Math.max(5, totalDuration)}
-                    step={0.2}
-                    value={selectedAudio.start}
-                    onChange={(e) => updateSelectedAudio({ start: Number(e.target.value) })}
-                    className="w-full accent-[var(--ink)]"
-                  />
+                  <input type="range" min={0} max={Math.max(5, totalDuration)} step={0.2} value={selectedAudio.start} onChange={(e) => updateSelectedAudio({ start: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
                 </div>
                 <div>
                   <div className="flex justify-between mb-1">
                     <span className="text-[var(--ink-secondary)]">Volume</span>
                     <span className="font-mono tabular-nums">{Math.round(selectedAudio.volume * 100)}%</span>
                   </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={selectedAudio.volume}
-                    onChange={(e) => updateSelectedAudio({ volume: Number(e.target.value) })}
-                    className="w-full accent-[var(--ink)]"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <label>
-                    <span className="block mb-1 text-[var(--ink-secondary)]">Trim Start</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={Math.max(0, selectedAudio.trimEnd - 0.5)}
-                      step={0.2}
-                      value={selectedAudio.trimStart}
-                      onChange={(e) => updateSelectedAudio({ trimStart: Math.max(0, Number(e.target.value)) })}
-                      className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono text-xs"
-                    />
-                  </label>
-                  <label>
-                    <span className="block mb-1 text-[var(--ink-secondary)]">Trim End</span>
-                    <input
-                      type="number"
-                      min={Math.min(selectedAudio.sourceDuration, selectedAudio.trimStart + 0.5)}
-                      max={selectedAudio.sourceDuration}
-                      step={0.2}
-                      value={selectedAudio.trimEnd}
-                      onChange={(e) =>
-                        updateSelectedAudio({ trimEnd: Math.min(selectedAudio.sourceDuration, Number(e.target.value)) })
-                      }
-                      className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono text-xs"
-                    />
-                  </label>
+                  <input type="range" min={0} max={1} step={0.05} value={selectedAudio.volume} onChange={(e) => updateSelectedAudio({ volume: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
                 </div>
               </div>
             )}
           </div>
 
-          {/* Step 3: Device-Adaptive Export */}
+          {/* Step 3: Export */}
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 space-y-3">
             <h3 className="text-xs font-semibold text-[var(--ink)]">Export Video (100% On-Device)</h3>
             <p className="text-[11px] text-[var(--ink-muted)]">{caps.summary}</p>
-
             <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
@@ -1723,103 +1735,59 @@ export function CapCutVideoEditor({
                   { id: "1080p", label: "1080p Full HD" },
                 ] as Array<{ id: ExportProfileKey; label: string }>
               ).map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setExportProfile(p.id)}
-                  className={`min-h-9 rounded-lg border px-2 text-xs font-medium tabular-nums ${
-                    exportProfile === p.id
-                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
-                      : "border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
-                  }`}
-                >
+                <button key={p.id} type="button" onClick={() => setExportProfile(p.id)} className={`min-h-9 rounded-lg border px-2 text-xs font-medium tabular-nums ${exportProfile === p.id ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)] hover:border-[var(--border-strong)]"}`}>
                   {p.label}
                 </button>
               ))}
             </div>
-
             {showMore && (
               <div className="flex items-center justify-between gap-2 text-xs pt-1">
                 <span className="text-[var(--ink-secondary)]">Frame rate</span>
                 <div className="flex gap-1">
                   {[24, 30].map((fps) => (
-                    <button
-                      key={fps}
-                      type="button"
-                      onClick={() => setExportFps(fps as 24 | 30)}
-                      className={`min-h-7 rounded border px-2.5 text-[11px] tabular-nums ${
-                        exportFps === fps
-                          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
-                          : "border-[var(--border-hairline)]"
-                      }`}
-                    >
+                    <button key={fps} type="button" onClick={() => setExportFps(fps as 24 | 30)} className={`min-h-7 rounded border px-2.5 text-[11px] tabular-nums ${exportFps === fps ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)]"}`}>
                       {fps} fps
                     </button>
                   ))}
                 </div>
               </div>
             )}
-
             {isAboveRecommended && (
               <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-800 dark:text-amber-300">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>
-                  {effectiveProfile} is above your device&apos;s recommended {caps.recommended} profile and may be slow or run low on memory.
-                </span>
+                <span>{effectiveProfile} is above your device&apos;s recommended {caps.recommended} profile and may run slowly.</span>
               </div>
             )}
-
             {exporting ? (
               <div className="space-y-2">
                 <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                  <div
-                    className="h-full bg-[var(--ink)] transition-all"
-                    style={{ width: `${exportProgress}%` }}
-                  />
+                  <div className="h-full bg-[var(--ink)] transition-all" style={{ width: `${exportProgress}%` }} />
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-[var(--ink-secondary)] tabular-nums">
                   <span>{exportStatus}</span>
                   <span>{exportProgress}%</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={cancelExport}
-                  className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-red-500/40 text-xs font-semibold text-red-600 dark:text-red-400"
-                >
+                <button type="button" onClick={cancelExport} className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-red-500/40 text-xs font-semibold text-red-600 dark:text-red-400">
                   <Square className="h-3.5 w-3.5" /> Cancel Export
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => void handleExport()}
-                disabled={project.videos.length === 0}
-                className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--ink)] px-4 text-xs font-semibold text-[var(--canvas)] disabled:opacity-40 hover:opacity-90"
-              >
+              <button type="button" onClick={() => void handleExport()} disabled={project.videos.length === 0} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--ink)] px-4 text-xs font-semibold text-[var(--canvas)] disabled:opacity-40 hover:opacity-90">
                 <Download className="h-4 w-4" />
                 <span>Export {effectiveProfile} {caps.preferredExt.toUpperCase()}</span>
               </button>
             )}
-
             {exportedUrl && !exporting && (
               <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
                 <p className="font-medium text-emerald-800 dark:text-emerald-300 tabular-nums">
                   Ready: {exportedName} ({(exportedSize / 1024 / 1024).toFixed(2)} MB)
                 </p>
                 <video src={exportedUrl} controls className="max-h-40 w-full rounded bg-black" />
-                <a
-                  href={exportedUrl}
-                  download={exportedName}
-                  className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
-                >
-                  <Download className="h-3.5 w-3.5" /> Download Video
+                <a href={exportedUrl} download={exportedName} className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800">
+                  <Upload className="h-3.5 w-3.5 rotate-180" /> Download Video
                 </a>
               </div>
             )}
-
-            <p className="text-[11px] text-[var(--ink-muted)]">
-              Videos render inside your browser tab at real-time speed without watermarks or uploads. Keep this tab open while exporting.
-            </p>
           </div>
         </div>
       </div>

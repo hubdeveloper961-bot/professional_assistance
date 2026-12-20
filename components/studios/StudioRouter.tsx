@@ -13,6 +13,7 @@ import { IdPhotoSuiteStudio } from "@/components/IdPhotoSuiteStudio";
 import { OfficeSuiteStudio } from "@/components/OfficeSuiteStudio";
 import { OcrStudio } from "@/components/OcrStudio";
 import { CareerDocsBuilder } from "@/components/CareerDocsBuilder";
+import { LetterBuilder } from "@/components/LetterBuilder";
 import { DesignCanvasStudio } from "@/components/DesignCanvasStudio";
 import { CreativeStudio } from "@/components/CreativeStudio";
 import { QrEnhancedStudio } from "./QrEnhancedStudio";
@@ -147,7 +148,7 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
   const [imageTool, setImageTool] = useState<ImageSuiteToolId>("image-converter");
   const [idTool, setIdTool] = useState<IdPhotoToolId>("passport-photo-maker");
   const [officeTool, setOfficeTool] = useState<OfficeToolId>("word-editor");
-  const [docsTab, setDocsTab] = useState<"career" | "office" | "ocr" | "scanner">("career");
+  const [docsTab, setDocsTab] = useState<"career" | "letters" | "office" | "ocr" | "scanner">("career");
   const [designTab, setDesignTab] = useState<"canvas" | "quick">("canvas");
   const [notice, setNotice] = useState<{ text: string; kind: "info" | "success" | "error" } | null>(null);
 
@@ -172,7 +173,8 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
       } else if (slug === "docs") {
         if (hash === "ocr") setDocsTab("ocr");
         else if (hash === "scanner") setDocsTab("scanner");
-        else if (hash === "career-builder" || hash === "cv" || hash === "resume" || hash === "letter") setDocsTab("career");
+        else if (hash === "letter" || hash === "letters") setDocsTab("letters");
+        else if (hash === "career-builder" || hash === "cv" || hash === "resume") setDocsTab("career");
         else if (isValidOfficeToolId(hash)) {
           setDocsTab("office");
           setOfficeTool(hash);
@@ -352,9 +354,10 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
 
       {slug === "docs" && (
         <div className="space-y-5">
-          <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-3">
+          <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-3 print:hidden">
             {[
-              { id: "career", label: "CV, Resume & Letters (25)" },
+              { id: "career", label: "CV & Resume Builder (13)" },
+              { id: "letters", label: "Official Letters Engine (12)" },
               { id: "office", label: "Office & Data Suite (29)" },
               { id: "ocr", label: "Offline OCR (tesseract.js)" },
               { id: "scanner", label: "Camera Document Scanner" },
@@ -362,7 +365,7 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setDocsTab(item.id as "career" | "office" | "ocr" | "scanner")}
+                onClick={() => setDocsTab(item.id as "career" | "letters" | "office" | "ocr" | "scanner")}
                 className={`min-h-9 rounded-lg border px-3 text-xs font-medium whitespace-nowrap shrink-0 ${
                   docsTab === item.id
                     ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
@@ -375,6 +378,7 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
           </div>
 
           {docsTab === "career" && <CareerDocsBuilder onNotify={handleNotify} />}
+          {docsTab === "letters" && <LetterBuilder onNotify={handleNotify} />}
           {docsTab === "office" && (
             <OfficeSuiteStudio
               locale={legacyLocale}

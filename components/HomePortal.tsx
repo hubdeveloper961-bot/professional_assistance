@@ -187,6 +187,69 @@ export function HomePortal() {
         </div>
       </section>
 
+      {/* Student & Stationary / Print-Shop Quick Lanes */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-sm sm:text-base font-semibold text-[var(--ink)]">
+                Student Quick Lane
+              </h2>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                CVs, formal letters, OCR notes, study calculators & video projects.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs nf-watch-stack">
+            {[
+              { label: "CV & Resume Builder", href: "/studio/docs#cv" },
+              { label: "Official Letters (12)", href: "/studio/docs#letters" },
+              { label: "Timeline Video Editor", href: "/studio/media#timeline" },
+              { label: "Offline OCR Scanner", href: "/studio/docs#ocr" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="flex min-h-10 items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 font-medium text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors"
+              >
+                <span className="truncate">{item.label}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] rtl:rotate-180" aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-sm sm:text-base font-semibold text-[var(--ink)]">
+                Stationary & Print-Shop Lane
+              </h2>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                Passport sheets, PDF shrink/merge, PDF ↔ PUB & print cards.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs nf-watch-stack">
+            {[
+              { label: "Passport / ID Print Sheet", href: "/studio/passport#print-sheet-generator" },
+              { label: "Compress PDF (KB)", href: "/studio/pdf#pdf-suite/compress-pdf" },
+              { label: "Merge & Split PDF", href: "/studio/pdf#pdf-suite/merge-pdf" },
+              { label: "Cards & Flyers Canvas", href: "/studio/design#canvas" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="flex min-h-10 items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 font-medium text-[var(--ink)] hover:border-[var(--border-strong)] transition-colors"
+              >
+                <span className="truncate">{item.label}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] rtl:rotate-180" aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Prominent CEO & Founder Spotlight + 101 Instant-Searchable Facts */}
       <CeoSpotlight101 variant="home" />
 
