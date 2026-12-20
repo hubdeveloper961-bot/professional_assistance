@@ -228,6 +228,10 @@
     "education": {
       "title": "Elimu & Mwanafunzi",
       "short": "Kikokotoo cha sayansi, GPA, jedwali la elementi, kadi na nukuu."
+    },
+    "diagrams": {
+      "title": "Studio ya NagaDiagram",
+      "short": "Michoro ya Flowchart, ERD, UML, Use Case, DFD, IPO na Swimlane yenye Mermaid."
     }
   },
   "quickBar": {

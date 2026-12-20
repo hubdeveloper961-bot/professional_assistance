@@ -8,6 +8,7 @@ import {
   FileText,
   Film,
   FolderArchive,
+  GitBranch,
   GraduationCap,
   Image as ImageIcon,
   Palette,
@@ -48,5 +49,7 @@ export function StudioIcon({
       return <Briefcase className={className} aria-hidden="true" />;
     case "education":
       return <GraduationCap className={className} aria-hidden="true" />;
+    case "diagrams":
+      return <GitBranch className={className} aria-hidden="true" />;
   }
 }

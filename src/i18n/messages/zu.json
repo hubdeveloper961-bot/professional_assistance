@@ -228,6 +228,10 @@
     "education": {
       "title": "Imfundo & Umfundi",
       "short": "Izibalo, GPA, ithebula le-chemistry & ama-flashcard."
+    },
+    "diagrams": {
+      "title": "NagaDiagram Studio",
+      "short": "Imidwebo ye-Flowchart, ERD, UML, Use Case, DFD, IPO ne-Swimlane ne-Mermaid."
     }
   },
   "quickBar": {

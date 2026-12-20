@@ -13,7 +13,8 @@ export type StudioSlug =
   | "files"
   | "text"
   | "business"
-  | "education";
+  | "education"
+  | "diagrams";
 
 export interface StudioMeta {
   slug: StudioSlug;
@@ -169,6 +170,17 @@ export const STUDIOS: StudioMeta[] = [
     highlights: ["Scientific & GPA", "Periodic Table", "Flashcards", "Citation Builder"],
     keywords: ["education", "student", "calculator", "scientific", "fraction", "geometry", "gpa", "cgpa", "periodic table", "chemistry", "molecular", "timetable", "flashcards", "citation", "apa", "mla"],
   },
+  {
+    slug: "diagrams",
+    title: "NagaDiagram Studio",
+    shortDesc: "Flowchart, ERD, UML, Use Case, DFD/Context, IPO & Swimlane diagrams.",
+    description:
+      "Complete client-side System Analysis & Design diagramming studio for students and architects: Flowchart, ERD (PK/FK & Crow's Foot), UML, Use Case, DFD/Context/Identify, IPO, and Swimlane with Mermaid, SVG, PNG, PDF & .nagadiagram.json export.",
+    accent: "#0284c7",
+    toolCount: 7,
+    highlights: ["Flowchart & DFD", "ERD & UML Class", "Use Case & IPO", "Mermaid & PDF"],
+    keywords: ["diagram", "nagadiagram", "flowchart", "erd", "uml", "use case", "dfd", "context", "ipo", "swimlane", "mermaid", "architecture", "system analysis"],
+  },
 ];
 
 export const TOOL_REGISTRY: ToolRegistryItem[] = [
@@ -222,8 +234,18 @@ export const TOOL_REGISTRY: ToolRegistryItem[] = [
   { id: "design-fabric-canvas", studio: "design", title: "Quick Vector Canvas", description: "Fast object-based canvas editor for quick posters, stickers & print graphics.", href: "/studio/design#fabric", keywords: ["vector", "quick canvas", "poster", "sticker", "print"] },
   { id: "design-print-cards", studio: "design", title: "Business Card & Certificate Maker", description: "Design cards & certificates and export A4 print sheets with cut guides.", href: "/studio/design#studio", keywords: ["business card", "certificate", "id card", "print sheet", "a4"] },
   { id: "design-meme", studio: "design", title: "Meme & Quote Poster Maker", description: "Create memes, quote posters, flyers & social graphics.", href: "/studio/design#quick", keywords: ["meme", "poster", "flyer", "quote", "social"] },
+  { id: "design-nagawire", studio: "design", title: "NagaWire Flow & Device Prototype", description: "Connect multi-screen UI flows, preview animations, test exact phone/tablet/watch shells, import .nagawire / JSON / SVG, and export .nagawire.", href: "/studio/design/wire", keywords: ["nagawire", "wire", "flow", "prototype", "device", "iphone", "android", "watch", "fig", "nwire"], popular: true },
   { id: "design-collage", studio: "design", title: "Photo Collage & Grid", description: "Combine 2–4+ photos into balanced print or social grids.", href: "/studio/design#studio", keywords: ["collage", "grid", "layout", "photo"] },
   { id: "design-sticker", studio: "design", title: "Sticker & Status Framer", description: "Build 512×512 stickers & 9:16 vertical status frames.", href: "/studio/design#quick", keywords: ["sticker", "status", "whatsapp", "9:16"] },
+
+  // System Analysis & Design Diagrams (NagaDiagram)
+  { id: "diag-flowchart", studio: "diagrams", title: "NagaDiagram Flowchart Studio", description: "Build Start/End, Process, Decision & I/O flowcharts with rule checks and Mermaid export.", href: "/studio/diagrams#flowchart", keywords: ["flowchart", "diagram", "process", "decision", "nagadiagram", "mermaid"], popular: true },
+  { id: "diag-erd", studio: "diagrams", title: "ERD Database Schema Diagram", description: "Design entities with PK/FK attributes and 1:1, 1:N, M:N Crow's Foot relationships.", href: "/studio/diagrams#erd", keywords: ["erd", "database", "entity", "relationship", "pk", "fk", "sql"] },
+  { id: "diag-uml", studio: "diagrams", title: "UML Class & Sequence Studio", description: "Model classes, lifelines, states, components & deployment nodes.", href: "/studio/diagrams#uml", keywords: ["uml", "class", "sequence", "state", "component", "architecture"] },
+  { id: "diag-usecase", studio: "diagrams", title: "Use Case Diagram Builder", description: "System boundaries, actors, use cases, <<include>> & <<extend>> links.", href: "/studio/diagrams#usecase", keywords: ["use case", "actor", "boundary", "include", "extend"] },
+  { id: "diag-dfd", studio: "diagrams", title: "DFD / Context / Identify Map", description: "Data Flow diagrams (External Entities, Processes, Data Stores, Context/Level-0).", href: "/studio/diagrams#dfd", keywords: ["dfd", "context", "data flow", "identify", "level 0"] },
+  { id: "diag-ipo", studio: "diagrams", title: "IPO Input-Process-Output Builder", description: "Structured Input → Process → Output cards and pipelines.", href: "/studio/diagrams#ipo", keywords: ["ipo", "input", "process", "output", "system"] },
+  { id: "diag-swimlane", studio: "diagrams", title: "Swimlane & Network Architecture", description: "Cross-functional roles/lanes, gateways & network architecture diagrams.", href: "/studio/diagrams#swimlane", keywords: ["swimlane", "lane", "network", "architecture", "gateway"] },
 
   // QR & Barcode
   { id: "qr-generator", studio: "qr", title: "QR Code Generator", description: "URL, Wi-Fi, vCard, WhatsApp, SMS, Email, Event QR.", href: "/studio/qr", keywords: ["qr", "wifi", "vcard", "whatsapp", "url", "event"], popular: true },

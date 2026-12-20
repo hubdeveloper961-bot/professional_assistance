@@ -228,6 +228,10 @@
     "education": {
       "title": "Éducation & Étudiant",
       "short": "Maths scientifiques, GPA, tableau périodique & citations."
+    },
+    "diagrams": {
+      "title": "Studio NagaDiagram",
+      "short": "Organigrammes, ERD, UML, Cas d’usage, DFD, IPO et couloirs avec Mermaid."
     }
   },
   "quickBar": {

@@ -38,6 +38,8 @@ import {
   Type,
   Undo2,
   Unlock,
+  Upload,
+  AlertTriangle,
   X,
 } from "lucide-react";
 import {
@@ -78,6 +80,17 @@ import {
   type DeviceOrientation,
   type DevicePresetId,
 } from "@/src/data/devicePresets";
+import {
+  WORKSPACE_PROFILES,
+  getWorkspaceProfile,
+  type StudioWorkspaceId,
+} from "@/src/lib/design/workspaceProfiles";
+import {
+  importNagaWireFile,
+  parseNagaWireText,
+  serializeNagaWire,
+  type NagaWireImportResult,
+} from "@/src/lib/design/nagaWireCodec";
 import { PrototypeDeviceStage } from "./PrototypeDeviceStage";
 import { PrototypeFlowCanvas, type WireConnection } from "./PrototypeFlowCanvas";
 import { TRANSITION_LABELS, TransitionPreviewBox } from "./TransitionPreviewBox";
@@ -102,7 +115,6 @@ const DEFAULT_BRAND_KIT: BrandKit = {
 
 const BRAND_KIT_STORAGE_KEY = "nagafile-brand-kit-v1";
 
-type WorkspaceMode = "print" | "frame" | "craft" | "wire";
 type PrintPaperId = "a4" | "4r" | "5r" | "6r";
 
 const PRINT_PAPERS: Record<PrintPaperId, { label: string; w: number; h: number }> = {
@@ -131,14 +143,18 @@ const TOOL_BUTTONS: Array<{ id: DesignToolId; label: string; icon: typeof MouseP
 
 export function NagaDesignStudio({
   onNotify = () => {},
+  initialWorkspace = "craft",
 }: {
   onNotify?: (msg: string, kind?: "info" | "success" | "error") => void;
+  initialWorkspace?: StudioWorkspaceId;
 }) {
-  const [project, setProject] = useState<DesignProject>(() => hydrateTemplate("poster"));
+  const initialProfile = getWorkspaceProfile(initialWorkspace);
+  const [project, setProject] = useState<DesignProject>(() => hydrateTemplate(initialProfile.defaultPreset));
   const [undoStack, setUndoStack] = useState<DesignProject[]>([]);
   const [redoStack, setRedoStack] = useState<DesignProject[]>([]);
 
-  const [mode, setMode] = useState<WorkspaceMode>("craft");
+  const [mode, setMode] = useState<StudioWorkspaceId>(initialWorkspace);
+  const activeProfile = getWorkspaceProfile(mode);
   const [showInspect, setShowInspect] = useState(false);
   const [selectedWireKey, setSelectedWireKey] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<DesignToolId>("move");
@@ -152,6 +168,9 @@ export function NagaDesignStudio({
   const [printPaper, setPrintPaper] = useState<PrintPaperId>("a4");
   const [errorBanner, setErrorBanner] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [pasteImportText, setPasteImportText] = useState("");
+  const [importDiag, setImportDiag] = useState<NagaWireImportResult | null>(null);
 
   // Interactive selections & clone stamp state
   const [marqueeRect, setMarqueeRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
@@ -163,7 +182,7 @@ export function NagaDesignStudio({
   const [deviceOrientation, setDeviceOrientation] = useState<DeviceOrientation>("portrait");
 
   // Local Brand Kit (persisted locally in localStorage) & left panel sub-tab
-  const [leftTab, setLeftTab] = useState<"layers" | "stickers" | "brand" | "resize">("layers");
+  const [leftTab, setLeftTab] = useState<"layers" | "stickers" | "brand" | "resize">(initialProfile.defaultLeftTab);
   const [brandKit, setBrandKit] = useState<BrandKit>(DEFAULT_BRAND_KIT);
   const [newBrandColor, setNewBrandColor] = useState("#2563eb");
 
@@ -311,6 +330,17 @@ export function NagaDesignStudio({
     const autoZoom = Math.min(0.85, 620 / Math.max(f.width, f.height * 0.85));
     setZoom(Math.max(0.28, Number(autoZoom.toFixed(2))));
     onNotify(`Loaded grid-locked ${f.name}.`, "success");
+  };
+
+  const switchWorkspace = (nextId: StudioWorkspaceId) => {
+    const profile = getWorkspaceProfile(nextId);
+    setMode(nextId);
+    setLeftTab(profile.defaultLeftTab);
+    setShowInspect(false);
+    setActiveTool("move");
+    if (!profile.allowedPresets.includes(project.presetId)) {
+      loadTemplate(profile.defaultPreset);
+    }
   };
 
   const resetTemplate = () => {
@@ -536,7 +566,7 @@ export function NagaDesignStudio({
     };
   };
 
-  const ensureRasterLayer = useCallback((): DesignLayer => {
+  const ensureRasterLayer = (): DesignLayer => {
     if (selectedLayer && selectedLayer.kind === "raster" && !selectedLayer.locked) return selectedLayer;
     const raster = createLayer({
       name: `Paint Layer ${activeFrame.layers.length + 1}`,
@@ -551,7 +581,7 @@ export function NagaDesignStudio({
     updateActiveFrame((frame) => ({ ...frame, layers: [...frame.layers, raster] }), false);
     setSelectedLayerId(raster.id);
     return raster;
-  }, [activeFrame.height, activeFrame.layers.length, activeFrame.width, selectedLayer, updateActiveFrame]);
+  };
 
   const handleCanvasPointerDown = async (e: React.PointerEvent<HTMLDivElement>) => {
     if (mode === "wire") return;
@@ -840,25 +870,52 @@ export function NagaDesignStudio({
     onNotify(`Generated ${paper.label} print sheet (${cols * rows} copies).`, "success");
   };
 
-  const exportProjectJson = () => {
-    const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
+  // Multi-flow normalized list
+  const projectFlows: PrototypeFlow[] =
+    project.flows && project.flows.length > 0
+      ? project.flows
+      : [{ id: "flow-1", name: "Flow 1", startFrameId: project.frames[0]?.id ?? activeFrame.id }];
+
+  const triggerDownloadText = (filename: string, content: string, mime = "application/json") => {
+    const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.naga-design.json`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
-    onNotify("Saved local .naga-design.json project file.", "success");
+  };
+
+  const exportProjectJson = () => {
+    if (mode === "wire") {
+      exportPrototypeJson();
+      return;
+    }
+    const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "project";
+    const filename = `${slug}${activeProfile.saveExt}`;
+    const payload = {
+      ...project,
+      format: "naga-workspace",
+      workspace: mode,
+      version: "2.0",
+      exportedAt: new Date().toISOString(),
+    };
+    triggerDownloadText(filename, JSON.stringify(payload, null, 2));
+    onNotify(`Saved ${filename} locally.`, "success");
   };
 
   const importProjectJson = (file: File | undefined) => {
     if (!file) return;
+    if (mode === "wire" || file.name.toLowerCase().endsWith(".nagawire") || file.name.toLowerCase().endsWith(".fig") || file.name.toLowerCase().endsWith(".svg")) {
+      void handleNagaWireFileImport(file);
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result)) as DesignProject;
         if (!parsed.frames || !Array.isArray(parsed.frames) || parsed.frames.length === 0) {
-          throw new Error("Invalid .naga-design.json file.");
+          throw new Error(`Invalid ${activeProfile.saveExt} file.`);
         }
         setProject(parsed);
         setSelectedLayerId(null);
@@ -871,32 +928,47 @@ export function NagaDesignStudio({
     reader.readAsText(file);
   };
 
-  // Multi-flow normalized list
-  const projectFlows: PrototypeFlow[] =
-    project.flows && project.flows.length > 0
-      ? project.flows
-      : [{ id: "flow-1", name: "Flow 1", startFrameId: project.frames[0]?.id ?? activeFrame.id }];
-
   const exportPrototypeJson = () => {
-    const payload = {
-      type: "nagawire-flow-spec",
-      version: "1.0",
-      projectName: project.name,
-      devicePresetId,
-      deviceOrientation,
-      flows: projectFlows,
-      frames: project.frames,
-    };
-    const text = JSON.stringify(payload, null, 2);
-    void navigator.clipboard?.writeText(text).catch(() => {});
-    const blob = new Blob([text], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.nagawire.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    onNotify("Exported & copied .nagawire.json flow spec.", "success");
+    const pkg = serializeNagaWire(project, devicePresetId, deviceOrientation, projectFlows, ".nagawire");
+    void navigator.clipboard?.writeText(pkg.content).catch(() => {});
+    triggerDownloadText(pkg.filename, pkg.content, pkg.mime);
+    onNotify(`Exported & copied ${pkg.filename} (checksummed).`, "success");
+  };
+
+  const exportNagaWireBundle = () => {
+    const pkg = serializeNagaWire(project, devicePresetId, deviceOrientation, projectFlows, ".nwire-bundle.json");
+    triggerDownloadText(pkg.filename, pkg.content, pkg.mime);
+    onNotify(`Exported ${pkg.filename} portable flow bundle.`, "success");
+  };
+
+  const applyImportResult = (result: NagaWireImportResult) => {
+    setImportDiag(result);
+    if (result.ok && result.project) {
+      setProject(result.project);
+      setUndoStack([]);
+      setRedoStack([]);
+      setSelectedLayerId(null);
+      setSelectedWireKey(null);
+      if (result.devicePresetId) setDevicePresetId(result.devicePresetId);
+      if (result.deviceOrientation) setDeviceOrientation(result.deviceOrientation);
+      setMode("wire");
+      setErrorBanner("");
+      onNotify(result.message, "success");
+      if (!result.warnings?.length) setImportModalOpen(false);
+    } else if (result.sourceKind === "binary-fig") {
+      setImportModalOpen(true);
+    }
+  };
+
+  const handleNagaWireFileImport = async (file: File | undefined) => {
+    if (!file) return;
+    const result = await importNagaWireFile(file);
+    applyImportResult(result);
+  };
+
+  const handleNagaWirePasteImport = () => {
+    const result = parseNagaWireText(pasteImportText, "Pasted NagaWire Import");
+    applyImportResult(result);
   };
 
   const exportStandaloneHtmlSnapshot = () => {
@@ -1237,30 +1309,20 @@ draw();
           <span><strong className="text-[var(--ink)]">3.</strong> Preview & Export</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              { id: "print", label: "Print & Promo" },
-              { id: "frame", label: "NagaFrame" },
-              { id: "craft", label: "NagaCraft" },
-              { id: "wire", label: "NagaWire" },
-            ] as Array<{ id: WorkspaceMode; label: string }>
-          ).map((m) => (
+        <div className="flex flex-wrap items-center gap-1">
+          {WORKSPACE_PROFILES.map((wp) => (
             <button
-              key={m.id}
+              key={wp.id}
               type="button"
-              onClick={() => {
-                setMode(m.id);
-                if (m.id === "frame" && leftTab === "layers") setLeftTab("resize");
-                if (m.id === "craft" && leftTab !== "layers") setLeftTab("layers");
-              }}
-              className={`min-h-8 rounded-lg border px-3 text-xs font-semibold whitespace-nowrap ${
-                mode === m.id
+              onClick={() => switchWorkspace(wp.id)}
+              title={wp.description}
+              className={`min-h-8 rounded-lg border px-2.5 text-[11px] font-semibold whitespace-nowrap ${
+                mode === wp.id
                   ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
                   : "border-[var(--border-hairline)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
               }`}
             >
-              {m.label}
+              {wp.shortLabel}
             </button>
           ))}
           <button
@@ -1280,11 +1342,11 @@ draw();
         </div>
       )}
 
-      {/* Template Picker & Frame Switcher */}
+      {/* Template Picker & Frame Switcher (Filtered to Active Isolated Workspace) */}
       <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            {TEMPLATE_PRESETS.map((p) => (
+            {TEMPLATE_PRESETS.filter((p) => activeProfile.allowedPresets.includes(p.id)).map((p) => (
               <button
                 key={p.id}
                 type="button"
@@ -1299,9 +1361,12 @@ draw();
               </button>
             ))}
           </div>
-          <button type="button" onClick={resetTemplate} className="inline-flex min-h-7 items-center gap-1 rounded-md border border-[var(--border-strong)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-subtle)]">
-            <RotateCcw className="h-3 w-3" /> Reset Clean Grid
-          </button>
+          <div className="flex items-center gap-2">
+            <span className="hidden sm:inline font-mono text-[10px] text-[var(--ink-muted)]">Save: {activeProfile.saveExt}</span>
+            <button type="button" onClick={resetTemplate} className="inline-flex min-h-7 items-center gap-1 rounded-md border border-[var(--border-strong)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-subtle)]">
+              <RotateCcw className="h-3 w-3" /> Reset Clean Grid
+            </button>
+          </div>
         </div>
 
         {/* Multi-Frame Artboards Strip */}
@@ -1353,15 +1418,18 @@ draw();
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT PANE: Tool Rail (NagaCraft / Print), Brand/Resize (NagaFrame), Layers */}
         <div className="xl:col-span-3 space-y-3">
-          {/* Mode-Specific Left Card (Zero Mixing) */}
-          {mode === "print" && (
+          {/* Mode-Specific Left Card (Strict Workspace Isolation) */}
+          {!activeProfile.showToolRail && !activeProfile.showFlowCanvas && (
             <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2 text-xs">
-              <h3 className="font-semibold text-[var(--ink)]">Print & Promo Presets</h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-semibold text-[var(--ink)]">{activeProfile.label}</h3>
+                <span className="font-mono text-[10px] text-[var(--ink-muted)]">{activeProfile.saveExt}</span>
+              </div>
               <p className="text-[11px] text-[var(--ink-secondary)]">
-                Grid-locked flyers, banners, posters, cards & certificates. Pick a template above, click text to edit, and export PDF or Print Sheet.
+                {activeProfile.description} Click text on the canvas to edit directly, or upload an image layer below.
               </p>
               <div className="flex flex-wrap gap-1.5 pt-1">
-                {(["poster", "flyer", "banner", "business-card", "id-card", "certificate", "invitation"] as TemplatePresetId[]).map((pid) => (
+                {activeProfile.allowedPresets.map((pid) => (
                   <button
                     key={pid}
                     type="button"
@@ -1376,24 +1444,41 @@ draw();
                   </button>
                 ))}
               </div>
+              <label className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] px-2 py-1.5 text-[11px] font-medium hover:bg-[var(--surface-subtle)]">
+                <ImagePlus className="h-3.5 w-3.5" /> Add Photo / Logo
+                <input type="file" accept="image/*" className="sr-only" onChange={(e) => { handleUploadImageLayer(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
             </div>
           )}
 
-          {mode === "wire" && (
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-1.5 text-xs">
-              <h3 className="font-semibold text-[var(--ink)]">NagaWire Quick Guide</h3>
+          {activeProfile.showFlowCanvas && (
+            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-semibold text-[var(--ink)]">NagaWire Quick Guide</h3>
+                <span className="font-mono text-[10px] text-[var(--ink-muted)]">.nagawire</span>
+              </div>
               <p className="text-[11px] text-[var(--ink-secondary)]">
                 1. Drag the blue edge handle from one screen to another.<br />
                 2. Click any wire to preview its motion before playing.<br />
                 3. Pick an exact iPhone, Android, Tablet, Watch, or Desktop shell on the right.
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setImportDiag(null);
+                  setImportModalOpen(true);
+                }}
+                className="inline-flex w-full min-h-8 items-center justify-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/10 px-2.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300"
+              >
+                <Upload className="h-3.5 w-3.5" /> Import .nagawire / .fig / SVG
+              </button>
             </div>
           )}
 
-          {(mode === "craft" || mode === "frame") && (
+          {activeProfile.showToolRail && (
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2.5 text-xs">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-[var(--ink)]">{mode === "craft" ? "NagaCraft Tools" : "NagaFrame Tools"}</h3>
+              <h3 className="font-semibold text-[var(--ink)]">{activeProfile.label} Tools</h3>
               <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-[var(--border-hairline)] px-2 py-0.5 text-[11px] hover:border-[var(--border-strong)]">
                 <ImagePlus className="h-3 w-3" /> Image
                 <input type="file" accept="image/*" className="sr-only" onChange={(e) => { handleUploadImageLayer(e.target.files?.[0]); e.target.value = ""; }} />
@@ -1907,34 +1992,61 @@ draw();
             />
           )}
 
-          {/* Export Bar */}
+          {/* Export & Sovereignty Bar (Workspace-Aware) */}
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button type="button" onClick={() => void exportRaster("png")} className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[var(--ink)] px-3 font-semibold text-[var(--canvas)]"><Download className="h-3.5 w-3.5" /> PNG</button>
-              <button type="button" onClick={() => void exportRaster("jpeg")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 font-medium">JPG</button>
-              <button type="button" onClick={() => void exportRaster("webp")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 font-medium">WEBP</button>
-              <button type="button" onClick={exportSvg} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 font-medium">SVG</button>
-              <button type="button" onClick={() => void exportPdf()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 font-medium">PDF</button>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <select aria-label="Print sheet paper" value={printPaper} onChange={(e) => setPrintPaper(e.target.value as PrintPaperId)} className="h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-[11px]">
-                {(Object.keys(PRINT_PAPERS) as PrintPaperId[]).map((k) => (
-                  <option key={k} value={k}>{PRINT_PAPERS[k].label}</option>
-                ))}
-              </select>
-              <button type="button" onClick={() => void exportPrintSheet()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 font-medium"><Printer className="h-3.5 w-3.5" /> Print Sheet</button>
-              <button type="button" onClick={exportPrototypeJson} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-sky-500/50 bg-sky-500/10 px-2 text-[11px] font-medium text-sky-700 dark:text-sky-300" title="Export .nagawire.json flow spec">
-                .nagawire.json
-              </button>
-              <button type="button" onClick={exportStandaloneHtmlSnapshot} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-2 text-[11px] font-medium text-emerald-700 dark:text-emerald-300" title="Download standalone interactive offline HTML snapshot">
-                HTML Snapshot
-              </button>
-              <button type="button" onClick={exportProjectJson} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]" title="Save local backup"><FileJson className="h-3.5 w-3.5" /> Save</button>
-              <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]" title="Open local backup">
-                <FolderOpen className="h-3.5 w-3.5" /> Open
-                <input type="file" accept=".json" className="sr-only" onChange={(e) => { importProjectJson(e.target.files?.[0]); e.target.value = ""; }} />
-              </label>
-            </div>
+            {activeProfile.showFlowCanvas ? (
+              <>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onClick={exportPrototypeJson} className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[var(--ink)] px-3 font-semibold text-[var(--canvas)]" title="Primary native NagaWire format with checksum">
+                    <Download className="h-3.5 w-3.5" /> .nagawire
+                  </button>
+                  <button type="button" onClick={exportNagaWireBundle} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-sky-500/50 bg-sky-500/10 px-2.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300" title="Export portable JSON bundle">
+                    .nwire-bundle.json
+                  </button>
+                  <button type="button" onClick={exportStandaloneHtmlSnapshot} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-2.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    HTML Snapshot
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onClick={exportSvg} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]">SVG</button>
+                  <button type="button" onClick={() => void exportRaster("png")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]">PNG</button>
+                  <button type="button" onClick={() => void exportPdf()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]">PDF</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportDiag(null);
+                      setImportModalOpen(true);
+                    }}
+                    className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 text-[11px] font-semibold"
+                  >
+                    <Upload className="h-3.5 w-3.5" /> Import
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onClick={() => void exportRaster("png")} className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[var(--ink)] px-3 font-semibold text-[var(--canvas)]"><Download className="h-3.5 w-3.5" /> PNG</button>
+                  <button type="button" onClick={() => void exportRaster("jpeg")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 font-medium">JPG</button>
+                  <button type="button" onClick={() => void exportRaster("webp")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 font-medium">WEBP</button>
+                  <button type="button" onClick={exportSvg} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 font-medium">SVG</button>
+                  <button type="button" onClick={() => void exportPdf()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 font-medium">PDF</button>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <select aria-label="Print sheet paper" value={printPaper} onChange={(e) => setPrintPaper(e.target.value as PrintPaperId)} className="h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-[11px]">
+                    {(Object.keys(PRINT_PAPERS) as PrintPaperId[]).map((k) => (
+                      <option key={k} value={k}>{PRINT_PAPERS[k].label}</option>
+                    ))}
+                  </select>
+                  <button type="button" onClick={() => void exportPrintSheet()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 font-medium"><Printer className="h-3.5 w-3.5" /> Print Sheet</button>
+                  <button type="button" onClick={exportProjectJson} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]" title={`Save as ${activeProfile.saveExt}`}><FileJson className="h-3.5 w-3.5" /> Save {activeProfile.saveExt}</button>
+                  <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]" title={`Open ${activeProfile.saveExt}`}>
+                    <FolderOpen className="h-3.5 w-3.5" /> Open
+                    <input type="file" accept=".json,.nagawire,.svg" className="sr-only" onChange={(e) => { importProjectJson(e.target.files?.[0]); e.target.value = ""; }} />
+                  </label>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -2092,7 +2204,7 @@ draw();
           )}
 
           {/* DEV INSPECT TOGGLE & PANEL (Inside NagaCraft / NagaFrame) */}
-          {mode !== "wire" && (
+          {activeProfile.showInspectToggle && (
             <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2">
               <button
                 type="button"
@@ -2294,7 +2406,8 @@ draw();
                     </div>
                   )}
 
-                  {/* NagaCraft Adjustments & Filters */}
+                  {/* NagaCraft Adjustments & Filters (isolated to NagaCraft) */}
+                  {activeProfile.showAdjustments && (
                   <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-2">
                     <span className="font-semibold text-[var(--ink)]">Adjustments & Filters</span>
                     <div className="flex flex-wrap gap-1">
@@ -2343,6 +2456,7 @@ draw();
                       <label className="inline-flex items-center gap-1"><input type="checkbox" checked={selectedLayer.adjustments.invert} onChange={(e) => updateSelectedLayer({ adjustments: { ...selectedLayer.adjustments, invert: e.target.checked } })} /> Invert</label>
                     </div>
                   </div>
+                  )}
                 </div>
               )}
             </>
@@ -2448,6 +2562,105 @@ draw();
               maxHeight={620}
               interactive
             />
+          </div>
+        </div>
+      )}
+
+      {/* NagaWire Import Sovereignty Modal (.nagawire / .nwire-bundle.json / SVG / .fig Detection) */}
+      {importModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={() => setImportModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-xl rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5 shadow-2xl space-y-4 text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[var(--ink)]">Import into NagaWire</h2>
+                <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">
+                  100% client-side. Files never leave your browser. Accepts <code className="font-mono">.nagawire</code>, <code className="font-mono">.nwire-bundle.json</code>, interchange JSON, <code className="font-mono">.svg</code>, and checks binary <code className="font-mono">.fig</code> archives.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(false)}
+                aria-label="Close import dialog"
+                className="rounded-lg border border-[var(--border-hairline)] p-1.5 hover:bg-[var(--surface-subtle)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)] px-4 py-6 text-center hover:border-sky-500">
+              <Upload className="h-6 w-6 text-sky-600 dark:text-sky-400" />
+              <span className="font-semibold text-[var(--ink)]">Choose .nagawire, .json, .svg, or .fig file</span>
+              <span className="text-[11px] text-[var(--ink-muted)]">Binary .fig files are detected locally with an honest compatibility notice</span>
+              <input
+                type="file"
+                accept=".nagawire,.json,.fig,.svg"
+                className="sr-only"
+                onChange={(e) => {
+                  void handleNagaWireFileImport(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+
+            {importDiag && (
+              <div
+                role="status"
+                className={`rounded-xl border p-3 space-y-1 ${
+                  importDiag.ok
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                    : "border-amber-500/50 bg-amber-500/10 text-amber-900 dark:text-amber-200"
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-semibold">
+                  {!importDiag.ok && <AlertTriangle className="h-4 w-4 shrink-0" />}
+                  <span>{importDiag.title}</span>
+                </div>
+                <p className="text-[11px] leading-relaxed">{importDiag.message}</p>
+                {importDiag.warnings && importDiag.warnings.length > 0 && (
+                  <ul className="list-disc pl-4 pt-1 text-[11px] space-y-0.5">
+                    {importDiag.warnings.map((w, idx) => (
+                      <li key={idx}>{w}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-3">
+              <label htmlFor="nagawire-paste-fallback" className="block font-semibold text-[var(--ink)]">
+                Fallback Importer: Paste JSON Flow or SVG Markup
+              </label>
+              <textarea
+                id="nagawire-paste-fallback"
+                value={pasteImportText}
+                onChange={(e) => setPasteImportText(e.target.value)}
+                rows={5}
+                placeholder='Paste .nagawire JSON, interchange JSON, or <svg viewBox="0 0 393 852">...</svg>'
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--canvas)] p-2.5 font-mono text-[11px]"
+              />
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setImportModalOpen(false)}
+                  className="min-h-8 rounded-lg border border-[var(--border-hairline)] px-3 font-medium"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNagaWirePasteImport}
+                  className="min-h-8 rounded-lg bg-[var(--ink)] px-3 font-semibold text-[var(--canvas)]"
+                >
+                  Import Pasted Content
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

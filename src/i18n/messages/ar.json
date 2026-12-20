@@ -228,6 +228,10 @@
     "education": {
       "title": "التعليم والطلاب",
       "short": "حاسبات علمية، معدل GPA، الجدول الدوري وبطاقات."
+    },
+    "diagrams": {
+      "title": "أستوديو NagaDiagram",
+      "short": "مخططات تدفق وERD وUML وUse Case وDFD وIPO وSwimlane مع Mermaid."
     }
   },
   "quickBar": {

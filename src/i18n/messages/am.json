@@ -228,6 +228,10 @@
     "education": {
       "title": "ትምህርት እና ተማሪ",
       "short": "ካልኩሌተር፣ GPA፣ ፔሪዮዲክ ቴብል እና ፍላሽካርድ።"
+    },
+    "diagrams": {
+      "title": "NagaDiagram ስቱዲዮ",
+      "short": "Flowchart፣ ERD፣ UML፣ Use Case፣ DFD፣ IPO እና Swimlane ምስሎች ከMermaid ጋር።"
     }
   },
   "quickBar": {

@@ -15,8 +15,10 @@ import { OcrStudio } from "@/components/OcrStudio";
 import { CareerDocsBuilder } from "@/components/CareerDocsBuilder";
 import { LetterBuilder } from "@/components/LetterBuilder";
 import { NagaDesignStudio } from "@/components/NagaDesignStudio";
+import { NagaDiagramStudio } from "@/components/NagaDiagramStudio";
 import { DesignCanvasStudio } from "@/components/DesignCanvasStudio";
 import { CreativeStudio } from "@/components/CreativeStudio";
+import type { StudioWorkspaceId } from "@/src/lib/design/workspaceProfiles";
 import { QrEnhancedStudio } from "./QrEnhancedStudio";
 import { MediaEnhancedStudio } from "./MediaEnhancedStudio";
 import { DevStudio } from "./DevStudio";
@@ -135,7 +137,13 @@ function CameraDocScanner() {
   );
 }
 
-export function StudioRouter({ slug }: { slug: StudioSlug }) {
+export function StudioRouter({
+  slug,
+  initialDesignWorkspace,
+}: {
+  slug: StudioSlug;
+  initialDesignWorkspace?: StudioWorkspaceId;
+}) {
   const { locale, t, settings, runScanTask } = useAppState();
   const searchParams = useSearchParams();
   const modeParam = searchParams.get("mode");
@@ -419,7 +427,7 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
             ))}
           </div>
           {designTab === "studio" ? (
-            <NagaDesignStudio onNotify={handleNotify} />
+            <NagaDesignStudio onNotify={handleNotify} initialWorkspace={initialDesignWorkspace} />
           ) : designTab === "canvas" ? (
             <DesignCanvasStudio onNotify={handleNotify} />
           ) : (
@@ -438,6 +446,7 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
       {slug === "text" && <TextStudio />}
       {slug === "business" && <BusinessStudio />}
       {slug === "education" && <EducationStudio />}
+      {slug === "diagrams" && <NagaDiagramStudio onNotify={handleNotify} />}
     </ToolLayout>
   );
 }

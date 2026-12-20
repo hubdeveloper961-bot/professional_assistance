@@ -228,6 +228,10 @@
     "education": {
       "title": "Ilimi & Ɗalibai",
       "short": "Kalekuleto, GPA, teburin sinadarai, katunan karatu da nassoshi."
+    },
+    "diagrams": {
+      "title": "NagaDiagram Studio",
+      "short": "Zane-zanen Flowchart, ERD, UML, Use Case, DFD, IPO da Swimlane tare da Mermaid."
     }
   },
   "quickBar": {

@@ -228,6 +228,10 @@
     "education": {
       "title": "Educação & Estudante",
       "short": "Calculadora científica, GPA, tabela periódica e citações."
+    },
+    "diagrams": {
+      "title": "Estúdio NagaDiagram",
+      "short": "Fluxogramas, ERD, UML, Casos de uso, DFD, IPO e raias com Mermaid."
     }
   },
   "quickBar": {

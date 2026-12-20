@@ -228,6 +228,10 @@
     "education": {
       "title": "Ẹ̀kọ́ & Akẹ́kọ̀ọ́",
       "short": "Ìṣirò, GPA, tábìlì kẹ́míkà, káàdì & ìtọ́kasí."
+    },
+    "diagrams": {
+      "title": "NagaDiagram Studio",
+      "short": "Àwòrán Flowchart, ERD, UML, Use Case, DFD, IPO àti Swimlane pẹ̀lú Mermaid."
     }
   },
   "quickBar": {
