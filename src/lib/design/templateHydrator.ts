@@ -4,6 +4,8 @@
  * Figma-class frames/auto-layout/constraints/components, and multi-device prototyping.
  */
 
+import type { DevicePresetId } from "@/src/data/devicePresets";
+
 export type DesignBlendMode =
   | "normal"
   | "multiply"
@@ -35,8 +37,15 @@ export type DesignToolId =
 
 export type LayerKind = "rect" | "circle" | "text" | "image" | "raster" | "line";
 export type DeviceShellId = "none" | "watch" | "mobile" | "tablet" | "desktop" | "ultrawide";
-export type PrototypeTrigger = "click" | "hover" | "back";
-export type PrototypeTransition = "instant" | "dissolve" | "slide-left" | "slide-right" | "push";
+export type PrototypeTrigger = "click" | "hover" | "drag" | "back" | "delay";
+export type PrototypeTransition =
+  | "instant"
+  | "dissolve"
+  | "slide-left"
+  | "slide-right"
+  | "slide-up"
+  | "push"
+  | "smart-animate";
 export type ConstraintAxis = "start" | "end" | "center" | "stretch";
 
 export type TemplatePresetId =
@@ -70,6 +79,8 @@ export interface LayerAdjustments {
   grayscale: boolean;
   threshold: number; // 0 (off) or 1..255
   posterize: number; // 0 (off) or 2..12
+  temperature?: number; // -100 (cool) .. 100 (warm)
+  motionBlur?: number; // 0..16
 }
 
 export interface AutoLayoutConfig {
@@ -92,6 +103,13 @@ export interface PrototypeLink {
   trigger: PrototypeTrigger;
   transition: PrototypeTransition;
   durationMs: number;
+  delayMs?: number;
+}
+
+export interface PrototypeFlow {
+  id: string;
+  name: string;
+  startFrameId: string;
 }
 
 export interface DesignLayer {
@@ -141,6 +159,7 @@ export interface DesignFrame {
   name: string;
   category: TemplatePresetId;
   deviceShell: DeviceShellId;
+  devicePresetId?: DevicePresetId;
   width: number;
   height: number;
   safeMargin: number;
@@ -163,6 +182,7 @@ export interface DesignProject {
   activeFrameId: string;
   tokens: DesignTokens;
   frames: DesignFrame[];
+  flows?: PrototypeFlow[];
 }
 
 export const BLEND_MODES: DesignBlendMode[] = [
@@ -194,6 +214,8 @@ export const DEFAULT_ADJUSTMENTS: LayerAdjustments = {
   grayscale: false,
   threshold: 0,
   posterize: 0,
+  temperature: 0,
+  motionBlur: 0,
 };
 
 export const DEFAULT_AUTO_LAYOUT: AutoLayoutConfig = {
@@ -408,6 +430,10 @@ export function hydrateTemplate(presetId: TemplatePresetId): DesignProject {
       presetId,
       activeFrameId: f1Id,
       tokens: DEFAULT_TOKENS,
+      flows: [
+        { id: "flow-1", name: "Flow 1: Main Journey", startFrameId: f1Id },
+        { id: "flow-2", name: "Flow 2: Detail Return", startFrameId: f2Id },
+      ],
       frames: [
         buildFrame(
           f1Id,
@@ -757,7 +783,11 @@ export function buildFilterString(adj: LayerAdjustments): string {
   const sat = 1 + (adj.saturation + adj.vibrance * 0.7) / 100;
   if (Math.abs(sat - 1) > 0.01) parts.push(`saturate(${Math.max(0, sat).toFixed(2)})`);
   if (adj.hue !== 0) parts.push(`hue-rotate(${adj.hue}deg)`);
-  if (adj.blur > 0) parts.push(`blur(${adj.blur}px)`);
+  const temp = adj.temperature ?? 0;
+  if (temp > 0) parts.push(`sepia(${(temp / 220).toFixed(2)})`);
+  if (temp < 0) parts.push(`hue-rotate(${Math.round(temp * 0.25)}deg) saturate(${(1 - temp / 400).toFixed(2)})`);
+  const blurTotal = adj.blur + (adj.motionBlur ?? 0) * 0.65;
+  if (blurTotal > 0) parts.push(`blur(${blurTotal.toFixed(1)}px)`);
   if (adj.grayscale) parts.push("grayscale(1)");
   if (adj.invert) parts.push("invert(1)");
   return parts.length > 0 ? parts.join(" ") : "none";
@@ -1033,3 +1063,143 @@ export async function renderFrameToCanvas(frame: DesignFrame, targetCanvas?: HTM
 
   return canvas;
 }
+
+export interface MagicResizeFormat {
+  id: string;
+  label: string;
+  width: number;
+  height: number;
+  safeMargin: number;
+  devicePresetId: DevicePresetId;
+}
+
+export const MAGIC_RESIZE_FORMATS: MagicResizeFormat[] = [
+  { id: "ig-post", label: "Instagram Post", width: 1080, height: 1080, safeMargin: 64, devicePresetId: "iphone-16-pro" },
+  { id: "story-reels", label: "Story / Reels", width: 1080, height: 1920, safeMargin: 72, devicePresetId: "iphone-16-pro" },
+  { id: "wa-status", label: "WhatsApp Status", width: 1080, height: 1920, safeMargin: 72, devicePresetId: "pixel-9-pro" },
+  { id: "poster", label: "Poster (A3/A4)", width: 800, height: 1200, safeMargin: 52, devicePresetId: "ipad-pro-11" },
+  { id: "flyer", label: "Flyer (A5)", width: 800, height: 1131, safeMargin: 48, devicePresetId: "ipad-pro-11" },
+  { id: "banner", label: "Wide Banner", width: 1200, height: 400, safeMargin: 32, devicePresetId: "desktop-fhd" },
+  { id: "biz-card", label: "Business Card", width: 1050, height: 600, safeMargin: 48, devicePresetId: "macbook-14" },
+  { id: "id-card", label: "ID Card", width: 1012, height: 638, safeMargin: 40, devicePresetId: "macbook-14" },
+  { id: "cert", label: "Certificate", width: 1123, height: 794, safeMargin: 56, devicePresetId: "ipad-pro-11" },
+  { id: "yt-thumb", label: "YouTube Thumb", width: 1280, height: 720, safeMargin: 48, devicePresetId: "desktop-fhd" },
+  { id: "slide", label: "Slide Deck (16:9)", width: 1280, height: 720, safeMargin: 56, devicePresetId: "macbook-14" },
+];
+
+/** Duplicates a frame into a target format while scaling layers proportionally and respecting safe margins. */
+export function magicResizeFrame(source: DesignFrame, format: MagicResizeFormat): DesignFrame {
+  const sx = format.width / Math.max(1, source.width);
+  const sy = format.height / Math.max(1, source.height);
+  const uniform = Math.min(sx, sy);
+  const offsetX = (format.width - source.width * uniform) / 2;
+  const offsetY = (format.height - source.height * uniform) / 2;
+
+  const layers: DesignLayer[] = source.layers.map((l) => ({
+    ...l,
+    id: nextDesignId("layer"),
+    x: Math.round(offsetX + l.x * uniform),
+    y: Math.round(offsetY + l.y * uniform),
+    w: Math.max(16, Math.round(l.w * uniform)),
+    h: Math.max(8, Math.round(l.h * uniform)),
+    fontSize: l.fontSize ? Math.max(12, Math.round(l.fontSize * uniform)) : undefined,
+    radius: Math.round(l.radius * uniform),
+    strokeWidth: Math.max(0, Math.round(l.strokeWidth * uniform)),
+    isMaster: false,
+    masterId: undefined,
+  }));
+
+  return normalizeFrameLayers({
+    ...source,
+    id: nextDesignId("frame"),
+    name: `${source.name} · ${format.label}`,
+    width: format.width,
+    height: format.height,
+    safeMargin: format.safeMargin,
+    devicePresetId: format.devicePresetId,
+    layers,
+  });
+}
+
+export interface StickerPreset {
+  id: string;
+  label: string;
+  category: "badge" | "ribbon" | "frame" | "callout" | "qr";
+  build: (frameW: number, frameH: number, nextZ: number) => DesignLayer[];
+}
+
+export const STICKER_PACK: StickerPreset[] = [
+  {
+    id: "badge-free",
+    label: "100% Free Badge",
+    category: "badge",
+    build: (fw, fh, z) => [
+      createLayer({ name: "Free Badge", kind: "circle", x: fw - 180, y: 40, w: 132, h: 132, fill: "#10b981", shadow: true, zIndex: z }),
+      createLayer({ name: "Free Badge Text", kind: "text", x: fw - 180, y: 84, w: 132, h: 48, text: "100%\nFREE", fontSize: 20, fontWeight: "800", fill: "#ffffff", textAlign: "center", lineHeight: 1.05, zIndex: z + 1 }),
+    ],
+  },
+  {
+    id: "badge-verified",
+    label: "Verified Pill",
+    category: "badge",
+    build: (fw, fh, z) => [
+      createLayer({ name: "Verified Pill", kind: "rect", x: Math.round(fw / 2 - 110), y: 48, w: 220, h: 48, fill: "#0f172a", radius: 999, stroke: "#38bdf8", strokeWidth: 2, zIndex: z }),
+      createLayer({ name: "Verified Label", kind: "text", x: Math.round(fw / 2 - 110), y: 60, w: 220, h: 26, text: "✓ VERIFIED OFFICIAL", fontSize: 14, fontWeight: "700", fill: "#ffffff", textAlign: "center", letterSpacing: 1.2, zIndex: z + 1 }),
+    ],
+  },
+  {
+    id: "ribbon-top",
+    label: "Corner Ribbon",
+    category: "ribbon",
+    build: (fw, _fh, z) => [
+      createLayer({ name: "Promo Ribbon", kind: "rect", x: Math.round(fw * 0.08), y: 28, w: Math.round(fw * 0.36), h: 42, fill: "#dc2626", radius: 6, rotation: -3, shadow: true, zIndex: z }),
+      createLayer({ name: "Ribbon Text", kind: "text", x: Math.round(fw * 0.08), y: 39, w: Math.round(fw * 0.36), h: 24, text: "LIMITED OFFER", fontSize: 15, fontWeight: "800", fill: "#ffffff", textAlign: "center", rotation: -3, letterSpacing: 1.4, zIndex: z + 1 }),
+    ],
+  },
+  {
+    id: "callout-tag",
+    label: "Callout Tag",
+    category: "callout",
+    build: (fw, fh, z) => [
+      createLayer({ name: "Callout Box", kind: "rect", x: Math.round(fw * 0.12), y: Math.round(fh * 0.72), w: 260, h: 72, fill: "#facc15", radius: 14, shadow: true, zIndex: z }),
+      createLayer({ name: "Callout Copy", kind: "text", x: Math.round(fw * 0.12) + 12, y: Math.round(fh * 0.72) + 20, w: 236, h: 36, text: "Tap or Scan Today →", fontSize: 19, fontWeight: "800", fill: "#0f172a", textAlign: "center", zIndex: z + 1 }),
+    ],
+  },
+  {
+    id: "border-frame",
+    label: "Editorial Frame",
+    category: "frame",
+    build: (fw, fh, z) => [
+      createLayer({ name: "Outer Border Frame", kind: "rect", x: 24, y: 24, w: fw - 48, h: fh - 48, fill: "transparent", stroke: "#d4af37", strokeWidth: 5, radius: 16, zIndex: z }),
+    ],
+  },
+  {
+    id: "qr-placeholder",
+    label: "QR Placeholder",
+    category: "qr",
+    build: (fw, fh, z) => {
+      const size = Math.max(96, Math.min(160, Math.round(Math.min(fw, fh) * 0.2)));
+      const qrSvg = encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" shape-rendering="crispEdges"><rect width="21" height="21" fill="#ffffff"/><path fill="#0f172a" d="M1 1h7v7H1zM2 2v5h5V2zm1 1h3v3H3zm10-2h7v7h-7zm1 1v5h5V2zm1 1h3v3h-3zM1 13h7v7H1zm1 1v5h5v-5zm1 1h3v3H3zm7-13h2v2h-2zm0 4h2v2h-2zm-2 4h3v2H8zm5 0h2v2h-2zm3 0h2v3h-2zm-6 3h3v2h-3zm4 1h2v3h-2zm-2 3h2v2h-2zm4 0h3v2h-3z"/></svg>`
+      );
+      return [
+        createLayer({
+          name: "QR Code Frame",
+          kind: "image",
+          x: fw - size - 36,
+          y: fh - size - 36,
+          w: size,
+          h: size,
+          fill: "#ffffff",
+          radius: 10,
+          stroke: "#0f172a",
+          strokeWidth: 3,
+          shadow: true,
+          imageDataUrl: `data:image/svg+xml,${qrSvg}`,
+          zIndex: z,
+        }),
+      ];
+    },
+  },
+];
+

@@ -45,7 +45,8 @@ import {
   CURVE_PRESETS,
   DEFAULT_ADJUSTMENTS,
   DEFAULT_AUTO_LAYOUT,
-  DEVICE_SHELL_SIZES,
+  MAGIC_RESIZE_FORMATS,
+  STICKER_PACK,
   TEMPLATE_PRESETS,
   applyAutoLayout,
   buildFilterString,
@@ -53,6 +54,7 @@ import {
   exportFrameToSvg,
   generateInspectSnippets,
   hydrateTemplate,
+  magicResizeFrame,
   nextDesignId,
   normalizeFrameLayers,
   renderFrameToCanvas,
@@ -63,12 +65,41 @@ import {
   type DesignLayer,
   type DesignProject,
   type DesignToolId,
-  type DeviceShellId,
   type LayerAdjustments,
+  type PrototypeFlow,
   type PrototypeTransition,
   type PrototypeTrigger,
   type TemplatePresetId,
 } from "@/src/lib/design/templateHydrator";
+import {
+  DEVICE_PRESET_GROUPS,
+  getDevicePreset,
+  inferPresetFromLegacyShell,
+  type DeviceOrientation,
+  type DevicePresetId,
+} from "@/src/data/devicePresets";
+import { PrototypeDeviceStage } from "./PrototypeDeviceStage";
+import { PrototypeFlowCanvas } from "./PrototypeFlowCanvas";
+
+interface BrandKit {
+  name: string;
+  colors: string[];
+  headingFont: string;
+  bodyFont: string;
+  logoDataUrl: string;
+  watermarkText: string;
+}
+
+const DEFAULT_BRAND_KIT: BrandKit = {
+  name: "My Brand Kit",
+  colors: ["#0f172a", "#2563eb", "#0f766e", "#facc15"],
+  headingFont: "Inter, system-ui, sans-serif",
+  bodyFont: "Inter, system-ui, sans-serif",
+  logoDataUrl: "",
+  watermarkText: "nagafile.vercel.app",
+};
+
+const BRAND_KIT_STORAGE_KEY = "nagafile-brand-kit-v1";
 
 type WorkspaceMode = "design" | "prototype" | "inspect";
 type PrintPaperId = "a4" | "4r" | "5r" | "6r";
@@ -124,11 +155,54 @@ export function NagaDesignStudio({
   const [lassoPoints, setLassoPoints] = useState<Array<{ x: number; y: number }>>([]);
   const [cloneSource, setCloneSource] = useState<{ x: number; y: number } | null>(null);
 
+  // Explicit device preset state (single source of truth — NEVER derived from window.innerWidth!)
+  const [devicePresetId, setDevicePresetId] = useState<DevicePresetId>("iphone-16-pro");
+  const [deviceOrientation, setDeviceOrientation] = useState<DeviceOrientation>("portrait");
+
+  // Canva-style Brand Kit (persisted locally in localStorage) & left panel sub-tab
+  const [leftTab, setLeftTab] = useState<"layers" | "stickers" | "brand" | "resize">("layers");
+  const [brandKit, setBrandKit] = useState<BrandKit>(DEFAULT_BRAND_KIT);
+  const [newBrandColor, setNewBrandColor] = useState("#2563eb");
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(BRAND_KIT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<BrandKit>;
+        const raf = window.requestAnimationFrame(() =>
+          setBrandKit((prev) => ({
+            ...prev,
+            ...parsed,
+            colors: Array.isArray(parsed.colors) && parsed.colors.length > 0 ? parsed.colors : prev.colors,
+          }))
+        );
+        return () => window.cancelAnimationFrame(raf);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const updateBrandKit = useCallback((patch: Partial<BrandKit>) => {
+    setBrandKit((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        window.localStorage.setItem(BRAND_KIT_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
+
   // Prototype player state
   const [playingProto, setPlayingProto] = useState(false);
   const [protoFrameId, setProtoFrameId] = useState<string>("");
+  const [protoPrevFrameId, setProtoPrevFrameId] = useState<string | null>(null);
   const [protoHistory, setProtoHistory] = useState<string[]>([]);
   const [protoAnim, setProtoAnim] = useState<PrototypeTransition>("instant");
+  const [protoDurationMs, setProtoDurationMs] = useState<number>(320);
+  const [activeFlowId, setActiveFlowId] = useState<string>("flow-1");
 
   const stageCanvasRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
@@ -227,6 +301,10 @@ export function NagaDesignStudio({
     setMarqueeRect(null);
     setLassoPoints([]);
     const f = hydrated.frames[0];
+    const nextPresetId = f.devicePresetId ?? inferPresetFromLegacyShell(f.deviceShell, f.width, f.height);
+    const nextPreset = getDevicePreset(nextPresetId);
+    setDevicePresetId(nextPreset.id);
+    setDeviceOrientation(nextPreset.defaultOrientation);
     const autoZoom = Math.min(0.85, 620 / Math.max(f.width, f.height * 0.85));
     setZoom(Math.max(0.28, Number(autoZoom.toFixed(2))));
     onNotify(`Loaded grid-locked ${f.name}.`, "success");
@@ -790,28 +868,247 @@ export function NagaDesignStudio({
     reader.readAsText(file);
   };
 
+  // Multi-flow normalized list
+  const projectFlows: PrototypeFlow[] =
+    project.flows && project.flows.length > 0
+      ? project.flows
+      : [{ id: "flow-1", name: "Flow 1", startFrameId: project.frames[0]?.id ?? activeFrame.id }];
+
+  const exportPrototypeJson = () => {
+    const payload = {
+      type: "nagafile-prototype-embed",
+      version: "1.0",
+      projectName: project.name,
+      devicePresetId,
+      deviceOrientation,
+      flows: projectFlows,
+      frames: project.frames,
+    };
+    const text = JSON.stringify(payload, null, 2);
+    void navigator.clipboard?.writeText(text).catch(() => {});
+    const blob = new Blob([text], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.prototype.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify("Exported & copied interactive Prototype Share JSON.", "success");
+  };
+
+  // Explicit hardware preset lookup (never falls back to Desktop)
+  const activeDevicePreset = useMemo(() => getDevicePreset(devicePresetId), [devicePresetId]);
+
+  const handleSelectDevicePreset = (nextId: DevicePresetId) => {
+    const preset = getDevicePreset(nextId);
+    setDevicePresetId(preset.id);
+    setDeviceOrientation(preset.defaultOrientation);
+    updateActiveFrame((f) => ({ ...f, devicePresetId: preset.id }), false);
+    onNotify(`Prototype shell set to ${preset.shortLabel}.`, "info");
+  };
+
   // Prototype player navigation
-  const startPrototypePlayer = () => {
-    setProtoFrameId(activeFrame.id);
+  const startPrototypePlayer = (startFrameOverride?: string, flowIdOverride?: string) => {
+    const targetStart = startFrameOverride ?? activeFrame.id;
+    setProtoPrevFrameId(null);
+    setProtoFrameId(targetStart);
     setProtoHistory([]);
     setProtoAnim("instant");
+    setProtoDurationMs(300);
+    if (flowIdOverride) setActiveFlowId(flowIdOverride);
     setPlayingProto(true);
   };
 
-  const navigateProto = (targetId: string, transition: PrototypeTransition, trigger: PrototypeTrigger) => {
-    if (trigger === "back") {
-      const prevId = protoHistory[protoHistory.length - 1];
-      if (prevId) {
-        setProtoAnim(transition);
-        setProtoHistory((h) => h.slice(0, -1));
-        setProtoFrameId(prevId);
+  const restartCurrentFlow = () => {
+    const flow = projectFlows.find((fl) => fl.id === activeFlowId) ?? projectFlows[0];
+    setProtoPrevFrameId(null);
+    setProtoHistory([]);
+    setProtoAnim("dissolve");
+    setProtoDurationMs(260);
+    setProtoFrameId(flow?.startFrameId ?? activeFrame.id);
+  };
+
+  const navigateProto = useCallback(
+    (targetId: string, transition: PrototypeTransition, trigger: PrototypeTrigger, durationMs = 320) => {
+      if (trigger === "back") {
+        setProtoHistory((h) => {
+          const prevId = h[h.length - 1];
+          if (prevId) {
+            setProtoPrevFrameId(protoFrameId);
+            setProtoAnim(transition);
+            setProtoDurationMs(durationMs);
+            setProtoFrameId(prevId);
+            return h.slice(0, -1);
+          }
+          return h;
+        });
         return;
       }
-    }
-    if (!project.frames.some((f) => f.id === targetId)) return;
-    setProtoAnim(transition);
-    setProtoHistory((h) => [...h, protoFrameId]);
-    setProtoFrameId(targetId);
+      if (!project.frames.some((f) => f.id === targetId)) return;
+      setProtoPrevFrameId(protoFrameId);
+      setProtoAnim(transition);
+      setProtoDurationMs(durationMs);
+      setProtoHistory((h) => [...h, protoFrameId]);
+      setProtoFrameId(targetId);
+    },
+    [project.frames, protoFrameId]
+  );
+
+  // Page-to-Page Wire CRUD handlers
+  const handleCreateWire = (sourceFrameId: string, sourceLayerId: string, targetFrameId: string) => {
+    commit((prev) => ({
+      ...prev,
+      frames: prev.frames.map((f) =>
+        f.id !== sourceFrameId
+          ? f
+          : {
+              ...f,
+              layers: f.layers.map((l) =>
+                l.id !== sourceLayerId
+                  ? l
+                  : {
+                      ...l,
+                      prototype: {
+                        targetFrameId,
+                        trigger: "click",
+                        transition: "slide-left",
+                        durationMs: 320,
+                      },
+                    }
+              ),
+            }
+      ),
+    }));
+    onNotify("Connected prototype wire between screens.", "success");
+  };
+
+  const handleUpdateWire = (
+    sourceFrameId: string,
+    sourceLayerId: string,
+    patch: Partial<NonNullable<DesignLayer["prototype"]>>
+  ) => {
+    commit((prev) => ({
+      ...prev,
+      frames: prev.frames.map((f) =>
+        f.id !== sourceFrameId
+          ? f
+          : {
+              ...f,
+              layers: f.layers.map((l) =>
+                l.id !== sourceLayerId || !l.prototype
+                  ? l
+                  : { ...l, prototype: { ...l.prototype, ...patch } }
+              ),
+            }
+      ),
+    }));
+  };
+
+  const handleDeleteWire = (sourceFrameId: string, sourceLayerId: string) => {
+    commit((prev) => ({
+      ...prev,
+      frames: prev.frames.map((f) =>
+        f.id !== sourceFrameId
+          ? f
+          : {
+              ...f,
+              layers: f.layers.map((l) => (l.id !== sourceLayerId ? l : { ...l, prototype: undefined })),
+            }
+      ),
+    }));
+  };
+
+  const handleAddFlow = (startFrameId: string) => {
+    const newFlow: PrototypeFlow = {
+      id: nextDesignId("flow"),
+      name: `Flow ${projectFlows.length + 1}`,
+      startFrameId,
+    };
+    commit((prev) => ({ ...prev, flows: [...projectFlows, newFlow] }));
+  };
+
+  const handleRenameFlow = (flowId: string, name: string) => {
+    commit((prev) => ({
+      ...prev,
+      flows: projectFlows.map((fl) => (fl.id === flowId ? { ...fl, name } : fl)),
+    }), false);
+  };
+
+  const handleDeleteFlow = (flowId: string) => {
+    commit((prev) => ({
+      ...prev,
+      flows: projectFlows.filter((fl) => fl.id !== flowId),
+    }));
+  };
+
+  const handleMagicResize = (formatId: string) => {
+    const fmt = MAGIC_RESIZE_FORMATS.find((m) => m.id === formatId);
+    if (!fmt) return;
+    const resized = magicResizeFrame(activeFrame, fmt);
+    commit((prev) => ({
+      ...prev,
+      activeFrameId: resized.id,
+      frames: [...prev.frames, resized],
+    }));
+    setDevicePresetId(fmt.devicePresetId);
+    setSelectedLayerId(null);
+    onNotify(`Duplicated frame to ${fmt.label} (${fmt.width}×${fmt.height}).`, "success");
+  };
+
+  const handleAddSticker = (stickerId: string) => {
+    const sticker = STICKER_PACK.find((s) => s.id === stickerId);
+    if (!sticker) return;
+    const added = sticker.build(activeFrame.width, activeFrame.height, activeFrame.layers.length + 1);
+    updateActiveFrame((frame) => ({ ...frame, layers: [...frame.layers, ...added] }));
+    setSelectedLayerId(added[0]?.id ?? null);
+    onNotify(`Inserted ${sticker.label}.`, "success");
+  };
+
+  const handleUploadBrandLogo = (file: File | undefined) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = () => updateBrandKit({ logoDataUrl: String(reader.result) });
+    reader.readAsDataURL(file);
+  };
+
+  const applyBrandWatermark = () => {
+    if (!brandKit.watermarkText.trim()) return;
+    const layer = createLayer({
+      name: "Brand Watermark",
+      kind: "text",
+      x: activeFrame.safeMargin,
+      y: activeFrame.height - activeFrame.safeMargin - 30,
+      w: activeFrame.width - activeFrame.safeMargin * 2,
+      h: 28,
+      text: brandKit.watermarkText,
+      fontSize: Math.max(14, Math.round(activeFrame.width * 0.02)),
+      fontWeight: "600",
+      fontFamily: brandKit.bodyFont,
+      fill: brandKit.colors[0] ?? "#0f172a",
+      textAlign: "right",
+      opacity: 0.55,
+      zIndex: activeFrame.layers.length + 1,
+    });
+    updateActiveFrame((frame) => ({ ...frame, layers: [...frame.layers, layer] }));
+    setSelectedLayerId(layer.id);
+  };
+
+  const placeBrandLogo = () => {
+    if (!brandKit.logoDataUrl) return;
+    const size = Math.max(64, Math.min(140, Math.round(activeFrame.width * 0.14)));
+    const layer = createLayer({
+      name: "Brand Logo",
+      kind: "image",
+      x: activeFrame.safeMargin,
+      y: activeFrame.safeMargin,
+      w: size,
+      h: size,
+      fill: "transparent",
+      imageDataUrl: brandKit.logoDataUrl,
+      zIndex: activeFrame.layers.length + 1,
+    });
+    updateActiveFrame((frame) => ({ ...frame, layers: [...frame.layers, layer] }));
+    setSelectedLayerId(layer.id);
   };
 
   const copySnippet = (key: string, text: string) => {
@@ -821,9 +1118,9 @@ export function NagaDesignStudio({
   };
 
   const inspectSnippets = selectedLayer ? generateInspectSnippets(selectedLayer, activeFrame) : null;
-  const protoLinks = activeFrame.layers.filter((l) => l.prototype?.targetFrameId);
+  const protoLinks = activeFrame.layers.filter((l) => l.prototype?.targetFrameId || l.prototype?.trigger === "back");
   const protoFrame = project.frames.find((f) => f.id === protoFrameId) ?? activeFrame;
-  const shellInfo = DEVICE_SHELL_SIZES[activeFrame.deviceShell];
+  const protoPrevFrame = protoPrevFrameId ? project.frames.find((f) => f.id === protoPrevFrameId) ?? null : null;
 
   const sortedLayersTopDown = useMemo(
     () => [...activeFrame.layers].sort((a, b) => b.zIndex - a.zIndex),
@@ -881,7 +1178,7 @@ export function NagaDesignStudio({
           ))}
           <button
             type="button"
-            onClick={startPrototypePlayer}
+            onClick={() => startPrototypePlayer(activeFrame.id)}
             className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
           >
             <Play className="h-3.5 w-3.5" /> Play
@@ -1015,54 +1312,201 @@ export function NagaDesignStudio({
             )}
           </div>
 
-          {/* Layer Stack */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 font-semibold text-[var(--ink)]"><Layers className="h-3.5 w-3.5" /> Layers ({activeFrame.layers.length})</h3>
-              <div className="flex gap-1">
-                <button type="button" onClick={() => addLayer("rect")} title="Add Rect" className="rounded border border-[var(--border-hairline)] p-1"><Square className="h-3 w-3" /></button>
-                <button type="button" onClick={() => addLayer("circle")} title="Add Circle" className="rounded border border-[var(--border-hairline)] p-1"><CircleIcon className="h-3 w-3" /></button>
-                <button type="button" onClick={() => addLayer("text")} title="Add Text" className="rounded border border-[var(--border-hairline)] p-1"><Type className="h-3 w-3" /></button>
-              </div>
+          {/* Tabbed Canva Speed Panel: Layers / Stickers / Brand Kit / Magic Resize */}
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2.5 text-xs">
+            <div className="grid grid-cols-4 gap-1 rounded-lg bg-[var(--surface-subtle)] p-1 text-[10px] font-semibold">
+              {(
+                [
+                  { id: "layers", label: "Layers" },
+                  { id: "stickers", label: "Stickers" },
+                  { id: "brand", label: "Brand" },
+                  { id: "resize", label: "Resize" },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setLeftTab(t.id)}
+                  className={`rounded-md py-1 ${
+                    leftTab === t.id
+                      ? "bg-[var(--ink)] text-[var(--canvas)]"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
 
-            <div className="max-h-56 overflow-y-auto space-y-1">
-              {sortedLayersTopDown.map((l) => {
-                const isSel = l.id === selectedLayerId;
-                return (
-                  <div
-                    key={l.id}
-                    onClick={() => setSelectedLayerId(l.id)}
-                    className={`flex cursor-pointer items-center justify-between gap-1 rounded-md border px-2 py-1.5 text-[11px] ${
-                      isSel
-                        ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
-                        : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink)]"
-                    }`}
-                  >
-                    <span className="truncate font-medium">
-                      {l.isMaster ? "◆ " : l.masterId ? "◇ " : ""}{l.name}
-                    </span>
-                    <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" aria-label="Toggle visibility" onClick={() => updateActiveFrame((f) => ({ ...f, layers: f.layers.map((x) => (x.id === l.id ? { ...x, visible: !x.visible } : x)) }))} className="p-0.5 opacity-80 hover:opacity-100">
-                        {l.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                      </button>
-                      <button type="button" aria-label="Toggle lock" onClick={() => updateActiveFrame((f) => ({ ...f, layers: f.layers.map((x) => (x.id === l.id ? { ...x, locked: !x.locked } : x)) }))} className="p-0.5 opacity-80 hover:opacity-100">
-                        {l.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-                      </button>
-                    </div>
+            {leftTab === "layers" && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="flex items-center gap-1.5 font-semibold text-[var(--ink)]"><Layers className="h-3.5 w-3.5" /> Layers ({activeFrame.layers.length})</h3>
+                  <div className="flex gap-1">
+                    <button type="button" onClick={() => addLayer("rect")} title="Add Rect" className="rounded border border-[var(--border-hairline)] p-1"><Square className="h-3 w-3" /></button>
+                    <button type="button" onClick={() => addLayer("circle")} title="Add Circle" className="rounded border border-[var(--border-hairline)] p-1"><CircleIcon className="h-3 w-3" /></button>
+                    <button type="button" onClick={() => addLayer("text")} title="Add Text" className="rounded border border-[var(--border-hairline)] p-1"><Type className="h-3 w-3" /></button>
                   </div>
-                );
-              })}
-            </div>
+                </div>
 
-            {selectedLayer && (
-              <div className="grid grid-cols-3 gap-1 border-t border-[var(--border-hairline)] pt-2 text-[10px]">
-                <button type="button" onClick={() => reorderLayer(selectedLayer.id, 1)} className="inline-flex items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] py-1"><ArrowUp className="h-3 w-3" /> Up</button>
-                <button type="button" onClick={() => reorderLayer(selectedLayer.id, -1)} className="inline-flex items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] py-1"><ArrowDown className="h-3 w-3" /> Down</button>
-                <button type="button" onClick={() => duplicateLayer(selectedLayer.id)} className="inline-flex items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] py-1"><Copy className="h-3 w-3" /> Dup</button>
-                <button type="button" onClick={() => void mergeLayerDown()} className="rounded border border-[var(--border-hairline)] py-1">Merge</button>
-                <button type="button" onClick={() => void flattenFrame()} className="rounded border border-[var(--border-hairline)] py-1">Flatten</button>
-                <button type="button" onClick={() => { updateActiveFrame((f) => ({ ...f, layers: f.layers.filter((x) => x.id !== selectedLayer.id) })); setSelectedLayerId(null); }} className="inline-flex items-center justify-center gap-0.5 rounded border border-red-500/40 py-1 text-red-600"><Trash2 className="h-3 w-3" /> Del</button>
+                <div className="max-h-56 overflow-y-auto space-y-1">
+                  {sortedLayersTopDown.map((l) => {
+                    const isSel = l.id === selectedLayerId;
+                    return (
+                      <div
+                        key={l.id}
+                        onClick={() => setSelectedLayerId(l.id)}
+                        className={`flex cursor-pointer items-center justify-between gap-1 rounded-md border px-2 py-1.5 text-[11px] ${
+                          isSel
+                            ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                            : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink)]"
+                        }`}
+                      >
+                        <span className="truncate font-medium">
+                          {l.isMaster ? "◆ " : l.masterId ? "◇ " : ""}{l.name}
+                        </span>
+                        <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          <button type="button" aria-label="Toggle visibility" onClick={() => updateActiveFrame((f) => ({ ...f, layers: f.layers.map((x) => (x.id === l.id ? { ...x, visible: !x.visible } : x)) }))} className="p-0.5 opacity-80 hover:opacity-100">
+                            {l.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                          </button>
+                          <button type="button" aria-label="Toggle lock" onClick={() => updateActiveFrame((f) => ({ ...f, layers: f.layers.map((x) => (x.id === l.id ? { ...x, locked: !x.locked } : x)) }))} className="p-0.5 opacity-80 hover:opacity-100">
+                            {l.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {selectedLayer && (
+                  <div className="grid grid-cols-3 gap-1 border-t border-[var(--border-hairline)] pt-2 text-[10px]">
+                    <button type="button" onClick={() => reorderLayer(selectedLayer.id, 1)} className="inline-flex items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] py-1"><ArrowUp className="h-3 w-3" /> Up</button>
+                    <button type="button" onClick={() => reorderLayer(selectedLayer.id, -1)} className="inline-flex items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] py-1"><ArrowDown className="h-3 w-3" /> Down</button>
+                    <button type="button" onClick={() => duplicateLayer(selectedLayer.id)} className="inline-flex items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] py-1"><Copy className="h-3 w-3" /> Dup</button>
+                    <button type="button" onClick={() => void mergeLayerDown()} className="rounded border border-[var(--border-hairline)] py-1">Merge</button>
+                    <button type="button" onClick={() => void flattenFrame()} className="rounded border border-[var(--border-hairline)] py-1">Flatten</button>
+                    <button type="button" onClick={() => { updateActiveFrame((f) => ({ ...f, layers: f.layers.filter((x) => x.id !== selectedLayer.id) })); setSelectedLayerId(null); }} className="inline-flex items-center justify-center gap-0.5 rounded border border-red-500/40 py-1 text-red-600"><Trash2 className="h-3 w-3" /> Del</button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {leftTab === "stickers" && (
+              <div className="space-y-2">
+                <p className="text-[11px] text-[var(--ink-secondary)]">Click any badge, ribbon, frame, callout, or QR placeholder to drop onto the canvas.</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {STICKER_PACK.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => handleAddSticker(s.id)}
+                      className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 py-2 text-left text-[11px] font-medium hover:border-[var(--border-strong)]"
+                    >
+                      <span className="block font-semibold text-[var(--ink)]">{s.label}</span>
+                      <span className="text-[10px] capitalize text-[var(--ink-muted)]">{s.category}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {leftTab === "brand" && (
+              <div className="space-y-2.5 text-[11px]">
+                <input
+                  type="text"
+                  aria-label="Brand kit name"
+                  value={brandKit.name}
+                  onChange={(e) => updateBrandKit({ name: e.target.value })}
+                  className="w-full min-h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-semibold"
+                />
+                <div className="space-y-1">
+                  <span className="block text-[10px] text-[var(--ink-muted)]">Saved Brand Colors (local)</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {brandKit.colors.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        title={`Apply ${c}`}
+                        onClick={() => {
+                          setBrushColor(c);
+                          if (selectedLayer) updateSelectedLayer({ fill: c });
+                        }}
+                        className="h-6 w-6 rounded border border-[var(--border-strong)]"
+                        style={{ backgroundColor: c }}
+                      />
+                    ))}
+                    <input type="color" value={newBrandColor} onChange={(e) => setNewBrandColor(e.target.value)} className="h-6 w-7 rounded border border-[var(--border-hairline)]" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!brandKit.colors.includes(newBrandColor)) {
+                          updateBrandKit({ colors: [...brandKit.colors, newBrandColor].slice(-10) });
+                        }
+                      }}
+                      className="rounded border border-[var(--border-hairline)] px-1.5 py-0.5 text-[10px]"
+                    >
+                      + Save
+                    </button>
+                  </div>
+                </div>
+                <label className="block">
+                  <span className="block text-[10px] text-[var(--ink-muted)]">Heading Font Pairing</span>
+                  <select
+                    value={brandKit.headingFont}
+                    onChange={(e) => {
+                      updateBrandKit({ headingFont: e.target.value });
+                      if (selectedLayer?.kind === "text") updateSelectedLayer({ fontFamily: e.target.value });
+                    }}
+                    className="w-full min-h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1.5 text-[11px]"
+                  >
+                    <option value="Inter, system-ui, sans-serif">Modern Sans (Inter)</option>
+                    <option value="Georgia, 'Times New Roman', serif">Editorial Serif (Georgia)</option>
+                    <option value="'JetBrains Mono', ui-monospace, monospace">Tech Mono</option>
+                    <option value="'Trebuchet MS', system-ui, sans-serif">Friendly Display</option>
+                  </select>
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-[var(--border-hairline)] px-2 py-1 text-[10px]">
+                    <ImagePlus className="h-3 w-3" /> Logo
+                    <input type="file" accept="image/*" className="sr-only" onChange={(e) => { handleUploadBrandLogo(e.target.files?.[0]); e.target.value = ""; }} />
+                  </label>
+                  {brandKit.logoDataUrl && (
+                    <button type="button" onClick={placeBrandLogo} className="rounded border border-[var(--border-strong)] px-2 py-1 text-[10px] font-medium">
+                      Place Logo
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="text"
+                    aria-label="Watermark text"
+                    value={brandKit.watermarkText}
+                    onChange={(e) => updateBrandKit({ watermarkText: e.target.value })}
+                    className="min-w-0 flex-1 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1.5 py-1 text-[10px]"
+                  />
+                  <button type="button" onClick={applyBrandWatermark} className="rounded border border-[var(--border-strong)] px-2 py-1 text-[10px] font-medium shrink-0">
+                    Watermark
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {leftTab === "resize" && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] text-[var(--ink-secondary)]">Duplicate this design into another size while keeping safe margins:</p>
+                <div className="max-h-60 space-y-1 overflow-y-auto">
+                  {MAGIC_RESIZE_FORMATS.map((fmt) => (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      onClick={() => handleMagicResize(fmt.id)}
+                      className="flex w-full items-center justify-between rounded-md border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 py-1.5 text-[11px] hover:border-[var(--border-strong)]"
+                    >
+                      <span className="font-medium text-[var(--ink)]">{fmt.label}</span>
+                      <span className="font-mono text-[10px] text-[var(--ink-muted)] tabular-nums">{fmt.width}×{fmt.height}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -1127,12 +1571,13 @@ export function NagaDesignStudio({
                   </div>
                 )}
 
-                {/* Device Shell Wrapper */}
+                {/* Explicit Device Shell Wrapper (derived strictly from devicePresetId) */}
                 <div
-                  className="bg-zinc-950/90 transition-all shadow-2xl"
+                  className="transition-all shadow-2xl"
                   style={{
-                    padding: shellInfo.bezel,
-                    borderRadius: shellInfo.radius,
+                    backgroundColor: activeDevicePreset.frameColor,
+                    padding: Math.max(4, Math.round(activeDevicePreset.bezelPx * 0.7)),
+                    borderRadius: activeDevicePreset.shellRadius >= 9999 ? 9999 : Math.round(activeDevicePreset.shellRadius * 0.45),
                   }}
                 >
                   <div
@@ -1313,6 +1758,27 @@ export function NagaDesignStudio({
             </div>
           </div>
 
+          {/* Interactive Figma Page-to-Page Flow Canvas (visible in Prototype Mode) */}
+          {mode === "prototype" && (
+            <PrototypeFlowCanvas
+              frames={project.frames}
+              activeFrameId={activeFrame.id}
+              flows={projectFlows}
+              selectedLayerId={selectedLayerId}
+              onSelectFrame={(id) => {
+                commit((prev) => ({ ...prev, activeFrameId: id }), false);
+                setSelectedLayerId(null);
+              }}
+              onCreateWire={handleCreateWire}
+              onUpdateWire={handleUpdateWire}
+              onDeleteWire={handleDeleteWire}
+              onAddFlow={handleAddFlow}
+              onRenameFlow={handleRenameFlow}
+              onDeleteFlow={handleDeleteFlow}
+              onPlayFlow={(flow) => startPrototypePlayer(flow.startFrameId, flow.id)}
+            />
+          )}
+
           {/* Export Bar */}
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1329,6 +1795,9 @@ export function NagaDesignStudio({
                 ))}
               </select>
               <button type="button" onClick={() => void exportPrintSheet()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 font-medium"><Printer className="h-3.5 w-3.5" /> Print Sheet</button>
+              <button type="button" onClick={exportPrototypeJson} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-sky-500/50 bg-sky-500/10 px-2 text-[11px] font-medium text-sky-700 dark:text-sky-300" title="Export interactive prototype embed JSON">
+                Proto JSON
+              </button>
               <button type="button" onClick={exportProjectJson} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]" title="Save local backup"><FileJson className="h-3.5 w-3.5" /> Save</button>
               <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]" title="Open local backup">
                 <FolderOpen className="h-3.5 w-3.5" /> Open
@@ -1344,18 +1813,42 @@ export function NagaDesignStudio({
           {mode === "prototype" && (
             <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-3">
               <h3 className="font-semibold text-[var(--ink)]">Interactive Prototyping</h3>
+
               <label className="block">
-                <span className="block mb-1 text-[var(--ink-secondary)]">Device Shell</span>
+                <span className="block mb-1 text-[var(--ink-secondary)]">Device Preset (Exact Shell)</span>
                 <select
-                  value={activeFrame.deviceShell}
-                  onChange={(e) => updateActiveFrame((f) => ({ ...f, deviceShell: e.target.value as DeviceShellId }))}
+                  value={devicePresetId}
+                  onChange={(e) => handleSelectDevicePreset(e.target.value as DevicePresetId)}
                   className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-xs"
                 >
-                  {(Object.keys(DEVICE_SHELL_SIZES) as DeviceShellId[]).map((s) => (
-                    <option key={s} value={s}>{DEVICE_SHELL_SIZES[s].label}</option>
+                  {DEVICE_PRESET_GROUPS.map((group) => (
+                    <optgroup key={group.category} label={group.label}>
+                      {group.items.map((preset) => (
+                        <option key={preset.id} value={preset.id}>{preset.label}</option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </label>
+
+              {activeDevicePreset.supportsRotation && (
+                <div className="flex gap-1.5">
+                  {(["portrait", "landscape"] as DeviceOrientation[]).map((ori) => (
+                    <button
+                      key={ori}
+                      type="button"
+                      onClick={() => setDeviceOrientation(ori)}
+                      className={`flex-1 min-h-7 rounded-md border text-[11px] font-medium capitalize ${
+                        deviceOrientation === ori
+                          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                          : "border-[var(--border-hairline)] text-[var(--ink-secondary)]"
+                      }`}
+                    >
+                      {ori}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {selectedLayer ? (
                 <div className="space-y-2 border-t border-[var(--border-hairline)] pt-2.5">
@@ -1373,7 +1866,8 @@ export function NagaDesignStudio({
                               targetFrameId,
                               trigger: selectedLayer.prototype?.trigger ?? "click",
                               transition: selectedLayer.prototype?.transition ?? "slide-left",
-                              durationMs: selectedLayer.prototype?.durationMs ?? 300,
+                              durationMs: selectedLayer.prototype?.durationMs ?? 320,
+                              delayMs: selectedLayer.prototype?.delayMs ?? 1200,
                             },
                           });
                       }}
@@ -1396,9 +1890,25 @@ export function NagaDesignStudio({
                         >
                           <option value="click">On Click / Tap</option>
                           <option value="hover">On Hover</option>
+                          <option value="drag">On Drag / Swipe</option>
                           <option value="back">Navigate Back</option>
+                          <option value="delay">After Delay (ms)</option>
                         </select>
                       </label>
+                      {selectedLayer.prototype.trigger === "delay" && (
+                        <label className="block">
+                          <span className="block mb-1 text-[var(--ink-secondary)]">Delay (ms)</span>
+                          <input
+                            type="number"
+                            min={200}
+                            max={15000}
+                            step={100}
+                            value={selectedLayer.prototype.delayMs ?? 1200}
+                            onChange={(e) => updateSelectedLayer({ prototype: { ...selectedLayer.prototype!, delayMs: Number(e.target.value) } })}
+                            className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono text-xs"
+                          />
+                        </label>
+                      )}
                       <label className="block">
                         <span className="block mb-1 text-[var(--ink-secondary)]">Transition</span>
                         <select
@@ -1410,21 +1920,35 @@ export function NagaDesignStudio({
                           <option value="dissolve">Dissolve</option>
                           <option value="slide-left">Slide Left</option>
                           <option value="slide-right">Slide Right</option>
+                          <option value="slide-up">Slide Up</option>
                           <option value="push">Push</option>
+                          <option value="smart-animate">Smart Animate</option>
                         </select>
+                      </label>
+                      <label className="block">
+                        <span className="block mb-1 text-[var(--ink-secondary)]">Duration ({selectedLayer.prototype.durationMs}ms)</span>
+                        <input
+                          type="range"
+                          min={120}
+                          max={1200}
+                          step={40}
+                          value={selectedLayer.prototype.durationMs}
+                          onChange={(e) => updateSelectedLayer({ prototype: { ...selectedLayer.prototype!, durationMs: Number(e.target.value) } }, false)}
+                          className="w-full accent-[var(--ink)]"
+                        />
                       </label>
                     </>
                   )}
                 </div>
               ) : (
-                <p className="text-[var(--ink-muted)]">Select any layer or button to connect it to another frame.</p>
+                <p className="text-[var(--ink-muted)]">Select any layer or click <strong>+ Wire</strong> on a screen card to connect pages.</p>
               )}
 
               <div className="border-t border-[var(--border-hairline)] pt-2">
-                <p className="text-[11px] text-[var(--ink-muted)] tabular-nums">{protoLinks.length} interactive hotspot{protoLinks.length === 1 ? "" : "s"} on this frame.</p>
+                <p className="text-[11px] text-[var(--ink-muted)] tabular-nums">{protoLinks.length} hotspot{protoLinks.length === 1 ? "" : "s"} on this frame · {activeDevicePreset.shortLabel}</p>
               </div>
-              <button type="button" onClick={startPrototypePlayer} className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 font-semibold text-white">
-                <Play className="h-3.5 w-3.5" /> Open Prototype Player
+              <button type="button" onClick={() => startPrototypePlayer(activeFrame.id)} className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 font-semibold text-white">
+                <Play className="h-3.5 w-3.5" /> Open {activeDevicePreset.shortLabel} Player
               </button>
             </div>
           )}
@@ -1644,20 +2168,22 @@ export function NagaDesignStudio({
                         { key: "contrast", label: "Contrast", min: -80, max: 80 },
                         { key: "saturation", label: "Saturation", min: -100, max: 100 },
                         { key: "hue", label: "Hue", min: -180, max: 180 },
-                        { key: "blur", label: "Blur", min: 0, max: 16 },
+                        { key: "temperature", label: "Temperature", min: -100, max: 100 },
+                        { key: "blur", label: "Gaussian Blur", min: 0, max: 16 },
+                        { key: "motionBlur", label: "Motion Blur", min: 0, max: 16 },
                         { key: "pixelate", label: "Pixelate", min: 1, max: 20 },
                       ] as Array<{ key: keyof LayerAdjustments; label: string; min: number; max: number }>
                     ).map((s) => (
                       <label key={s.key} className="block">
                         <div className="flex justify-between text-[10px]">
                           <span>{s.label}</span>
-                          <span className="font-mono tabular-nums">{String(selectedLayer.adjustments[s.key])}</span>
+                          <span className="font-mono tabular-nums">{String(selectedLayer.adjustments[s.key] ?? 0)}</span>
                         </div>
                         <input
                           type="range"
                           min={s.min}
                           max={s.max}
-                          value={Number(selectedLayer.adjustments[s.key])}
+                          value={Number(selectedLayer.adjustments[s.key] ?? 0)}
                           onChange={(e) =>
                             updateSelectedLayer({ adjustments: { ...selectedLayer.adjustments, [s.key]: Number(e.target.value) } }, false)
                           }
@@ -1677,89 +2203,104 @@ export function NagaDesignStudio({
         </div>
       </div>
 
-      {/* Interactive Prototype Presentation Player Modal */}
+      {/* Interactive Hardware-Accurate Prototype Presentation Player Modal */}
       {playingProto && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Interactive Prototype Player"
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/90 p-3 backdrop-blur-md"
           onClick={() => setPlayingProto(false)}
         >
-          <div className="mb-3 flex items-center gap-3 text-xs text-white" onClick={(e) => e.stopPropagation()}>
-            <span className="font-semibold">{protoFrame.name}</span>
-            <span className="opacity-70 tabular-nums">({protoFrame.width}×{protoFrame.height} · {protoAnim})</span>
+          {/* Top Player Controls (explicit devicePresetId — NEVER falls back to Desktop) */}
+          <div
+            className="mb-3 flex max-w-4xl flex-wrap items-center justify-center gap-2 rounded-xl border border-white/15 bg-zinc-900/90 px-3 py-2 text-xs text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <select
+              aria-label="Prototype device preset"
+              value={devicePresetId}
+              onChange={(e) => handleSelectDevicePreset(e.target.value as DevicePresetId)}
+              className="min-h-7 rounded-md border border-white/25 bg-zinc-800 px-2 text-xs text-white"
+            >
+              {DEVICE_PRESET_GROUPS.map((group) => (
+                <optgroup key={group.category} label={group.label}>
+                  {group.items.map((preset) => (
+                    <option key={preset.id} value={preset.id}>{preset.label}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+
+            {activeDevicePreset.supportsRotation && (
+              <button
+                type="button"
+                onClick={() => setDeviceOrientation((o) => (o === "portrait" ? "landscape" : "portrait"))}
+                className="min-h-7 rounded-md border border-white/25 px-2 text-[11px] capitalize hover:bg-white/10"
+              >
+                ↻ {deviceOrientation}
+              </button>
+            )}
+
+            <span className="hidden sm:inline opacity-75">· {protoFrame.name} ({protoAnim})</span>
+
+            {projectFlows.length > 1 && (
+              <select
+                aria-label="Select starting flow"
+                value={activeFlowId}
+                onChange={(e) => {
+                  const fl = projectFlows.find((x) => x.id === e.target.value);
+                  if (fl) startPrototypePlayer(fl.startFrameId, fl.id);
+                }}
+                className="min-h-7 rounded-md border border-sky-400/40 bg-sky-950/60 px-2 text-[11px] text-sky-200"
+              >
+                {projectFlows.map((fl) => (
+                  <option key={fl.id} value={fl.id}>{fl.name}</option>
+                ))}
+              </select>
+            )}
+
+            <button
+              type="button"
+              onClick={restartCurrentFlow}
+              className="inline-flex min-h-7 items-center gap-1 rounded-md border border-white/25 px-2 text-[11px] hover:bg-white/10"
+            >
+              <RotateCcw className="h-3 w-3" /> Restart
+            </button>
+
             {protoHistory.length > 0 && (
               <button
                 type="button"
                 onClick={() => navigateProto("", "slide-right", "back")}
-                className="rounded border border-white/30 px-2.5 py-1 hover:bg-white/10"
+                className="min-h-7 rounded-md border border-white/25 px-2 text-[11px] hover:bg-white/10"
               >
                 ← Back
               </button>
             )}
-            <button type="button" onClick={() => setPlayingProto(false)} className="rounded border border-white/30 p-1 hover:bg-white/10" aria-label="Close player">
+
+            <button
+              type="button"
+              onClick={() => setPlayingProto(false)}
+              className="min-h-7 rounded-md border border-white/25 p-1 hover:bg-white/10"
+              aria-label="Close player"
+            >
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div
-            className="overflow-hidden shadow-2xl transition-all duration-300"
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              padding: DEVICE_SHELL_SIZES[protoFrame.deviceShell].bezel,
-              borderRadius: DEVICE_SHELL_SIZES[protoFrame.deviceShell].radius,
-              backgroundColor: "#09090b",
-            }}
-          >
-            {(() => {
-              const pScale = Math.min(0.85, 540 / protoFrame.height, (typeof window !== "undefined" ? window.innerWidth - 64 : 600) / protoFrame.width);
-              return (
-                <div
-                  className="relative overflow-hidden"
-                  style={{
-                    width: Math.round(protoFrame.width * pScale),
-                    height: Math.round(protoFrame.height * pScale),
-                    background: protoFrame.bgGradient
-                      ? `linear-gradient(${protoFrame.bgGradient.angle}deg, ${protoFrame.bgGradient.from}, ${protoFrame.bgGradient.to})`
-                      : protoFrame.background,
-                  }}
-                >
-                  <div style={{ width: protoFrame.width, height: protoFrame.height, transform: `scale(${pScale})`, transformOrigin: "top left", position: "relative" }}>
-                    {protoFrame.layers
-                      .filter((l) => l.visible)
-                      .sort((a, b) => a.zIndex - b.zIndex)
-                      .map((l) => (
-                        <div
-                          key={l.id}
-                          onClick={() => l.prototype && navigateProto(l.prototype.targetFrameId, l.prototype.transition, l.prototype.trigger)}
-                          style={{
-                            position: "absolute",
-                            left: l.x,
-                            top: l.y,
-                            width: l.w,
-                            height: l.h,
-                            zIndex: l.zIndex,
-                            opacity: l.opacity,
-                            borderRadius: l.kind === "circle" ? "9999px" : l.radius,
-                            background: l.kind === "rect" || l.kind === "circle" || l.kind === "line" ? l.fill : "transparent",
-                            cursor: l.prototype ? "pointer" : "default",
-                          }}
-                        >
-                          {l.kind === "text" && (
-                            <div style={{ color: l.fill, fontSize: l.fontSize || 24, fontWeight: l.fontWeight || "600", textAlign: l.textAlign || "left", whiteSpace: "pre-wrap" }}>
-                              {l.text}
-                            </div>
-                          )}
-                          {(l.kind === "image" || l.kind === "raster") && l.imageDataUrl && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={l.imageDataUrl} alt={l.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                          )}
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              );
-            })()}
+
+          <div className="w-full max-w-5xl" onClick={(e) => e.stopPropagation()}>
+            <PrototypeDeviceStage
+              key={`${activeDevicePreset.id}-${deviceOrientation}`}
+              preset={activeDevicePreset}
+              orientation={deviceOrientation}
+              frame={protoFrame}
+              prevFrame={protoPrevFrame}
+              transition={protoAnim}
+              transitionDurationMs={protoDurationMs}
+              onNavigate={navigateProto}
+              maxHeight={620}
+              interactive
+            />
           </div>
         </div>
       )}
