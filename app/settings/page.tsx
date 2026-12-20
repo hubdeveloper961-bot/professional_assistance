@@ -6,8 +6,19 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { PWAInstallButton } from "@/components/PWAInstallButton";
 
 export default function SettingsPage() {
-  const { isDark, toggleTheme, settings, updateSettings, resetAllLocalData, localeOption, t } = useAppState();
+  const {
+    isDark,
+    toggleTheme,
+    settings,
+    updateSettings,
+    resetAllLocalData,
+    localeOption,
+    t,
+    translate,
+  } = useAppState();
   const [cleared, setCleared] = useState(false);
+
+  const nextMode = isDark ? t.common.lightMode : t.common.darkMode;
 
   return (
     <div className="nf-container py-8 sm:py-12 max-w-2xl space-y-6">
@@ -15,36 +26,42 @@ export default function SettingsPage() {
         <h1 className="font-display nf-section-title font-semibold text-[var(--ink)]">
           {t.pages.settingsTitle}
         </h1>
-        <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">{t.pages.settingsSubtitle}</p>
+        <p className="text-xs sm:text-sm text-[var(--ink-secondary)]">
+          {t.pages.settingsSubtitle}
+        </p>
       </header>
 
-      <div className="divide-y divide-[var(--border-hairline)] rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)]">
+      <div className="divide-y divide-[var(--border-hairline)] rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)]/95">
         <div className="flex items-center justify-between gap-4 p-4">
           <div>
             <p className="text-sm font-medium text-[var(--ink)]">{t.lang.switchLabel}</p>
-            <p className="text-xs text-[var(--ink-muted)]">{localeOption.nativeName} ({localeOption.name})</p>
+            <p className="text-xs text-[var(--ink-muted)]">
+              {localeOption.nativeName} ({localeOption.name})
+            </p>
           </div>
           <LanguageSwitcher />
         </div>
 
         <div className="flex items-center justify-between gap-4 p-4">
           <div>
-            <p className="text-sm font-medium text-[var(--ink)]">Appearance</p>
-            <p className="text-xs text-[var(--ink-muted)]">{isDark ? t.common.darkMode : t.common.lightMode}</p>
+            <p className="text-sm font-medium text-[var(--ink)]">{t.settings.appearance}</p>
+            <p className="text-xs text-[var(--ink-muted)]">
+              {isDark ? t.common.darkMode : t.common.lightMode}
+            </p>
           </div>
           <button
             type="button"
             onClick={toggleTheme}
             className="min-h-9 rounded-lg border border-[var(--border-strong)] px-3 text-xs font-medium"
           >
-            Switch to {isDark ? t.common.lightMode : t.common.darkMode}
+            {translate("settings.switchTo", { mode: nextMode })}
           </button>
         </div>
 
         <label className="flex items-center justify-between gap-4 p-4 cursor-pointer">
           <div>
-            <p className="text-sm font-medium text-[var(--ink)]">Auto-download processed files</p>
-            <p className="text-xs text-[var(--ink-muted)]">Start downloads automatically once conversion finishes.</p>
+            <p className="text-sm font-medium text-[var(--ink)]">{t.settings.autoDownload}</p>
+            <p className="text-xs text-[var(--ink-muted)]">{t.settings.autoDownloadDesc}</p>
           </div>
           <input
             type="checkbox"
@@ -56,8 +73,8 @@ export default function SettingsPage() {
 
         <label className="flex items-center justify-between gap-4 p-4 cursor-pointer">
           <div>
-            <p className="text-sm font-medium text-[var(--ink)]">Bundle multiple outputs into ZIP</p>
-            <p className="text-xs text-[var(--ink-muted)]">Recommended when processing batches of PDFs or images.</p>
+            <p className="text-sm font-medium text-[var(--ink)]">{t.settings.zipExport}</p>
+            <p className="text-xs text-[var(--ink-muted)]">{t.settings.zipExportDesc}</p>
           </div>
           <input
             type="checkbox"
@@ -69,8 +86,8 @@ export default function SettingsPage() {
 
         <label className="flex items-center justify-between gap-4 p-4 cursor-pointer">
           <div>
-            <p className="text-sm font-medium text-[var(--ink)]">Larger text size</p>
-            <p className="text-xs text-[var(--ink-muted)]">Increases base font scale for easier readability.</p>
+            <p className="text-sm font-medium text-[var(--ink)]">{t.settings.largeText}</p>
+            <p className="text-xs text-[var(--ink-muted)]">{t.settings.largeTextDesc}</p>
           </div>
           <input
             type="checkbox"
@@ -82,24 +99,28 @@ export default function SettingsPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-4 p-4">
           <div>
-            <p className="text-sm font-medium text-[var(--ink)]">Install as App (PWA)</p>
-            <p className="text-xs text-[var(--ink-muted)]">Launch NagaFile full-screen from your home screen.</p>
+            <p className="text-sm font-medium text-[var(--ink)]">{t.settings.installPwa}</p>
+            <p className="text-xs text-[var(--ink-muted)]">{t.settings.installPwaDesc}</p>
           </div>
           <PWAInstallButton />
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface)]/95 p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-[var(--ink)]">Reset local data</p>
-          <p className="text-xs text-[var(--ink-muted)]">Clears favorites, history, tasks, flashcards, and settings.</p>
+          <p className="text-sm font-medium text-[var(--ink)]">{t.settings.resetData}</p>
+          <p className="text-xs text-[var(--ink-muted)]">{t.settings.resetDataDesc}</p>
         </div>
         <button
           type="button"
-          onClick={() => { resetAllLocalData(); setCleared(true); setTimeout(() => setCleared(false), 2500); }}
+          onClick={() => {
+            resetAllLocalData();
+            setCleared(true);
+            window.setTimeout(() => setCleared(false), 2500);
+          }}
           className="min-h-9 rounded-lg border border-red-500/40 px-3.5 text-xs font-semibold text-red-600 dark:text-red-400"
         >
-          {cleared ? "Cleared!" : "Reset Local Data"}
+          {cleared ? t.settings.cleared : t.settings.resetBtn}
         </button>
       </div>
     </div>

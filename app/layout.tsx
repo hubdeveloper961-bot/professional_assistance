@@ -4,6 +4,7 @@ import { AppStateProvider } from "@/components/AppStateProvider";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { OfflineIndicator } from "@/components/PWAInstallButton";
+import { DraftGridBackdrop } from "@/components/DraftGridBackdrop";
 import "./globals.css";
 
 const SITE_URL = "https://nagafile.vercel.app";
@@ -165,6 +166,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="min-h-full flex flex-col bg-[var(--canvas)] text-[var(--ink)]">
+        <DraftGridBackdrop />
         <AppStateProvider>
           <SiteHeader />
           <main className="flex-1 min-w-0">{children}</main>

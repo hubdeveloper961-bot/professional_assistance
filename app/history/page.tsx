@@ -15,7 +15,7 @@ export default function HistoryPage() {
           <h1 className="font-display nf-section-title font-semibold text-[var(--ink)]">
             {t.pages.historyTitle}
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--ink-muted)]">Stored strictly on your device.</p>
+          <p className="text-xs sm:text-sm text-[var(--ink-muted)]">{t.common.storedLocally}</p>
         </div>
         {history.length > 0 && (
           <button

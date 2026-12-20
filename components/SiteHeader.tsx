@@ -32,8 +32,9 @@ export function SiteHeader() {
   const navLinks = [
     { href: "/", label: t.nav.home },
     { href: "/all-tools", label: t.nav.allTools },
+    { href: "/ceo", label: t.nav.ceo },
     { href: "/favorites", label: t.nav.favorites },
-    { href: "/history", label: t.nav.history },
+    { href: "/about", label: t.nav.about },
     { href: "/privacy", label: t.nav.privacy },
   ];
 
@@ -138,7 +139,7 @@ export function SiteHeader() {
             </div>
 
             <nav className="p-3 space-y-1 border-b border-[var(--border-hairline)]">
-              {[...navLinks, { href: "/settings", label: t.nav.settings }].map((link) => (
+              {[...navLinks, { href: "/history", label: t.nav.history }, { href: "/settings", label: t.nav.settings }].map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}

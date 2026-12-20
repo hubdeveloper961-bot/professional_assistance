@@ -1,0 +1,233 @@
+{
+  "tagline": "100% Free Client-Side Digital Toolkit",
+  "heroTitle": "Every digital tool you need, right in your browser.",
+  "heroSubtitle": "Convert, edit, compress, design, code, calculate, and manage files privately with zero uploads and zero accounts.",
+  "searchPlaceholder": "What do you want to do? e.g. Merge PDF, PDF to PUB, Resize Image, JSON...",
+  "trustLine": "100% Free · No Account · Private (Runs on Your Device)",
+  "popularTitle": "Popular quick actions",
+  "studiosTitle": "12 dedicated studios",
+  "studiosSubtitle": "Pick a studio below or search any tool above to get started immediately.",
+  "browseAllTools": "Browse all tools",
+  "openStudio": "Open studio",
+  "toolsLabel": "tools",
+  "studioTag": "Studio",
+  "nav": {
+    "home": "Home",
+    "allTools": "All Tools",
+    "favorites": "Favorites",
+    "history": "History",
+    "about": "About",
+    "ceo": "CEO & 101 Facts",
+    "settings": "Settings",
+    "privacy": "Privacy",
+    "menu": "Menu",
+    "close": "Close"
+  },
+  "lang": {
+    "switchLabel": "Language",
+    "searchPlaceholder": "Search language...",
+    "africanGroup": "African Languages",
+    "globalGroup": "Global Languages",
+    "noMatch": "No language found"
+  },
+  "common": {
+    "freeLocalBadge": "Runs locally on your device · Never uploaded",
+    "backToHome": "Home",
+    "backToAllTools": "All Tools",
+    "saveFavorite": "Save to favorites",
+    "savedFavorite": "Favorited",
+    "removeFavorite": "Remove favorite",
+    "relatedTools": "Related tools",
+    "clearSearch": "Clear",
+    "noResults": "No matching tools found",
+    "noResultsHint": "Try another keyword like PDF, PUB, resize, QR, JSON, invoice, or GPA.",
+    "download": "Download",
+    "copy": "Copy",
+    "copied": "Copied",
+    "reset": "Reset",
+    "cancel": "Cancel",
+    "close": "Close",
+    "done": "Done",
+    "retry": "Try again",
+    "offlineNote": "Offline mode — client-side tools continue to work locally.",
+    "installApp": "Install App",
+    "lightMode": "Light",
+    "darkMode": "Dark",
+    "privacyPromise": "Files stay strictly on your device",
+    "footerMeta": "Zero uploads · Zero ads · Free forever",
+    "allStudios": "All Studios",
+    "storedLocally": "Stored strictly on your device.",
+    "passportNote": "Passport dimensions and requirements vary by country."
+  },
+  "home": {
+    "promiseLocalTitle": "100% browser processing",
+    "promiseLocalDesc": "PDFs, photos, audio, videos, spreadsheets, and code execute inside your browser using Web APIs and WebAssembly.",
+    "promiseFreeTitle": "Zero accounts, zero paywalls",
+    "promiseFreeDesc": "No login walls, no watermarks, no usage credits, and no hidden fees. Every tool is free forever on any screen.",
+    "promiseScreenTitle": "Built for every screen",
+    "promiseScreenDesc": "Fluidly responsive from smartwatch and compact phones through tablets, desktops, and ultrawide displays."
+  },
+  "pages": {
+    "favoritesTitle": "Your saved tools",
+    "favoritesEmpty": "You have not favorited any tools yet. Tap the star icon on any tool to keep it here.",
+    "historyTitle": "Recent activity",
+    "historyEmpty": "Tools you open or run will appear here locally for quick return.",
+    "clearHistory": "Clear history",
+    "settingsTitle": "Settings & preferences",
+    "settingsSubtitle": "Customize language, theme, and local browser preferences.",
+    "privacyTitle": "Local-first privacy pledge",
+    "privacySubtitle": "Zero uploads, zero tracking cookies, zero accounts, zero paywalls.",
+    "allToolsTitle": "Complete tool directory",
+    "allToolsSubtitle": "Every studio and client-side utility in one searchable index."
+  },
+  "about": {
+    "eyebrow": "About NagaFile · 100% Free Forever",
+    "heading": "Built for speed, privacy, and universal access.",
+    "intro": "NagaFile brings 12 dedicated digital studios together in a single browser toolkit—with zero file uploads, zero accounts, zero paywalls, and zero AI cloud services.",
+    "principle1Title": "100% Client-Side",
+    "principle1Desc": "Files stay strictly inside your device memory using Web APIs and open-source browser libraries.",
+    "principle2Title": "Free Without Limits",
+    "principle2Desc": "No accounts, no usage credits, no watermarks, and no locked pro tiers. Every studio is free on every visit.",
+    "principle3Title": "Every Screen & Language",
+    "principle3Desc": "Responsive from compact wearables and phones to ultrawide displays, with 10 languages including Arabic RTL.",
+    "exploreCta": "Explore all tools",
+    "privacyCta": "Read privacy pledge"
+  },
+  "settings": {
+    "appearance": "Appearance",
+    "switchTo": "Switch to {mode}",
+    "autoDownload": "Auto-download processed files",
+    "autoDownloadDesc": "Start downloads automatically once conversion finishes.",
+    "zipExport": "Bundle multiple outputs into ZIP",
+    "zipExportDesc": "Recommended when processing batches of PDFs or images.",
+    "largeText": "Larger text size",
+    "largeTextDesc": "Increases base font scale for easier readability.",
+    "installPwa": "Install as App (PWA)",
+    "installPwaDesc": "Launch NagaFile full-screen from your home screen.",
+    "resetData": "Reset local data",
+    "resetDataDesc": "Clears favorites, history, tasks, flashcards, and settings.",
+    "resetBtn": "Reset Local Data",
+    "cleared": "Cleared!"
+  },
+  "privacy": {
+    "badge": "100% Client-Side Architecture",
+    "s1Title": "Zero file uploads",
+    "s1Desc": "When you open a PDF, image, passport photo, audio file, video, spreadsheet, or archive in NagaFile, it is read directly from your device memory. Nothing is transmitted to an external server or cloud storage bucket.",
+    "s2Title": "No accounts, no ads, no paywalls",
+    "s2Desc": "NagaFile does not require registration, passwords, email verification, or subscriptions. There are no watermarks, credit limits, or advertising trackers.",
+    "s3Title": "Local browser storage only",
+    "s3Desc": "Your theme, language, favorites, recent tool history, daily planner tasks, and flashcards are saved solely inside your browser localStorage. You can erase all saved data at any time from the Settings page.",
+    "s4Title": "Zero AI processing",
+    "s4Desc": "NagaFile uses deterministic client-side processing libraries (pdf-lib, pdfjs-dist, Canvas API, CodeMirror, JSZip, JsBarcode, jsQR, and Tesseract.js). No prompts or documents are sent to remote AI models."
+  },
+  "developer": {
+    "sectionLabel": "CEO, Founder & Lead Architect — NagaFile",
+    "location": "Dar es Salaam, Tanzania",
+    "emailLabel": "Email",
+    "copyEmail": "Copy email",
+    "emailCopied": "Email copied",
+    "linkedin": "LinkedIn",
+    "whatsapp": "WhatsApp",
+    "bio": "Designer and software engineer building fast, privacy-first, 100% free digital tools that run directly inside your browser — accessible across every device from smartwatch to desktop."
+  },
+  "ceo": {
+    "eyebrow": "Founder & CEO Spotlight",
+    "title": "101 Quick Facts About NagaFile & the CEO",
+    "subtitle": "Instant answers for visitors, executives, and partners — search anything about leadership, privacy, formats, tech, languages, or contact.",
+    "searchPlaceholder": "Search 101 facts (e.g. PDF, PUB, privacy, Dar es Salaam, Swahili, email)...",
+    "allCategories": "All 101",
+    "viewAllCta": "Open full 101 facts page",
+    "showingCount": "Showing {shown} of {total} facts",
+    "copyFact": "Copy",
+    "copiedFact": "Copied",
+    "noFacts": "No matching facts found. Try another keyword.",
+    "categories": {
+      "identity": "Identity & Leadership",
+      "privacy": "Privacy & Zero-Cost",
+      "studios": "File Formats & Studios",
+      "tech": "Browser Tech & Performance",
+      "global": "Global Reach & Languages",
+      "ux": "UX & Accessibility",
+      "support": "Support & Contact"
+    }
+  },
+  "scan": {
+    "title": "Processing locally",
+    "titleDone": "Ready to save",
+    "titleError": "Something went wrong",
+    "titleCancelled": "Process cancelled",
+    "stageEarly": "Scanning & processing locally...",
+    "stageTenPlus": "Hang tight, almost there—finishing clean output...",
+    "stageTwentyPlus": "Still working cleanly on your device—nearly ready...",
+    "elapsedLabel": "{seconds}s elapsed",
+    "localBadge": "Zero upload · Runs in your browser",
+    "cancel": "Cancel",
+    "hide": "Run in background",
+    "close": "Close",
+    "doneHint": "Your output finished cleanly on this device.",
+    "errorHint": "Check the file format and try again.",
+    "pubNote": "Best-effort client-side package for proprietary .pub files."
+  },
+  "pub": {
+    "title": "PDF ↔ PUB Transfer Workflow",
+    "subtitle": "Convert PDFs to an open .pub publishing package or extract readable text and layout sections from .pub files into a clean PDF locally.",
+    "pdfToPub": "PDF → PUB",
+    "pubToPdf": "PUB → PDF",
+    "dropPdf": "Choose a PDF file to export as .pub",
+    "dropPub": "Choose a .pub file to extract as PDF",
+    "convertBtn": "Start Transfer",
+    "note": "Microsoft Publisher binary .pub is proprietary. PDF → PUB builds a structured open-container publishing package (XHTML + manifest + page text/preview). PUB → PDF performs best-effort client-side parsing to recover readable text and metadata.",
+    "ready": "Ready to convert: {name}",
+    "pagesExtracted": "Processed {count} page(s) locally."
+  },
+  "studios": {
+    "pdf": {
+      "title": "PDF & Publishing Studio",
+      "short": "Merge, split, compress, rotate, sign, protect & convert PDFs and PUB packages."
+    },
+    "image": {
+      "title": "Image Studio",
+      "short": "Convert formats, target KB compress, resize, crop, filters & EXIF."
+    },
+    "passport": {
+      "title": "Passport & ID Photo",
+      "short": "Passport, visa, student & employee IDs with print sheet layouts."
+    },
+    "media": {
+      "title": "Video & Audio",
+      "short": "Trim, compress, convert media, record voice, waveform & SRT/VTT."
+    },
+    "docs": {
+      "title": "Docs, Office & OCR",
+      "short": "DOCX, XLSX, CSV, JSON, Markdown, templates, scanner & OCR."
+    },
+    "design": {
+      "title": "Creative Design",
+      "short": "Posters, flyers, banners, memes, collages, stickers & cards."
+    },
+    "qr": {
+      "title": "QR & Barcode",
+      "short": "URL, Wi-Fi, vCard, WhatsApp QR, bulk ZIP, barcodes & reader."
+    },
+    "dev": {
+      "title": "Developer & Code",
+      "short": "12-language code editor, formatters, regex, JWT, hash & CSS tools."
+    },
+    "files": {
+      "title": "File Management",
+      "short": "ZIP, TAR/GZIP, bulk rename, split/merge, hash & duplicate finder."
+    },
+    "text": {
+      "title": "Text & Writing",
+      "short": "Counters, case, slug, sort, deduplicate, diff & Markdown to PDF."
+    },
+    "business": {
+      "title": "Business & Productivity",
+      "short": "Invoices, receipts, quotes, VAT/profit, date calculators & planner."
+    },
+    "education": {
+      "title": "Education & Student",
+      "short": "Scientific & fraction math, GPA, periodic table, flashcards & citations."
+    }
+  }
+}

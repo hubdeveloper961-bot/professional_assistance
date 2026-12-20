@@ -1,3 +1,6 @@
+import type { AppLocale } from "@/src/i18n";
+import { TOOL_TRANSLATIONS } from "./toolLocales";
+
 export type StudioSlug =
   | "pdf"
   | "image"
@@ -41,9 +44,9 @@ export const STUDIOS: StudioMeta[] = [
     description:
       "45+ client-side PDF tools powered by pdf-lib and pdfjs-dist. Organize pages, watermark, redact, fill forms, sign, and convert images or Office docs with zero uploads.",
     accent: "#dc2626",
-    toolCount: 45,
-    highlights: ["Merge & Split", "Compress", "Sign & Protect", "PDF to Images"],
-    keywords: ["pdf", "merge", "split", "compress", "rotate", "sign", "watermark", "protect", "unlock", "forms"],
+    toolCount: 47,
+    highlights: ["Merge & Split", "PDF ↔ PUB", "Compress", "Sign & Protect"],
+    keywords: ["pdf", "pub", "publisher", "merge", "split", "compress", "rotate", "sign", "watermark", "protect", "unlock", "forms"],
   },
   {
     slug: "image",
@@ -178,6 +181,7 @@ export const TOOL_REGISTRY: ToolRegistryItem[] = [
   { id: "pdf-watermark", studio: "pdf", title: "Watermark PDF", description: "Stamp text or logo marks across PDF pages.", href: "/studio/pdf#pdf-suite/watermark-pdf", keywords: ["watermark", "stamp", "pdf"] },
   { id: "pdf-protect", studio: "pdf", title: "Protect / Unlock PDF", description: "Lock or unlock authorized PDF files.", href: "/studio/pdf#pdf-suite/protect-pdf", keywords: ["protect", "password", "lock", "unlock", "pdf"] },
   { id: "pdf-to-image", studio: "pdf", title: "PDF to JPG / PNG", description: "Export every PDF page as crisp images.", href: "/studio/pdf#pdf-suite/pdf-to-jpg", keywords: ["pdf", "jpg", "png", "image", "export"] },
+  { id: "pdf-pub-transfer", studio: "pdf", title: "PDF ↔ PUB Transfer", description: "Export PDF as open .pub package or extract .pub text to PDF.", href: "/studio/pdf#pub-transfer", keywords: ["pdf", "pub", "publisher", "convert", "transfer", "publishing"], popular: true },
   { id: "images-to-pdf", studio: "pdf", title: "Images to PDF", description: "Convert JPG, PNG, WEBP, HEIC to PDF.", href: "/studio/pdf#pdf", keywords: ["jpg", "png", "heic", "images", "pdf"], popular: true },
   { id: "pdf-numbers", studio: "pdf", title: "Add Page Numbers", description: "Insert clean page numbers, headers & footers.", href: "/studio/pdf#pdf-suite/page-numbers", keywords: ["numbers", "header", "footer", "pdf"] },
 
@@ -257,6 +261,7 @@ export const TOOL_REGISTRY: ToolRegistryItem[] = [
 
 export const POPULAR_TOOL_IDS = [
   "pdf-merge",
+  "pdf-pub-transfer",
   "pdf-compress",
   "img-compress-kb",
   "img-resize",
@@ -278,4 +283,18 @@ export function getToolsByStudio(slug: StudioSlug): ToolRegistryItem[] {
 
 export function getTotalToolCount(): number {
   return STUDIOS.reduce((acc, s) => acc + s.toolCount, 0);
+}
+
+export function getLocalizedTool(
+  tool: ToolRegistryItem,
+  locale: AppLocale
+): { title: string; description: string } {
+  if (locale === "en") {
+    return { title: tool.title, description: tool.description };
+  }
+  const override = TOOL_TRANSLATIONS[tool.id]?.[locale];
+  return {
+    title: override?.title ?? tool.title,
+    description: override?.description ?? tool.description,
+  };
 }

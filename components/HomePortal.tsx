@@ -7,13 +7,15 @@ import {
   POPULAR_TOOL_IDS,
   STUDIOS,
   TOOL_REGISTRY,
+  getLocalizedTool,
   getTotalToolCount,
 } from "@/data/tools";
 import { useAppState } from "./AppStateProvider";
 import { StudioIcon } from "./StudioIcon";
+import { CeoSpotlight101 } from "./CeoSpotlight101";
 
 export function HomePortal() {
-  const { t, isFavorite, toggleFavorite } = useAppState();
+  const { locale, t, isFavorite, toggleFavorite } = useAppState();
   const [query, setQuery] = useState("");
 
   const totalCount = useMemo(() => getTotalToolCount(), []);
@@ -36,22 +38,29 @@ export function HomePortal() {
       href: `/studio/${s.slug}`,
     }));
 
-    const toolMatches = TOOL_REGISTRY.filter(
-      (item) =>
+    const toolMatches = TOOL_REGISTRY.filter((item) => {
+      const loc = getLocalizedTool(item, locale);
+      return (
         item.title.toLowerCase().includes(q) ||
         item.description.toLowerCase().includes(q) ||
+        loc.title.toLowerCase().includes(q) ||
+        loc.description.toLowerCase().includes(q) ||
         item.keywords.some((k) => k.includes(q))
-    ).map((item) => ({
-      type: "tool" as const,
-      id: item.id,
-      studio: item.studio,
-      title: item.title,
-      description: item.description,
-      href: item.href,
-    }));
+      );
+    }).map((item) => {
+      const loc = getLocalizedTool(item, locale);
+      return {
+        type: "tool" as const,
+        id: item.id,
+        studio: item.studio,
+        title: loc.title,
+        description: loc.description,
+        href: item.href,
+      };
+    });
 
     return [...studioMatches, ...toolMatches].slice(0, 12);
-  }, [query, t.studios]);
+  }, [query, t.studios, locale]);
 
   const popularTools = useMemo(
     () =>
@@ -122,7 +131,7 @@ export function HomePortal() {
                           <div className="flex items-center gap-2 text-sm font-medium text-[var(--ink)]">
                             <span className="truncate">{hit.title}</span>
                             <span className="text-[11px] font-normal text-[var(--ink-muted)] shrink-0">
-                              · {hit.type === "studio" ? "Studio" : t.studios[hit.studio].title}
+                              · {hit.type === "studio" ? t.studioTag : t.studios[hit.studio].title}
                             </span>
                           </div>
                           <p className="text-xs text-[var(--ink-muted)] truncate">
@@ -162,19 +171,25 @@ export function HomePortal() {
         <div className="space-y-2.5 pt-1">
           <p className="text-xs font-medium text-[var(--ink-muted)]">{t.popularTitle}</p>
           <div className="flex flex-wrap items-center justify-center gap-2">
-            {popularTools.map((item) => (
-              <Link
-                key={item.id}
-                href={item.href}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink)] whitespace-nowrap shrink-0"
-              >
-                <StudioIcon slug={item.studio} className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
-                <span>{item.title}</span>
-              </Link>
-            ))}
+            {popularTools.map((item) => {
+              const loc = getLocalizedTool(item, locale);
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface)]/95 px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink)] whitespace-nowrap shrink-0"
+                >
+                  <StudioIcon slug={item.studio} className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                  <span>{loc.title}</span>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>
+
+      {/* Prominent CEO & Founder Spotlight + 101 Instant-Searchable Facts */}
+      <CeoSpotlight101 variant="home" />
 
       {/* 12 Studios Directory Grid */}
       <section className="space-y-5">
@@ -242,26 +257,26 @@ export function HomePortal() {
       <section className="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-[var(--border-hairline)] pt-8 sm:pt-10">
         <div className="space-y-1">
           <h3 className="font-display text-sm font-semibold text-[var(--ink)]">
-            100% browser processing
+            {t.home.promiseLocalTitle}
           </h3>
           <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
-            PDFs, photos, audio, videos, spreadsheets, and code execute inside your browser using Web APIs and WebAssembly.
+            {t.home.promiseLocalDesc}
           </p>
         </div>
         <div className="space-y-1">
           <h3 className="font-display text-sm font-semibold text-[var(--ink)]">
-            Zero accounts, zero paywalls
+            {t.home.promiseFreeTitle}
           </h3>
           <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
-            No login walls, no watermarks, no usage credits, and no hidden fees. Every tool is free forever on any screen.
+            {t.home.promiseFreeDesc}
           </p>
         </div>
         <div className="space-y-1">
           <h3 className="font-display text-sm font-semibold text-[var(--ink)]">
-            Built for every screen
+            {t.home.promiseScreenTitle}
           </h3>
           <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
-            Fluidly responsive from smartwatch and compact phones through tablets, desktops, and ultrawide displays.
+            {t.home.promiseScreenDesc}
           </p>
         </div>
       </section>

@@ -5,6 +5,7 @@ import { STUDIOS } from "@/data/tools";
 import { useAppState } from "./AppStateProvider";
 import { NagaFileLogo } from "./NagaFileLogo";
 import { PWAInstallButton } from "./PWAInstallButton";
+import { DeveloperCredit } from "./DeveloperCredit";
 
 export function SiteFooter() {
   const { t } = useAppState();
@@ -12,7 +13,7 @@ export function SiteFooter() {
 
   return (
     <footer className="mt-auto border-t border-[var(--border-hairline)] bg-[var(--surface)]/60 print:hidden">
-      <div className="nf-container py-10 sm:py-12">
+      <div className="nf-container py-10 sm:py-12 space-y-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           <div className="space-y-3 md:col-span-1">
             <Link href="/" className="inline-flex items-center gap-2.5">
@@ -22,7 +23,7 @@ export function SiteFooter() {
               </span>
             </Link>
             <p className="text-xs leading-relaxed text-[var(--ink-secondary)] max-w-xs">
-              {t.trustLine}. Built by Nickson H. Saidi.
+              {t.trustLine}.
             </p>
             <PWAInstallButton />
           </div>
@@ -54,6 +55,12 @@ export function SiteFooter() {
               <Link href="/history" className="hover:text-[var(--ink)]">
                 {t.nav.history}
               </Link>
+              <Link href="/ceo" className="hover:text-[var(--ink)]">
+                {t.nav.ceo}
+              </Link>
+              <Link href="/about" className="hover:text-[var(--ink)]">
+                {t.nav.about}
+              </Link>
               <Link href="/settings" className="hover:text-[var(--ink)]">
                 {t.nav.settings}
               </Link>
@@ -64,9 +71,12 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+        {/* Preserved Developer / Creator Profile Section */}
+        <DeveloperCredit variant="footer" />
+
+        <div className="pt-6 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
           <span>© {year} NagaFile · {t.common.privacyPromise}</span>
-          <span>Zero uploads · Zero ads · Free forever</span>
+          <span>{t.common.footerMeta}</span>
         </div>
       </div>
     </footer>

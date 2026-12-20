@@ -19,6 +19,7 @@ import { FilesStudio } from "./FilesStudio";
 import { TextStudio } from "./TextStudio";
 import { BusinessStudio } from "./BusinessStudio";
 import { EducationStudio } from "./EducationStudio";
+import { PdfPubTransferCard } from "./PdfPubTransferCard";
 import type { Locale } from "@/lib/i18n";
 import type { PdfSuiteToolId } from "@/lib/pdfSuiteCatalog";
 import { isValidPdfSuiteToolId } from "@/lib/pdfSuiteCatalog";
@@ -130,12 +131,13 @@ function CameraDocScanner() {
 }
 
 export function StudioRouter({ slug }: { slug: StudioSlug }) {
-  const { locale, t, settings } = useAppState();
+  const { locale, t, settings, runScanTask } = useAppState();
   const studio = getStudioBySlug(slug);
 
   const legacyLocale: Locale = locale === "sw" || locale === "fr" ? locale : "en";
 
   const [pdfTool, setPdfTool] = useState<PdfSuiteToolId>("merge-pdf");
+  const [pdfTab, setPdfTab] = useState<"suite" | "pub">("suite");
   const [imageTool, setImageTool] = useState<ImageSuiteToolId>("image-converter");
   const [idTool, setIdTool] = useState<IdPhotoToolId>("passport-photo-maker");
   const [officeTool, setOfficeTool] = useState<OfficeToolId>("word-editor");
@@ -145,9 +147,14 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
   useEffect(() => {
     const hash = window.location.hash.replace(/^#/, "");
     const raf = window.requestAnimationFrame(() => {
-      if (slug === "pdf" && hash.startsWith("pdf-suite/")) {
-        const sub = hash.slice("pdf-suite/".length);
-        if (isValidPdfSuiteToolId(sub)) setPdfTool(sub);
+      if (slug === "pdf") {
+        if (hash === "pub-transfer") {
+          setPdfTab("pub");
+        } else if (hash.startsWith("pdf-suite/")) {
+          const sub = hash.slice("pdf-suite/".length);
+          if (isValidPdfSuiteToolId(sub)) setPdfTool(sub);
+          setPdfTab("suite");
+        }
       } else if (slug === "image" && isValidImageSuiteToolId(hash)) {
         setImageTool(hash);
       } else if (slug === "passport" && isValidIdPhotoToolId(hash)) {
@@ -166,15 +173,58 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
     setTimeout(() => setNotice((curr) => (curr?.text === text ? null : curr)), 4500);
   }, []);
 
-  const runScanInline = useCallback((_phase: unknown, _label?: string, onComplete?: () => void) => {
-    onComplete?.();
-  }, []);
+  const inferTransferExts = useCallback((phase: string, label?: string): { fromExt?: string; toExt?: string } => {
+    const extMatch = label?.match(/\.([a-z0-9]{2,5})\b/i);
+    const src = extMatch?.[1]?.toUpperCase();
+    if (phase === "pdf") return { fromExt: src || "PDF", toExt: "PDF" };
+    if (phase === "convert") return { fromExt: src || "FILE", toExt: slug === "image" ? "WEBP" : "PDF" };
+    if (phase === "compress") return { fromExt: src || (slug === "image" ? "PNG" : "PDF"), toExt: src || (slug === "image" ? "WEBP" : "PDF") };
+    if (phase === "ocr") return { fromExt: src || "IMG", toExt: "TXT" };
+    if (phase === "video") return { fromExt: src || "MP4", toExt: "MP4" };
+    if (phase === "audio") return { fromExt: src || "WAV", toExt: "MP3" };
+    if (phase === "passport") return { fromExt: src || "JPG", toExt: "PRINT" };
+    if (phase === "qr") return { fromExt: "DATA", toExt: "PNG" };
+    if (phase === "download") return { fromExt: undefined, toExt: src || undefined };
+    return { fromExt: src, toExt: undefined };
+  }, [slug]);
+
+  const runScanInline = useCallback(
+    (
+      phase: unknown,
+      arg2?: unknown,
+      arg3?: unknown
+    ) => {
+      // Handle both legacy signatures: (phase, label, task) and (phase, task, label)
+      const isArg2Fn = typeof arg2 === "function";
+      const task = (isArg2Fn ? arg2 : arg3) as (() => unknown | Promise<unknown>) | undefined;
+      const label = (isArg2Fn ? arg3 : arg2) as string | undefined;
+      const phaseKey = typeof phase === "string" ? phase : "convert";
+
+      if (phaseKey === "upload") {
+        void task?.();
+        return;
+      }
+
+      const { fromExt, toExt } = inferTransferExts(phaseKey, label);
+      void runScanTask(
+        {
+          title: label || undefined,
+          fileName: label && label.includes(".") ? label : undefined,
+          fromExt,
+          toExt,
+        },
+        async () => {
+          if (task) await task();
+        }
+      );
+    },
+    [inferTransferExts, runScanTask]
+  );
 
   if (!studio) return null;
 
   const localized = t.studios[slug];
-  const note =
-    slug === "passport" ? "Passport dimensions and requirements vary by country." : undefined;
+  const note = slug === "passport" ? t.common.passportNote : undefined;
 
   return (
     <ToolLayout
@@ -200,16 +250,47 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
       )}
 
       {slug === "pdf" && (
-        <PdfSuiteStudio
-          locale={legacyLocale}
-          uxMode="pro"
-          autoDownload={settings.autoDownload}
-          multiDownloadMode={settings.defaultZipExport ? "zip" : "sequential"}
-          activePdfTool={pdfTool}
-          onSelectPdfTool={setPdfTool}
-          onRunScan={runScanInline}
-          onNotify={handleNotify}
-        />
+        <div className="space-y-5">
+          <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-3">
+            <button
+              type="button"
+              onClick={() => setPdfTab("suite")}
+              className={`min-h-9 rounded-lg border px-3 text-xs font-medium whitespace-nowrap shrink-0 ${
+                pdfTab === "suite"
+                  ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                  : "border-[var(--border-hairline)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+              }`}
+            >
+              {t.studios.pdf.title} (45)
+            </button>
+            <button
+              type="button"
+              onClick={() => setPdfTab("pub")}
+              className={`min-h-9 rounded-lg border px-3 text-xs font-medium whitespace-nowrap shrink-0 ${
+                pdfTab === "pub"
+                  ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                  : "border-[var(--border-hairline)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+              }`}
+            >
+              {t.pub.pdfToPub} / {t.pub.pubToPdf}
+            </button>
+          </div>
+
+          {pdfTab === "pub" ? (
+            <PdfPubTransferCard />
+          ) : (
+            <PdfSuiteStudio
+              locale={legacyLocale}
+              uxMode="pro"
+              autoDownload={settings.autoDownload}
+              multiDownloadMode={settings.defaultZipExport ? "zip" : "sequential"}
+              activePdfTool={pdfTool}
+              onSelectPdfTool={setPdfTool}
+              onRunScan={runScanInline}
+              onNotify={handleNotify}
+            />
+          )}
+        </div>
       )}
 
       {slug === "image" && (

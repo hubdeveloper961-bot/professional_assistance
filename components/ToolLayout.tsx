@@ -3,7 +3,7 @@
 import React, { useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, Lock, Star } from "lucide-react";
-import { getToolsByStudio, type StudioSlug } from "@/data/tools";
+import { getLocalizedTool, getToolsByStudio, type StudioSlug } from "@/data/tools";
 import { useAppState } from "./AppStateProvider";
 import { StudioIcon } from "./StudioIcon";
 
@@ -24,7 +24,7 @@ export function ToolLayout({
   note,
   children,
 }: ToolLayoutProps) {
-  const { isFavorite, toggleFavorite, recordHistory, t } = useAppState();
+  const { locale, isFavorite, toggleFavorite, recordHistory, t } = useAppState();
   const fav = isFavorite(toolId);
 
   useEffect(() => {
@@ -104,18 +104,21 @@ export function ToolLayout({
             {t.common.relatedTools}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {related.map((tool) => (
-              <Link
-                key={tool.id}
-                href={tool.href}
-                className="flex flex-col gap-0.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 hover-lift"
-              >
-                <span className="text-sm font-medium text-[var(--ink)]">{tool.title}</span>
-                <span className="text-xs text-[var(--ink-muted)] line-clamp-1">
-                  {tool.description}
-                </span>
-              </Link>
-            ))}
+            {related.map((tool) => {
+              const loc = getLocalizedTool(tool, locale);
+              return (
+                <Link
+                  key={tool.id}
+                  href={tool.href}
+                  className="flex flex-col gap-0.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)]/95 p-3 hover-lift"
+                >
+                  <span className="text-sm font-medium text-[var(--ink)]">{loc.title}</span>
+                  <span className="text-xs text-[var(--ink-muted)] line-clamp-1">
+                    {loc.description}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}

@@ -3,12 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Search, Star, X } from "lucide-react";
-import { STUDIOS, TOOL_REGISTRY, type StudioSlug } from "@/data/tools";
+import { STUDIOS, TOOL_REGISTRY, getLocalizedTool, type StudioSlug } from "@/data/tools";
 import { useAppState } from "./AppStateProvider";
 import { StudioIcon } from "./StudioIcon";
 
 export function AllToolsDirectory() {
-  const { t, isFavorite, toggleFavorite } = useAppState();
+  const { locale, t, isFavorite, toggleFavorite } = useAppState();
   const [query, setQuery] = useState("");
   const [activeStudio, setActiveStudio] = useState<"all" | StudioSlug>("all");
 
@@ -17,14 +17,17 @@ export function AllToolsDirectory() {
     return TOOL_REGISTRY.filter((tool) => {
       if (activeStudio !== "all" && tool.studio !== activeStudio) return false;
       if (!q) return true;
+      const loc = getLocalizedTool(tool, locale);
       return (
         tool.title.toLowerCase().includes(q) ||
         tool.description.toLowerCase().includes(q) ||
+        loc.title.toLowerCase().includes(q) ||
+        loc.description.toLowerCase().includes(q) ||
         tool.keywords.some((k) => k.includes(q)) ||
         t.studios[tool.studio].title.toLowerCase().includes(q)
       );
     });
-  }, [query, activeStudio, t.studios]);
+  }, [query, activeStudio, t.studios, locale]);
 
   const visibleStudios = useMemo(
     () =>
@@ -128,15 +131,16 @@ export function AllToolsDirectory() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 nf-watch-stack">
                   {tools.map((tool) => {
                     const fav = isFavorite(tool.id);
+                    const loc = getLocalizedTool(tool, locale);
                     return (
                       <div
                         key={tool.id}
-                        className="flex items-start justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 hover-lift"
+                        className="flex items-start justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)]/95 p-3.5 hover-lift"
                       >
                         <Link href={tool.href} className="flex-1 min-w-0 space-y-1">
-                          <h3 className="text-sm font-semibold text-[var(--ink)]">{tool.title}</h3>
+                          <h3 className="text-sm font-semibold text-[var(--ink)]">{loc.title}</h3>
                           <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                            {tool.description}
+                            {loc.description}
                           </p>
                         </Link>
                         <button

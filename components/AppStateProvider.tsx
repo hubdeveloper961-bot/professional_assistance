@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -16,7 +17,12 @@ import {
   type LocaleOption,
   type UIStrings,
 } from "@/lib/locales";
+import { translate as i18nTranslate, type MessageKey } from "@/src/i18n";
 import type { StudioSlug } from "@/data/tools";
+import {
+  ScanProgressOverlay,
+  type ScanOverlayStatus,
+} from "./ScanProgressOverlay";
 
 export interface ToolHistoryItem {
   id: string;
@@ -34,6 +40,22 @@ export interface UserSettings {
   largeText: boolean;
 }
 
+export interface ScanTaskOptions {
+  title?: string;
+  fileName?: string;
+  fromExt?: string;
+  toExt?: string;
+  note?: string;
+  progress?: number | null;
+}
+
+interface ScanOverlayState extends ScanTaskOptions {
+  open: boolean;
+  status: ScanOverlayStatus;
+  startedAt: number;
+  errorMessage?: string;
+}
+
 const DEFAULT_SETTINGS: UserSettings = {
   autoDownload: true,
   defaultZipExport: true,
@@ -45,6 +67,7 @@ interface AppStateContextValue {
   localeOption: LocaleOption;
   dir: "ltr" | "rtl";
   t: UIStrings;
+  translate: (key: MessageKey | string, vars?: Record<string, string | number>) => string;
   setLocale: (next: AppLocale) => void;
   isDark: boolean;
   toggleTheme: () => void;
@@ -58,6 +81,15 @@ interface AppStateContextValue {
   updateSettings: (patch: Partial<UserSettings>) => void;
   resetAllLocalData: () => void;
   isOnline: boolean;
+  runScanTask: <T>(
+    options: ScanTaskOptions,
+    task: (helpers: {
+      signal: AbortSignal;
+      setProgress: (pct: number | null) => void;
+      setFileName: (name: string) => void;
+    }) => Promise<T>
+  ) => Promise<T | undefined>;
+  triggerQuickScan: (options: ScanTaskOptions, task: () => void | Promise<unknown>) => void;
 }
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
@@ -82,13 +114,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [isOnline, setIsOnline] = useState(true);
 
+  const [scan, setScan] = useState<ScanOverlayState>({
+    open: false,
+    status: "idle",
+    startedAt: 0,
+    progress: null,
+  });
+  const abortRef = useRef<AbortController | null>(null);
+  const autoCloseRef = useRef<number | null>(null);
+
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
       setIsDark(document.documentElement.classList.contains("dark"));
       setIsOnline(navigator.onLine);
 
       try {
-        const savedLocale = localStorage.getItem(STORAGE_KEYS.locale) ?? localStorage.getItem("nagafile-lang");
+        const savedLocale =
+          localStorage.getItem(STORAGE_KEYS.locale) ?? localStorage.getItem("nagafile-lang");
         if (isAppLocale(savedLocale)) {
           setLocaleState(savedLocale);
         }
@@ -128,6 +170,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       window.cancelAnimationFrame(raf);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
+      if (autoCloseRef.current) window.clearTimeout(autoCloseRef.current);
     };
   }, []);
 
@@ -154,6 +197,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
   }, []);
+
+  const translate = useCallback(
+    (key: MessageKey | string, vars?: Record<string, string | number>) =>
+      i18nTranslate(locale, key, vars),
+    [locale]
+  );
 
   const toggleTheme = useCallback(() => {
     setIsDark((prev) => {
@@ -240,12 +289,100 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const closeScan = useCallback(() => {
+    if (autoCloseRef.current) {
+      window.clearTimeout(autoCloseRef.current);
+      autoCloseRef.current = null;
+    }
+    setScan((prev) => ({ ...prev, open: false }));
+  }, []);
+
+  const cancelScan = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setScan((prev) => ({ ...prev, status: "cancelled" }));
+    if (autoCloseRef.current) window.clearTimeout(autoCloseRef.current);
+    autoCloseRef.current = window.setTimeout(() => {
+      setScan((prev) => (prev.status === "cancelled" ? { ...prev, open: false } : prev));
+    }, 1100);
+  }, []);
+
+  const runScanTask = useCallback(
+    async <T,>(
+      options: ScanTaskOptions,
+      task: (helpers: {
+        signal: AbortSignal;
+        setProgress: (pct: number | null) => void;
+        setFileName: (name: string) => void;
+      }) => Promise<T>
+    ): Promise<T | undefined> => {
+      if (autoCloseRef.current) {
+        window.clearTimeout(autoCloseRef.current);
+        autoCloseRef.current = null;
+      }
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      setScan({
+        open: true,
+        status: "running",
+        startedAt: Date.now(),
+        progress: options.progress ?? null,
+        title: options.title,
+        fileName: options.fileName,
+        fromExt: options.fromExt,
+        toExt: options.toExt,
+        note: options.note,
+      });
+
+      const setProgress = (pct: number | null) => {
+        if (!controller.signal.aborted) {
+          setScan((prev) => ({ ...prev, progress: pct }));
+        }
+      };
+
+      const setFileName = (name: string) => {
+        if (!controller.signal.aborted) {
+          setScan((prev) => ({ ...prev, fileName: name }));
+        }
+      };
+
+      try {
+        const result = await task({ signal: controller.signal, setProgress, setFileName });
+        if (controller.signal.aborted) return undefined;
+        setScan((prev) => ({ ...prev, status: "done", progress: 100 }));
+        autoCloseRef.current = window.setTimeout(() => {
+          setScan((prev) => (prev.status === "done" ? { ...prev, open: false } : prev));
+        }, 1200);
+        return result;
+      } catch (err) {
+        if (controller.signal.aborted) return undefined;
+        const message = err instanceof Error ? err.message : undefined;
+        setScan((prev) => ({ ...prev, status: "error", errorMessage: message }));
+        return undefined;
+      }
+    },
+    []
+  );
+
+  const triggerQuickScan = useCallback(
+    (options: ScanTaskOptions, task: () => void | Promise<unknown>) => {
+      void runScanTask(options, async () => {
+        await new Promise((r) => setTimeout(r, 420));
+        await task();
+      });
+    },
+    [runScanTask]
+  );
+
   const value = useMemo<AppStateContextValue>(
     () => ({
       locale,
       localeOption,
       dir,
       t: UI_STRINGS[locale],
+      translate,
       setLocale,
       isDark,
       toggleTheme,
@@ -259,11 +396,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       updateSettings,
       resetAllLocalData,
       isOnline,
+      runScanTask,
+      triggerQuickScan,
     }),
     [
       locale,
       localeOption,
       dir,
+      translate,
       setLocale,
       isDark,
       toggleTheme,
@@ -277,10 +417,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       updateSettings,
       resetAllLocalData,
       isOnline,
+      runScanTask,
+      triggerQuickScan,
     ]
   );
 
-  return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
+  return (
+    <AppStateContext.Provider value={value}>
+      {children}
+      <ScanProgressOverlay
+        open={scan.open}
+        status={scan.status}
+        title={scan.title}
+        fileName={scan.fileName}
+        fromExt={scan.fromExt}
+        toExt={scan.toExt}
+        progress={scan.progress}
+        startedAt={scan.startedAt}
+        note={scan.note}
+        errorMessage={scan.errorMessage}
+        onCancel={cancelScan}
+        onClose={closeScan}
+      />
+    </AppStateContext.Provider>
+  );
 }
 
 export function useAppState(): AppStateContextValue {

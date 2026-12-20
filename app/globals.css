@@ -370,6 +370,97 @@ details > summary::-webkit-details-marker {
   will-change: transform;
 }
 
+/* Signature Architectural Draft Grid + Warm / Gold / Emerald Ambient Glow */
+.nf-draft-grid {
+  background-image:
+    linear-gradient(to right, rgba(9, 9, 11, 0.042) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(9, 9, 11, 0.042) 1px, transparent 1px),
+    linear-gradient(to right, rgba(9, 9, 11, 0.018) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(9, 9, 11, 0.018) 1px, transparent 1px);
+  background-size: 160px 160px, 160px 160px, 40px 40px, 40px 40px;
+  mask-image: radial-gradient(ellipse 96% 82% at 50% 18%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 96% 82% at 50% 18%, #000 30%, transparent 100%);
+}
+
+.dark .nf-draft-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+}
+
+.nf-draft-ticks {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cpath d='M0 0h6M0 0v6' stroke='rgba(9,9,11,0.16)' stroke-width='0.8' fill='none'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  mask-image: radial-gradient(ellipse 90% 75% at 50% 18%, #000 24%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 75% at 50% 18%, #000 24%, transparent 100%);
+}
+
+.dark .nf-draft-ticks {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cpath d='M0 0h6M0 0v6' stroke='rgba(255,255,255,0.20)' stroke-width='0.8' fill='none'/%3E%3C/svg%3E");
+}
+
+.nf-glow-warm {
+  background: radial-gradient(
+    closest-side,
+    rgba(234, 152, 92, 0.14),
+    rgba(222, 128, 76, 0.06) 50%,
+    transparent 78%
+  );
+  animation: holo-drift-a 21s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.dark .nf-glow-warm {
+  background: radial-gradient(
+    closest-side,
+    rgba(218, 138, 76, 0.13),
+    rgba(196, 110, 62, 0.055) 52%,
+    transparent 80%
+  );
+}
+
+.nf-glow-gold {
+  background: radial-gradient(
+    closest-side,
+    rgba(217, 174, 72, 0.14),
+    rgba(202, 160, 64, 0.06) 50%,
+    transparent 78%
+  );
+  animation: holo-drift-b 24s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.dark .nf-glow-gold {
+  background: radial-gradient(
+    closest-side,
+    rgba(214, 172, 74, 0.12),
+    rgba(186, 146, 54, 0.05) 54%,
+    transparent 82%
+  );
+}
+
+.nf-glow-emerald {
+  background: radial-gradient(
+    closest-side,
+    rgba(16, 185, 129, 0.12),
+    rgba(14, 165, 142, 0.05) 52%,
+    transparent 80%
+  );
+  animation: holo-drift-c 28s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.dark .nf-glow-emerald {
+  background: radial-gradient(
+    closest-side,
+    rgba(16, 185, 129, 0.11),
+    rgba(13, 148, 136, 0.045) 54%,
+    transparent 82%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -378,6 +469,9 @@ details > summary::-webkit-details-marker {
   .holo-orb-a,
   .holo-orb-b,
   .holo-orb-c,
+  .nf-glow-warm,
+  .nf-glow-gold,
+  .nf-glow-emerald,
   .holo-scan-beam,
   .scan-indeterminate-bar {
     animation: none !important;

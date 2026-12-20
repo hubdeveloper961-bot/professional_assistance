@@ -1,0 +1,233 @@
+{
+  "tagline": "Zana za Kidijitali Bure 100% Kwenye Kivinjari",
+  "heroTitle": "Zana zote za kidijitali unazohitaji, moja kwa moja kwenye kivinjari chako.",
+  "heroSubtitle": "Geuza, hariri, bana, buni, andika msimbo, hesabu, na dhibiti faili kwa faragha kamili bila kupakia kwenye seva.",
+  "searchPlaceholder": "Unataka kufanya nini? k.m. Unganisha PDF, PDF hadi PUB, Badili ukubwa wa picha...",
+  "trustLine": "Bure 100% · Bila Akaunti · Faragha (Inafanya Kazi Kwenye Kifaa Chako)",
+  "popularTitle": "Vitendo vya haraka maarufu",
+  "studiosTitle": "Studio 12 maalum",
+  "studiosSubtitle": "Chagua studio hapa chini au tafuta zana yoyote juu kuanza mara moja.",
+  "browseAllTools": "Tazama zana zote",
+  "openStudio": "Fungua studio",
+  "toolsLabel": "zana",
+  "studioTag": "Studio",
+  "nav": {
+    "home": "Nyumbani",
+    "allTools": "Zana Zote",
+    "favorites": "Vipendwa",
+    "history": "Historia",
+    "about": "Kuhusu",
+    "ceo": "CEO & Mambo 101",
+    "settings": "Mipangilio",
+    "privacy": "Faragha",
+    "menu": "Menyu",
+    "close": "Funga"
+  },
+  "lang": {
+    "switchLabel": "Lugha",
+    "searchPlaceholder": "Tafuta lugha...",
+    "africanGroup": "Lugha za Kiafrika",
+    "globalGroup": "Lugha za Kimataifa",
+    "noMatch": "Hakuna lugha iliyopatikana"
+  },
+  "common": {
+    "freeLocalBadge": "Inafanya kazi kwenye kifaa chako · Haipakiwi popote",
+    "backToHome": "Nyumbani",
+    "backToAllTools": "Zana Zote",
+    "saveFavorite": "Hifadhi kwenye vipendwa",
+    "savedFavorite": "Imehifadhiwa",
+    "removeFavorite": "Ondoa kipendwa",
+    "relatedTools": "Zana zinazohusiana",
+    "clearSearch": "Safisha",
+    "noResults": "Hakuna zana zinazolingana",
+    "noResultsHint": "Jaribu neno lingine kama PDF, PUB, QR, JSON, ankara au GPA.",
+    "download": "Pakua",
+    "copy": "Nakili",
+    "copied": "Imenakiliwa",
+    "reset": "Rudisha",
+    "cancel": "Ghairi",
+    "close": "Funga",
+    "done": "Tayari",
+    "retry": "Jaribu tena",
+    "offlineNote": "Hali ya nje ya mtandao — zana za kivinjari zinaendelea kufanya kazi.",
+    "installApp": "Sakinisha App",
+    "lightMode": "Mwanga",
+    "darkMode": "Giza",
+    "privacyPromise": "Faili zako hazitoki kwenye kifaa chako",
+    "footerMeta": "Hakuna upakiaji · Hakuna matangazo · Bure milele",
+    "allStudios": "Studio Zote",
+    "storedLocally": "Imehifadhiwa kwenye kifaa chako pekee.",
+    "passportNote": "Vipimo na masharti ya pasipoti hutofautiana kulingana na nchi."
+  },
+  "home": {
+    "promiseLocalTitle": "Uchakataji wa ndani 100%",
+    "promiseLocalDesc": "PDF, picha, sauti, video, majedwali na msimbo huchakatwa moja kwa moja ndani ya kivinjari chako.",
+    "promiseFreeTitle": "Bila akaunti, bila malipo",
+    "promiseFreeDesc": "Hakuna kuingia, alama za maji, mikopo wala ada zilizofichwa. Kila zana ni bure milele.",
+    "promiseScreenTitle": "Imeundwa kwa kila skrini",
+    "promiseScreenDesc": "Inabadilika vizuri kuanzia saa mahiri na simu ndogo hadi kompyuta na skrini pana."
+  },
+  "pages": {
+    "favoritesTitle": "Zana ulizohifadhi",
+    "favoritesEmpty": "Bado hujahifadhi zana yoyote. Bonyeza nyota kwenye zana kuiweka hapa.",
+    "historyTitle": "Shughuli za hivi karibuni",
+    "historyEmpty": "Zana unazofungua zitaonekana hapa kwa urahisi wa kurudi haraka.",
+    "clearHistory": "Futa historia",
+    "settingsTitle": "Mipangilio na mapendeleo",
+    "settingsSubtitle": "Rekebisha lugha, mandhari na mapendeleo ya kivinjari.",
+    "privacyTitle": "Ahadi ya faragha ya ndani",
+    "privacySubtitle": "Hakuna upakiaji, vidakuzi vya ufuatiliaji, akaunti wala malipo.",
+    "allToolsTitle": "Orodha kamili ya zana",
+    "allToolsSubtitle": "Kila studio na zana ya kivinjari katika sehemu moja."
+  },
+  "about": {
+    "eyebrow": "Kuhusu NagaFile · Bure 100% Milele",
+    "heading": "Imeundwa kwa kasi, faragha na ufikiaji kwa wote.",
+    "intro": "NagaFile inakusanya studio 12 maalum za kidijitali kwenye kivinjari kimoja—bila kupakia faili, bila akaunti, bila malipo na bila huduma za AI.",
+    "principle1Title": "Kwenye Kifaa Chako 100%",
+    "principle1Desc": "Faili zinabaki kwenye kumbukumbu ya kifaa chako pekee kwa kutumia Web APIs na maktaba huria.",
+    "principle2Title": "Bure Bila Vikwazo",
+    "principle2Desc": "Hakuna akaunti, alama za maji wala viwango vya kulipia. Kila studio ni bure kila wakati.",
+    "principle3Title": "Kila Skrini na Lugha",
+    "principle3Desc": "Inafanya kazi kwenye saa mahiri, simu hadi kompyuta kubwa, kwa lugha 10 ikiwemo Kiarabu RTL.",
+    "exploreCta": "Gundua zana zote",
+    "privacyCta": "Soma ahadi ya faragha"
+  },
+  "settings": {
+    "appearance": "Mwonekano",
+    "switchTo": "Badili kwenda {mode}",
+    "autoDownload": "Pakua faili kiotomatiki",
+    "autoDownloadDesc": "Anza upakuaji moja kwa moja ugeuzaji ukikamilika.",
+    "zipExport": "Weka matokeo mengi kwenye ZIP",
+    "zipExportDesc": "Inapendekezwa unapochakata PDF au picha nyingi kwa pamoja.",
+    "largeText": "Maandishi makubwa zaidi",
+    "largeTextDesc": "Huongeza ukubwa wa fonti kwa usomaji rahisi.",
+    "installPwa": "Sakinisha kama App (PWA)",
+    "installPwaDesc": "Fungua NagaFile skrini nzima kutoka ukurasa wa nyumbani.",
+    "resetData": "Futa data za ndani",
+    "resetDataDesc": "Hufuta vipendwa, historia, kazi, kadi na mipangilio.",
+    "resetBtn": "Futa Data za Ndani",
+    "cleared": "Imefutwa!"
+  },
+  "privacy": {
+    "badge": "Usanifu wa Kwenye Kifaa 100%",
+    "s1Title": "Hakuna upakiaji wa faili",
+    "s1Desc": "Unapofungua PDF, picha, pasipoti, sauti, video au jedwali, linasomwa moja kwa moja kutoka kifaa chako. Hakuna kinachotumwa nje.",
+    "s2Title": "Hakuna akaunti, matangazo wala malipo",
+    "s2Desc": "NagaFile haihitaji usajili, nywila wala malipo. Hakuna alama za maji wala ufuatiliaji wa matangazo.",
+    "s3Title": "Hifadhi ya kivinjari pekee",
+    "s3Desc": "Lugha, mandhari, vipendwa, historia na kazi zinahifadhiwa kwenye localStorage ya kivinjari chako pekee.",
+    "s4Title": "Hakuna uchakataji wa AI",
+    "s4Desc": "NagaFile hutumia maktaba za moja kwa moja za kivinjari bila kutuma hati kwa mifumo ya AI ya mbali."
+  },
+  "developer": {
+    "sectionLabel": "CEO, Mwanzilishi & Msanifu Mkuu — NagaFile",
+    "location": "Dar es Salaam, Tanzania",
+    "emailLabel": "Barua pepe",
+    "copyEmail": "Nakili barua pepe",
+    "emailCopied": "Barua pepe imenakiliwa",
+    "linkedin": "LinkedIn",
+    "whatsapp": "WhatsApp",
+    "bio": "Mbunifu na mhandisi wa programu anayejenga zana za kidijitali za haraka, zenye faragha na bure 100% zinazofanya kazi moja kwa moja kwenye kivinjari chako."
+  },
+  "ceo": {
+    "eyebrow": "CEO & Mwanzilishi — Chap Tu Pale Mbele",
+    "title": "Mambo 101 ya Haraka Kuhusu NagaFile & CEO",
+    "subtitle": "Majibu ya papo hapo kwa wageni, viongozi na washirika — tafuta kuhusu uongozi, faragha, miundo, teknolojia, lugha au mawasiliano.",
+    "searchPlaceholder": "Tafuta mambo 101 (k.m. PDF, PUB, faragha, Dar es Salaam, barua pepe)...",
+    "allCategories": "Yote 101",
+    "viewAllCta": "Fungua ukurasa kamili wa 101",
+    "showingCount": "Inaonyesha {shown} kati ya {total}",
+    "copyFact": "Nakili",
+    "copiedFact": "Imenakiliwa",
+    "noFacts": "Hakuna maelezo yanayolingana. Jaribu neno lingine.",
+    "categories": {
+      "identity": "Utambulisho & Uongozi",
+      "privacy": "Faragha & Bure 100%",
+      "studios": "Miundo & Studio",
+      "tech": "Teknolojia & Kasi",
+      "global": "Ufikiaji & Lugha",
+      "ux": "UX & Urahisi",
+      "support": "Msaada & Mawasiliano"
+    }
+  },
+  "scan": {
+    "title": "Inachakata ndani ya kifaa",
+    "titleDone": "Tayari kuhifadhi",
+    "titleError": "Hitilafu imetokea",
+    "titleCancelled": "Mchakato umeghairiwa",
+    "stageEarly": "Inakagua na kuchakata ndani ya kifaa...",
+    "stageTenPlus": "Subiri kidogo, tunakaribia kumaliza faili safi...",
+    "stageTwentyPlus": "Bado inachakata vizuri kwenye kifaa chako—inakaribia...",
+    "elapsedLabel": "Sekunde {seconds}",
+    "localBadge": "Hakuna upakiaji · Inafanya kazi kwenye kivinjari",
+    "cancel": "Ghairi",
+    "hide": "Endelea nyuma",
+    "close": "Funga",
+    "doneHint": "Matokeo yako yamekamilika kwa usafi kwenye kifaa hiki.",
+    "errorHint": "Hakiki aina ya faili kisha jaribu tena.",
+    "pubNote": "Uchakataji wa kadri iwezekanavyo kwa faili za .pub."
+  },
+  "pub": {
+    "title": "Uhamisho wa PDF ↔ PUB",
+    "subtitle": "Geuza PDF kuwa kifurushi cha .pub au toa maandishi na sehemu zinazosomeka kutoka faili za .pub hadi PDF.",
+    "pdfToPub": "PDF → PUB",
+    "pubToPdf": "PUB → PDF",
+    "dropPdf": "Chagua faili ya PDF kugeuza kuwa .pub",
+    "dropPub": "Chagua faili ya .pub kutoa kuwa PDF",
+    "convertBtn": "Anza Uhamisho",
+    "note": "Muundo wa binary wa Microsoft Publisher .pub ni miliki. PDF → PUB huunda kifurushi wazi cha uchapishaji. PUB → PDF husoma maandishi na metadata ndani ya kivinjari kwa uwezo bora zaidi.",
+    "ready": "Tayari kugeuzwa: {name}",
+    "pagesExtracted": "Kurasa {count} zimechakatwa ndani ya kifaa."
+  },
+  "studios": {
+    "pdf": {
+      "title": "Studio ya PDF & Uchapishaji",
+      "short": "Unganisha, gawanya, bana, zungusha, saini, linda na geuza PDF na .pub."
+    },
+    "image": {
+      "title": "Studio ya Picha",
+      "short": "Geuza miundo, bana kwa KB, badili ukubwa, kata, vichujio na EXIF."
+    },
+    "passport": {
+      "title": "Picha ya Pasipoti & Kitambulisho",
+      "short": "Picha za pasipoti, visa, mwanafunzi na mfanyakazi zenye karatasi ya kuchapa."
+    },
+    "media": {
+      "title": "Video & Sauti",
+      "short": "Punguza, bana, geuza media, rekodi sauti, mawimbi na SRT/VTT."
+    },
+    "docs": {
+      "title": "Hati, Ofisi & OCR",
+      "short": "DOCX, XLSX, CSV, JSON, Markdown, kiolezo, skana na OCR."
+    },
+    "design": {
+      "title": "Ubunifu wa Picha",
+      "short": "Mabango, vipeperushi, meme, kolagi, stika na kadi."
+    },
+    "qr": {
+      "title": "QR & Barcode",
+      "short": "URL, Wi-Fi, vCard, WhatsApp QR, ZIP ya wingi, barcode na kisomaji."
+    },
+    "dev": {
+      "title": "Wasanidi & Msimbo",
+      "short": "Kihariri cha lugha 12, formatters, regex, JWT, hash na CSS."
+    },
+    "files": {
+      "title": "Usimamizi wa Faili",
+      "short": "ZIP, TAR/GZIP, badili majina kwa wingi, gawanya, hash na nakala."
+    },
+    "text": {
+      "title": "Maandishi & Uandishi",
+      "short": "Hesabu maneno, herufi, slug, panga, ondoa nakala, diff na PDF."
+    },
+    "business": {
+      "title": "Biashara & Uzalishaji",
+      "short": "Ankara, risiti, nukuu, VAT/faida, tarehe na mpangilio wa kazi."
+    },
+    "education": {
+      "title": "Elimu & Mwanafunzi",
+      "short": "Kikokotoo cha sayansi, GPA, jedwali la elementi, kadi na nukuu."
+    }
+  }
+}
