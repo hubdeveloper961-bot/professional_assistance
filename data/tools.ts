@@ -95,13 +95,13 @@ export const STUDIOS: StudioMeta[] = [
   {
     slug: "design",
     title: "Creative Design",
-    shortDesc: "Interactive canvas for banners, flyers, posters, cards, memes & grids.",
+    shortDesc: "Layers, blend modes, auto-layout, components & interactive prototyping.",
     description:
-      "Layer-based Fabric.js canvas editor for banners, flyers, posters, business cards, ID cards, certificates, invitations, social posts, thumbnails, memes, and photo collages with print sheets.",
+      "Full browser design studio combining Photoshop-class layers/blend modes/filters/brush/clone, Figma-class frames/auto-layout/constraints/components/inspect, grid-locked templates, and multi-device prototyping.",
     accent: "#db2777",
-    toolCount: 16,
-    highlights: ["Canvas Designer", "Business & ID Cards", "Certificates & Flyers", "Memes & Collages"],
-    keywords: ["design", "canvas", "poster", "flyer", "banner", "meme", "collage", "sticker", "business card", "id card", "certificate", "invitation", "whatsapp", "instagram", "tiktok", "youtube"],
+    toolCount: 18,
+    highlights: ["Layers & Blend Modes", "Auto-Layout & Frames", "Prototype Player", "Print Sheets"],
+    keywords: ["design", "photoshop", "figma", "prototype", "canvas", "poster", "flyer", "banner", "meme", "collage", "sticker", "business card", "id card", "certificate", "invitation", "whatsapp", "instagram", "tiktok", "youtube", "layers", "svg"],
   },
   {
     slug: "qr",
@@ -218,10 +218,11 @@ export const TOOL_REGISTRY: ToolRegistryItem[] = [
   { id: "docs-scanner", studio: "docs", title: "Camera Document Scanner", description: "Capture pages with your camera and save to PDF/JPG.", href: "/studio/docs#scanner", keywords: ["camera", "scan", "document", "pdf", "jpg"] },
 
   // Creative Design
-  { id: "design-canvas", studio: "design", title: "Canvas Designer (13 Formats)", description: "Edit banners, flyers, posters, business cards, ID cards, certificates & social posts with layers.", href: "/studio/design#canvas", keywords: ["design", "canvas", "banner", "flyer", "poster", "business card", "id card", "certificate", "invitation", "thumbnail", "instagram", "tiktok"], popular: true },
-  { id: "design-print-cards", studio: "design", title: "Business Card & Certificate Maker", description: "Design cards & certificates and export A4 print sheets with cut guides.", href: "/studio/design#canvas", keywords: ["business card", "certificate", "id card", "print sheet", "a4"] },
+  { id: "design-canvas", studio: "design", title: "Naga Design Studio (Layers + Prototype)", description: "Grid-locked 14 templates with layers, blend modes, brushes, clone stamp, auto-layout, multi-device prototypes & SVG/PDF/PNG/Print export.", href: "/studio/design#studio", keywords: ["design", "photoshop", "figma", "prototype", "layers", "blend", "canvas", "banner", "flyer", "poster", "business card", "id card", "certificate", "invitation", "thumbnail", "instagram", "tiktok", "svg", "css"], popular: true },
+  { id: "design-fabric-canvas", studio: "design", title: "Quick Fabric Canvas", description: "Fast object-based canvas editor for quick posters, stickers & print graphics.", href: "/studio/design#fabric", keywords: ["fabric", "quick canvas", "poster", "sticker", "print"] },
+  { id: "design-print-cards", studio: "design", title: "Business Card & Certificate Maker", description: "Design cards & certificates and export A4 print sheets with cut guides.", href: "/studio/design#studio", keywords: ["business card", "certificate", "id card", "print sheet", "a4"] },
   { id: "design-meme", studio: "design", title: "Meme & Quote Poster Maker", description: "Create memes, quote posters, flyers & social graphics.", href: "/studio/design#quick", keywords: ["meme", "poster", "flyer", "quote", "social"] },
-  { id: "design-collage", studio: "design", title: "Photo Collage & Grid", description: "Combine 2–4+ photos into balanced print or social grids.", href: "/studio/design#canvas", keywords: ["collage", "grid", "layout", "photo"] },
+  { id: "design-collage", studio: "design", title: "Photo Collage & Grid", description: "Combine 2–4+ photos into balanced print or social grids.", href: "/studio/design#studio", keywords: ["collage", "grid", "layout", "photo"] },
   { id: "design-sticker", studio: "design", title: "Sticker & Status Framer", description: "Build 512×512 stickers & 9:16 vertical status frames.", href: "/studio/design#quick", keywords: ["sticker", "status", "whatsapp", "9:16"] },
 
   // QR & Barcode

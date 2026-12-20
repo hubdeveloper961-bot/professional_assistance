@@ -216,11 +216,11 @@ export function CareerDocsBuilder({
   const [languages, setLanguages] = useState("English (Fluent), Kiswahili (Native)");
   const [references, setReferences] = useState("Available upon request.");
 
-  // Letter fields
-  const [letterDate, setLetterDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [recipientName, setRecipientName] = useState("Hiring Manager");
-  const [recipientOrg, setRecipientOrg] = useState("Company / Institution Name");
-  const [recipientAddress, setRecipientAddress] = useState("P.O. Box 0000, Dar es Salaam");
+  // Letter fields (kept for fallback template typing; editing delegated to LetterBuilder)
+  const [letterDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [recipientName] = useState("Hiring Manager");
+  const [recipientOrg] = useState("Company / Institution Name");
+  const [recipientAddress] = useState("P.O. Box 0000, Dar es Salaam");
   const [subject, setSubject] = useState(
     template.starterSubject || "Application for the Position of Project Coordinator"
   );

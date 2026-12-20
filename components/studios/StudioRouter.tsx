@@ -14,6 +14,7 @@ import { OfficeSuiteStudio } from "@/components/OfficeSuiteStudio";
 import { OcrStudio } from "@/components/OcrStudio";
 import { CareerDocsBuilder } from "@/components/CareerDocsBuilder";
 import { LetterBuilder } from "@/components/LetterBuilder";
+import { NagaDesignStudio } from "@/components/NagaDesignStudio";
 import { DesignCanvasStudio } from "@/components/DesignCanvasStudio";
 import { CreativeStudio } from "@/components/CreativeStudio";
 import { QrEnhancedStudio } from "./QrEnhancedStudio";
@@ -149,7 +150,7 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
   const [idTool, setIdTool] = useState<IdPhotoToolId>("passport-photo-maker");
   const [officeTool, setOfficeTool] = useState<OfficeToolId>("word-editor");
   const [docsTab, setDocsTab] = useState<"career" | "letters" | "office" | "ocr" | "scanner">("career");
-  const [designTab, setDesignTab] = useState<"canvas" | "quick">("canvas");
+  const [designTab, setDesignTab] = useState<"studio" | "canvas" | "quick">("studio");
   const [notice, setNotice] = useState<{ text: string; kind: "info" | "success" | "error" } | null>(null);
 
   useEffect(() => {
@@ -181,7 +182,8 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
         }
       } else if (slug === "design") {
         if (hash === "quick") setDesignTab("quick");
-        else if (hash === "canvas") setDesignTab("canvas");
+        else if (hash === "fabric") setDesignTab("canvas");
+        else if (hash === "canvas" || hash === "studio" || hash === "naga-design" || hash === "prototype") setDesignTab("studio");
       }
     };
 
@@ -398,13 +400,14 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
         <div className="space-y-5">
           <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-3">
             {[
-              { id: "canvas", label: "Canvas Designer (13 Formats)" },
-              { id: "quick", label: "Quick Meme, Sticker & WA Tools" },
+              { id: "studio", label: "Naga Design Studio (Layers + Figma + Prototype)" },
+              { id: "canvas", label: "Quick Fabric Canvas" },
+              { id: "quick", label: "Meme, Sticker & WA Tools" },
             ].map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setDesignTab(item.id as "canvas" | "quick")}
+                onClick={() => setDesignTab(item.id as "studio" | "canvas" | "quick")}
                 className={`min-h-9 rounded-lg border px-3 text-xs font-medium whitespace-nowrap shrink-0 ${
                   designTab === item.id
                     ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
@@ -415,7 +418,9 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
               </button>
             ))}
           </div>
-          {designTab === "canvas" ? (
+          {designTab === "studio" ? (
+            <NagaDesignStudio onNotify={handleNotify} />
+          ) : designTab === "canvas" ? (
             <DesignCanvasStudio onNotify={handleNotify} />
           ) : (
             <CreativeStudio
