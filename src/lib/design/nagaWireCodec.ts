@@ -217,6 +217,26 @@ function parseInterchangeJson(raw: Record<string, unknown>, warnings: string[]):
         if (Array.isArray(ch.children) && layers.length < 60) {
           walk(ch.children as Array<Record<string, unknown>>);
         }
+
+        // Best-effort mapping of basic Figma-style prototype interaction links
+        const targetId =
+          typeof ch.transitionNodeID === "string"
+            ? ch.transitionNodeID
+            : Array.isArray(ch.interactions)
+              ? String(
+                  ((ch.interactions[0] as Record<string, unknown> | undefined)?.action as Record<string, unknown> | undefined)
+                    ?.destinationId ?? ""
+                )
+              : "";
+        if (targetId && layers.length > 0) {
+          const last = layers[layers.length - 1];
+          last.prototype = {
+            targetFrameId: targetId.replace(/[^a-zA-Z0-9_-]/g, "-"),
+            trigger: "click",
+            transition: "slide-left",
+            durationMs: 300,
+          };
+        }
       }
     };
 
@@ -240,7 +260,24 @@ function parseInterchangeJson(raw: Record<string, unknown>, warnings: string[]):
     });
   });
 
-  warnings.push(`Mapped ${frames.length} frame(s) from interchange JSON. Complex effects, components, and prototype links may need review.`);
+  // Drop dangling prototype links targeting frames outside this import batch
+  const validFrameIds = new Set(frames.map((f) => f.id));
+  let mappedLinks = 0;
+  for (const frame of frames) {
+    for (const layer of frame.layers) {
+      if (layer.prototype?.targetFrameId) {
+        if (validFrameIds.has(layer.prototype.targetFrameId)) {
+          mappedLinks += 1;
+        } else {
+          layer.prototype = undefined;
+        }
+      }
+    }
+  }
+
+  warnings.push(
+    `Mapped ${frames.length} frame(s)${mappedLinks > 0 ? ` and ${mappedLinks} interaction link(s)` : ""} from interchange JSON. Complex effects, components, and custom animations may need review.`
+  );
 
   return {
     version: "1.0",
@@ -374,6 +411,23 @@ export function parseNagaWireText(rawText: string, sourceLabel = "Pasted Content
       if (!proj) throw new Error("Missing frames inside .nagawire package.");
       const preset = getDevicePreset(String(parsed.devicePresetId || "iphone-16-pro"));
       const ori: DeviceOrientation = parsed.deviceOrientation === "landscape" ? "landscape" : preset.defaultOrientation;
+      if (parsed.format === "nagawire") {
+        const expectedCore = JSON.stringify({
+          projectName: parsed.projectName,
+          devicePresetId: parsed.devicePresetId,
+          deviceOrientation: parsed.deviceOrientation,
+          tokens: parsed.tokens,
+          flows: parsed.flows,
+          frames: parsed.frames,
+        });
+        const expectedTag = computeIntegrityTag(expectedCore);
+        const rawTag = typeof parsed.integrityTag === "string" ? parsed.integrityTag : "";
+        if (!rawTag) {
+          warnings.push("Checksum tag is missing from this .nagawire file; package loaded without integrity verification.");
+        } else if (rawTag !== expectedTag) {
+          warnings.push(`Checksum mismatch (found ${rawTag}, expected ${expectedTag}). File may have been edited manually outside NagaWire.`);
+        }
+      }
       return {
         ok: true,
         sourceKind: "nagawire",

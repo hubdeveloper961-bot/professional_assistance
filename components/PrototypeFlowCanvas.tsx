@@ -691,7 +691,7 @@ export function PrototypeFlowCanvas({
       {/* Interactive Wire Minimap */}
       {frames.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2.5 py-1.5">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+          <span className="text-[11px] font-semibold text-[var(--ink-muted)]">
             Wire Minimap
           </span>
           <div className="flex flex-wrap items-center gap-1">
@@ -783,7 +783,7 @@ export function PrototypeFlowCanvas({
       {/* Editable Wire List (Human labels: Connect From -> Target Screen) */}
       {wires.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+          <p className="text-[11px] font-semibold text-[var(--ink-muted)]">
             Connections (Click to preview motion)
           </p>
           <div className="max-h-44 space-y-1 overflow-y-auto">

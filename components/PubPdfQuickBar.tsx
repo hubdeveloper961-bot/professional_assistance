@@ -17,7 +17,7 @@ export function PubPdfQuickBar() {
     >
       <div className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-3 py-1.5 sm:px-5 md:justify-between">
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)] mr-1 whitespace-nowrap">
+          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ink-muted)] mr-1 whitespace-nowrap">
             <ArrowRightLeft className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             {t.quickBar.label}
           </span>

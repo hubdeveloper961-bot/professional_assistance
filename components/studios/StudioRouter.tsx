@@ -159,6 +159,7 @@ export function StudioRouter({
   const [officeTool, setOfficeTool] = useState<OfficeToolId>("word-editor");
   const [docsTab, setDocsTab] = useState<"career" | "letters" | "office" | "ocr" | "scanner">("career");
   const [designTab, setDesignTab] = useState<"studio" | "canvas" | "quick">("studio");
+  const [designWorkspaceOverride, setDesignWorkspaceOverride] = useState<StudioWorkspaceId | undefined>(undefined);
   const [notice, setNotice] = useState<{ text: string; kind: "info" | "success" | "error" } | null>(null);
 
   useEffect(() => {
@@ -189,9 +190,15 @@ export function StudioRouter({
           setOfficeTool(hash);
         }
       } else if (slug === "design") {
+        const directWorkspaces: StudioWorkspaceId[] = ["poster", "flyer", "banner", "cards", "frame", "craft", "wire"];
         if (hash === "quick") setDesignTab("quick");
         else if (hash === "fabric") setDesignTab("canvas");
-        else if (hash === "canvas" || hash === "studio" || hash === "naga-design" || hash === "prototype") setDesignTab("studio");
+        else if (directWorkspaces.includes(hash as StudioWorkspaceId)) {
+          setDesignTab("studio");
+          setDesignWorkspaceOverride(hash as StudioWorkspaceId);
+        } else if (hash === "canvas" || hash === "studio" || hash === "naga-design" || hash === "prototype") {
+          setDesignTab("studio");
+        }
       }
     };
 
@@ -427,7 +434,7 @@ export function StudioRouter({
             ))}
           </div>
           {designTab === "studio" ? (
-            <NagaDesignStudio onNotify={handleNotify} initialWorkspace={initialDesignWorkspace} />
+            <NagaDesignStudio onNotify={handleNotify} initialWorkspace={designWorkspaceOverride ?? initialDesignWorkspace} />
           ) : designTab === "canvas" ? (
             <DesignCanvasStudio onNotify={handleNotify} />
           ) : (

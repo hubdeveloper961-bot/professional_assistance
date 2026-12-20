@@ -204,6 +204,8 @@ export function HomePortal() {
             {[
               { label: "CV & Resume Builder", href: "/studio/docs#cv" },
               { label: "Official Letters (12)", href: "/studio/docs#letters" },
+              { label: "NagaDiagram Studio", href: "/studio/diagrams" },
+              { label: "NagaWire Prototype", href: "/studio/design/wire" },
               { label: "Timeline Video Editor", href: "/studio/media#timeline" },
               { label: "Offline OCR Scanner", href: "/studio/docs#ocr" },
             ].map((item) => (
@@ -235,7 +237,9 @@ export function HomePortal() {
               { label: "Passport / ID Print Sheet", href: "/studio/passport#print-sheet-generator" },
               { label: "Compress PDF (KB)", href: "/studio/pdf#pdf-suite/compress-pdf" },
               { label: "Merge & Split PDF", href: "/studio/pdf#pdf-suite/merge-pdf" },
-              { label: "Cards & Flyers Canvas", href: "/studio/design#canvas" },
+              { label: "PDF ↔ PUB Transfer", href: "/studio/pdf?mode=pub-to-pdf#pub-transfer" },
+              { label: "Cards & Certificates", href: "/studio/design#cards" },
+              { label: "Poster & Flyer Studio", href: "/studio/design#poster" },
             ].map((item) => (
               <Link
                 key={item.href}
@@ -253,7 +257,7 @@ export function HomePortal() {
       {/* Prominent CEO & Founder Spotlight + 101 Instant-Searchable Facts */}
       <CeoSpotlight101 variant="home" />
 
-      {/* 12 Studios Directory Grid */}
+      {/* 13 Studios Directory Grid */}
       <section className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div className="space-y-1">

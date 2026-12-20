@@ -15,6 +15,7 @@ const STUDIO_SLUGS = [
   "text",
   "business",
   "education",
+  "diagrams",
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -27,6 +28,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE_URL}/settings`, changeFrequency: "monthly", priority: 0.4 },
     { url: `${BASE_URL}/about`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE_URL}/privacy`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${BASE_URL}/studio/design/wire`, changeFrequency: "weekly", priority: 0.9 },
   ];
 
   const studioRoutes: MetadataRoute.Sitemap = STUDIO_SLUGS.map((slug) => ({

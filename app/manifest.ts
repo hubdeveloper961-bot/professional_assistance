@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "NagaFile — Free Digital Toolkit",
     short_name: "NagaFile",
     description:
-      "The ultimate 100% free, client-side digital toolkit. 12 studios for PDF, images, passport photos, media, documents, design, QR codes, developer tools, files, text, business, and education.",
+      "The ultimate 100% free, client-side digital toolkit. 13 studios for PDF, images, passport photos, media, documents, design, diagrams, QR codes, developer tools, files, text, business, and education.",
     start_url: "/",
     scope: "/",
     display: "standalone",

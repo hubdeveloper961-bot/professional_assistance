@@ -11,7 +11,7 @@ import "./globals.css";
 const SITE_URL = "https://nagafile.vercel.app";
 const DEFAULT_TITLE = "NagaFile — The Ultimate 100% Free Digital Toolkit";
 const DEFAULT_DESCRIPTION =
-  "100% free, private, client-side digital toolkit with 12 studios: PDF, Image, Passport Photo, Video/Audio, Docs & OCR, Design, QR/Barcode, 12-Language Code Editor, Files, Text, Business & Education.";
+  "100% free, private, client-side digital toolkit with 13 studios: PDF, Image, Passport Photo, Video/Audio, Docs & OCR, Design (NagaFrame/NagaCraft/NagaWire), NagaDiagram, QR/Barcode, 12-Language Code Editor, Files, Text, Business & Education.";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],

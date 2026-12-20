@@ -51,6 +51,8 @@ export function NagaDiagramStudio({
   const [mermaidOpen, setMermaidOpen] = useState(false);
   const [mermaidText, setMermaidText] = useState("");
   const [errorBanner, setErrorBanner] = useState("");
+  const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
+  const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
 
   const dragRef = useRef<{
     nodeId: string;
@@ -74,18 +76,36 @@ export function NagaDiagramStudio({
     });
   }, []);
 
-  const switchDiagramType = (type: DiagramTypeId) => {
+  const switchDiagramType = useCallback((type: DiagramTypeId, notify = true) => {
     const starter = createStarterDiagram(type);
     setDoc(starter);
     setUndoStack([]);
     setRedoStack([]);
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
+    setEditingNodeId(null);
     setConnectFromId(null);
-    onNotify(`Loaded ${type.toUpperCase()} starter template.`, "success");
-  };
+    setGuides({ x: null, y: null });
+    if (notify) onNotify(`Loaded ${type.toUpperCase()} starter template.`, "success");
+  }, [onNotify]);
 
-  const handleUndo = () => {
+  useEffect(() => {
+    const validIds = DIAGRAM_TYPES.map((t) => t.id);
+    const applyHash = () => {
+      const hash = window.location.hash.replace(/^#/, "").toLowerCase() as DiagramTypeId;
+      if (validIds.includes(hash)) {
+        switchDiagramType(hash, false);
+      }
+    };
+    const raf = window.requestAnimationFrame(applyHash);
+    window.addEventListener("hashchange", applyHash);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener("hashchange", applyHash);
+    };
+  }, [switchDiagramType]);
+
+  const handleUndo = useCallback(() => {
     setUndoStack((u) => {
       if (u.length === 0) return u;
       const prev = u[u.length - 1];
@@ -93,9 +113,9 @@ export function NagaDiagramStudio({
       setDoc(prev);
       return u.slice(0, -1);
     });
-  };
+  }, [doc]);
 
-  const handleRedo = () => {
+  const handleRedo = useCallback(() => {
     setRedoStack((r) => {
       if (r.length === 0) return r;
       const next = r[r.length - 1];
@@ -103,7 +123,7 @@ export function NagaDiagramStudio({
       setDoc(next);
       return r.slice(0, -1);
     });
-  };
+  }, [doc]);
 
   const addStencilNode = (stencil: StencilItem) => {
     const offset = (doc.nodes.length % 5) * 28;
@@ -185,14 +205,45 @@ export function NagaDiagramStudio({
     const d = dragRef.current;
     if (!d) return;
     const pt = toStageCoords(e.clientX, e.clientY);
+    const activeNode = doc.nodes.find((n) => n.id === d.nodeId);
     let nx = d.origX + (pt.x - d.startX);
     let ny = d.origY + (pt.y - d.startY);
+    let snapGuideX: number | null = null;
+    let snapGuideY: number | null = null;
+
     if (snapToGrid) {
       nx = Math.round(nx / 10) * 10;
       ny = Math.round(ny / 10) * 10;
     }
+
+    if (activeNode) {
+      const tol = 8;
+      const activeCx = nx + activeNode.w / 2;
+      const activeCy = ny + activeNode.h / 2;
+      for (const other of doc.nodes) {
+        if (other.id === d.nodeId || other.kind === "boundary" || other.kind === "lane") continue;
+        const otherCx = other.x + other.w / 2;
+        const otherCy = other.y + other.h / 2;
+        if (snapGuideX === null && Math.abs(activeCx - otherCx) <= tol) {
+          nx = Math.round(otherCx - activeNode.w / 2);
+          snapGuideX = otherCx;
+        } else if (snapGuideX === null && Math.abs(nx - other.x) <= tol) {
+          nx = other.x;
+          snapGuideX = other.x;
+        }
+        if (snapGuideY === null && Math.abs(activeCy - otherCy) <= tol) {
+          ny = Math.round(otherCy - activeNode.h / 2);
+          snapGuideY = otherCy;
+        } else if (snapGuideY === null && Math.abs(ny - other.y) <= tol) {
+          ny = other.y;
+          snapGuideY = other.y;
+        }
+      }
+    }
+
     nx = Math.max(0, Math.min(doc.canvasW - 40, nx));
     ny = Math.max(0, Math.min(doc.canvasH - 40, ny));
+    setGuides({ x: snapGuideX, y: snapGuideY });
     setDoc((prev) => ({
       ...prev,
       nodes: prev.nodes.map((n) => (n.id === d.nodeId ? { ...n, x: nx, y: ny } : n)),
@@ -200,6 +251,7 @@ export function NagaDiagramStudio({
   };
 
   const handleStagePointerUp = () => {
+    setGuides({ x: null, y: null });
     if (dragRef.current) {
       const snap = dragRef.current.snapshot;
       setUndoStack((u) => [...u.slice(-24), snap]);
@@ -209,13 +261,52 @@ export function NagaDiagramStudio({
   };
 
   useEffect(() => {
-    if (!connectFromId) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setConnectFromId(null);
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
+      if (e.key === "Escape") {
+        setConnectFromId(null);
+        setEditingNodeId(null);
+        return;
+      }
+
+      if (inInput) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+
+      if (e.key === "Delete" || e.key === "Backspace") {
+        if (selectedNodeId) {
+          e.preventDefault();
+          commit((p) => ({
+            ...p,
+            nodes: p.nodes.filter((n) => n.id !== selectedNodeId),
+            edges: p.edges.filter((edge) => edge.from !== selectedNodeId && edge.to !== selectedNodeId),
+          }));
+          setSelectedNodeId(null);
+        } else if (selectedEdgeId) {
+          e.preventDefault();
+          commit((p) => ({
+            ...p,
+            edges: p.edges.filter((edge) => edge.id !== selectedEdgeId),
+          }));
+          setSelectedEdgeId(null);
+        }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [connectFromId]);
+  }, [commit, handleRedo, handleUndo, selectedEdgeId, selectedNodeId]);
 
   const typeMeta = useMemo(
     () => DIAGRAM_TYPES.find((t) => t.id === doc.diagramType) ?? DIAGRAM_TYPES[0],
@@ -254,13 +345,26 @@ export function NagaDiagramStudio({
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as DiagramDocument;
-        if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
-          throw new Error("Invalid .nagadiagram.json file.");
+        const parsed = JSON.parse(String(reader.result)) as DiagramDocument & { format?: string };
+        if (parsed.format && parsed.format !== "nagadiagram") {
+          throw new Error(
+            `Unsupported file format ("${parsed.format}"). Please select a .nagadiagram.json file.`
+          );
         }
-        setDoc(parsed);
+        if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
+          throw new Error("Invalid .nagadiagram.json file — missing nodes or edges arrays.");
+        }
+        setDoc({
+          ...parsed,
+          format: "nagadiagram",
+          canvasW: Number(parsed.canvasW) || 1040,
+          canvasH: Number(parsed.canvasH) || 640,
+        });
+        setUndoStack([]);
+        setRedoStack([]);
         setSelectedNodeId(null);
         setSelectedEdgeId(null);
+        setEditingNodeId(null);
         setErrorBanner("");
         onNotify(`Loaded diagram "${parsed.title || "Untitled"}".`, "success");
       } catch (err) {
@@ -283,8 +387,8 @@ export function NagaDiagramStudio({
     canvas.width = doc.canvasW * 2;
     canvas.height = doc.canvasH * 2;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return canvas;
-    await new Promise<void>((resolve) => {
+    if (!ctx) throw new Error("Canvas 2D context unavailable in this browser.");
+    await new Promise<void>((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
         ctx.fillStyle = "#ffffff";
@@ -292,36 +396,48 @@ export function NagaDiagramStudio({
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         resolve();
       };
-      img.onerror = () => resolve();
+      img.onerror = () => reject(new Error("Could not rasterize diagram SVG for export. Try exporting as SVG."));
       img.src = url;
     });
     return canvas;
   };
 
   const exportPng = async () => {
-    const canvas = await renderSvgToPng();
-    canvas.toBlob((blob) => {
-      if (blob) {
+    try {
+      setErrorBanner("");
+      const canvas = await renderSvgToPng();
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          setErrorBanner("Failed to encode PNG image.");
+          return;
+        }
         downloadBlob(blob, `${doc.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "diagram"}.png`, "image/png");
         onNotify("Exported high-resolution PNG.", "success");
-      }
-    }, "image/png");
+      }, "image/png");
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Could not export PNG diagram.");
+    }
   };
 
   const exportPdf = async () => {
-    const canvas = await renderSvgToPng();
-    const imgData = canvas.toDataURL("image/png");
-    const landscape = doc.canvasW >= doc.canvasH;
-    const pdf = new jsPDF({ orientation: landscape ? "l" : "p", unit: "mm", format: "a4" });
-    const pw = pdf.internal.pageSize.getWidth();
-    const ph = pdf.internal.pageSize.getHeight();
-    const pad = 12;
-    const scale = Math.min((pw - pad * 2) / doc.canvasW, (ph - pad * 2) / doc.canvasH);
-    const dw = doc.canvasW * scale;
-    const dh = doc.canvasH * scale;
-    pdf.addImage(imgData, "PNG", (pw - dw) / 2, (ph - dh) / 2, dw, dh);
-    pdf.save(`${doc.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "diagram"}.pdf`);
-    onNotify("Exported A4 PDF diagram.", "success");
+    try {
+      setErrorBanner("");
+      const canvas = await renderSvgToPng();
+      const imgData = canvas.toDataURL("image/png");
+      const landscape = doc.canvasW >= doc.canvasH;
+      const pdf = new jsPDF({ orientation: landscape ? "l" : "p", unit: "mm", format: "a4" });
+      const pw = pdf.internal.pageSize.getWidth();
+      const ph = pdf.internal.pageSize.getHeight();
+      const pad = 12;
+      const scale = Math.min((pw - pad * 2) / doc.canvasW, (ph - pad * 2) / doc.canvasH);
+      const dw = doc.canvasW * scale;
+      const dh = doc.canvasH * scale;
+      pdf.addImage(imgData, "PNG", (pw - dw) / 2, (ph - dh) / 2, dw, dh);
+      pdf.save(`${doc.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "diagram"}.pdf`);
+      onNotify("Exported A4 PDF diagram.", "success");
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Could not export PDF diagram.");
+    }
   };
 
   const openMermaidDialog = () => {
@@ -494,13 +610,25 @@ export function NagaDiagramStudio({
                   position: "relative",
                 }}
               >
-                {/* SVG Connector Layer */}
+                {/* SVG Connector Layer + Alignment Snap Guides */}
                 <svg className="pointer-events-none absolute inset-0" width={doc.canvasW} height={doc.canvasH} style={{ zIndex: 10 }}>
                   <defs>
                     <marker id="nd-live-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                       <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
                     </marker>
+                    <marker id="nd-live-one" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                      <line x1="5" y1="1" x2="5" y2="9" stroke="#334155" strokeWidth="1.8" />
+                    </marker>
+                    <marker id="nd-live-many" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="10" markerHeight="9" orient="auto-start-reverse">
+                      <path d="M 1 5 L 11 1 M 1 5 L 11 5 M 1 5 L 11 9" fill="none" stroke="#334155" strokeWidth="1.6" />
+                    </marker>
                   </defs>
+                  {guides.x !== null && (
+                    <line x1={guides.x} y1={0} x2={guides.x} y2={doc.canvasH} stroke="#0284c7" strokeWidth={1.2} strokeDasharray="4 3" />
+                  )}
+                  {guides.y !== null && (
+                    <line x1={0} y1={guides.y} x2={doc.canvasW} y2={guides.y} stroke="#0284c7" strokeWidth={1.2} strokeDasharray="4 3" />
+                  )}
                   {doc.edges.map((e) => {
                     const from = doc.nodes.find((n) => n.id === e.from);
                     const to = doc.nodes.find((n) => n.id === e.to);
@@ -508,6 +636,19 @@ export function NagaDiagramStudio({
                     const { d, lx, ly } = buildEdgePath(from, to, e.routing);
                     const isSel = e.id === selectedEdgeId;
                     const dashed = e.style === "dashed" || e.style === "include" || e.style === "extend";
+                    const markerStart =
+                      e.style === "one-to-one" || e.style === "one-to-many"
+                        ? "url(#nd-live-one)"
+                        : e.style === "many-to-many"
+                          ? "url(#nd-live-many)"
+                          : undefined;
+                    const markerEnd =
+                      e.style === "one-to-one"
+                        ? "url(#nd-live-one)"
+                        : e.style === "one-to-many" || e.style === "many-to-many"
+                          ? "url(#nd-live-many)"
+                          : "url(#nd-live-arrow)";
+                    const labelW = e.label ? Math.max(60, Math.round(e.label.length * 6.5 + 16)) : 0;
                     return (
                       <g
                         key={e.id}
@@ -525,11 +666,12 @@ export function NagaDiagramStudio({
                           stroke={isSel ? "#0284c7" : "#334155"}
                           strokeWidth={isSel ? 3 : 2}
                           strokeDasharray={dashed ? "6 4" : undefined}
-                          markerEnd="url(#nd-live-arrow)"
+                          markerStart={markerStart}
+                          markerEnd={markerEnd}
                         />
                         {e.label && (
                           <>
-                            <rect x={lx - 40} y={ly - 10} width={80} height={18} rx={4} fill={isSel ? "#0284c7" : "#ffffff"} stroke="#94a3b8" />
+                            <rect x={lx - labelW / 2} y={ly - 10} width={labelW} height={18} rx={4} fill={isSel ? "#0284c7" : "#ffffff"} stroke="#94a3b8" />
                             <text x={lx} y={ly + 3} textAnchor="middle" fontSize={10} fontWeight={600} fill={isSel ? "#ffffff" : "#0f172a"}>
                               {e.label}
                             </text>
@@ -545,6 +687,11 @@ export function NagaDiagramStudio({
                   <div
                     key={n.id}
                     onPointerDown={(e) => handleNodePointerDown(e, n)}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedNodeId(n.id);
+                      setEditingNodeId(n.id);
+                    }}
                     style={{
                       position: "absolute",
                       left: n.x,
@@ -559,7 +706,22 @@ export function NagaDiagramStudio({
                       cursor: "move",
                     }}
                   >
-                    <span style={{ fontSize: 12, fontWeight: 700, color: n.stroke }}>{n.label}</span>
+                    {editingNodeId === n.id ? (
+                      <input
+                        autoFocus
+                        type="text"
+                        value={n.label}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onChange={(e) => commit((p) => ({ ...p, nodes: p.nodes.map((x) => (x.id === n.id ? { ...x, label: e.target.value } : x)) }), false)}
+                        onBlur={() => setEditingNodeId(null)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === "Escape") setEditingNodeId(null);
+                        }}
+                        className="rounded border border-sky-500 bg-white px-1.5 py-0.5 text-xs font-bold text-slate-900 focus:outline-none"
+                      />
+                    ) : (
+                      <span style={{ fontSize: 12, fontWeight: 700, color: n.stroke }}>{n.label}</span>
+                    )}
                   </div>
                 ))}
 
@@ -568,10 +730,16 @@ export function NagaDiagramStudio({
                   const isSel = n.id === selectedNodeId;
                   const isCandidate = Boolean(connectFromId && connectFromId !== n.id);
                   const hasHeader = n.kind === "entity" || n.kind === "uml-class" || n.kind.startsWith("ipo-");
+                  const isEditing = editingNodeId === n.id;
                   return (
                     <div
                       key={n.id}
                       onPointerDown={(e) => handleNodePointerDown(e, n)}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedNodeId(n.id);
+                        setEditingNodeId(n.id);
+                      }}
                       style={{
                         position: "absolute",
                         left: n.x,
@@ -605,7 +773,22 @@ export function NagaDiagramStudio({
                       {hasHeader ? (
                         <div className="flex h-full flex-col overflow-hidden rounded-[6px]">
                           <div className="px-2 py-1 text-center text-[12px] font-bold text-white" style={{ backgroundColor: n.stroke }}>
-                            {n.label}
+                            {isEditing ? (
+                              <input
+                                autoFocus
+                                type="text"
+                                value={n.label}
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onChange={(e) => commit((p) => ({ ...p, nodes: p.nodes.map((x) => (x.id === n.id ? { ...x, label: e.target.value } : x)) }), false)}
+                                onBlur={() => setEditingNodeId(null)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === "Escape") setEditingNodeId(null);
+                                }}
+                                className="w-full rounded bg-white px-1 text-center text-[11px] font-bold text-slate-900 focus:outline-none"
+                              />
+                            ) : (
+                              n.label
+                            )}
                           </div>
                           <pre className="flex-1 overflow-hidden whitespace-pre-wrap p-2 font-mono text-[10px] leading-snug text-slate-800">
                             {n.details || ""}
@@ -617,7 +800,22 @@ export function NagaDiagramStudio({
                             n.kind === "actor" ? "items-end pb-0.5" : ""
                           }`}
                         >
-                          {n.label}
+                          {isEditing ? (
+                            <input
+                              autoFocus
+                              type="text"
+                              value={n.label}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onChange={(e) => commit((p) => ({ ...p, nodes: p.nodes.map((x) => (x.id === n.id ? { ...x, label: e.target.value } : x)) }), false)}
+                              onBlur={() => setEditingNodeId(null)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === "Escape") setEditingNodeId(null);
+                              }}
+                              className="w-full rounded border border-sky-500 bg-white px-1 py-0.5 text-center text-[11px] font-bold text-slate-900 focus:outline-none"
+                            />
+                          ) : (
+                            n.label
+                          )}
                         </div>
                       )}
 
@@ -640,6 +838,35 @@ export function NagaDiagramStudio({
               </div>
             </div>
           </div>
+
+          {/* Interactive Minimap Strip */}
+          {doc.nodes.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-1.5 text-[11px]">
+              <span className="font-semibold text-[var(--ink-muted)] shrink-0">Diagram Minimap</span>
+              <div className="flex flex-wrap items-center gap-1">
+                {doc.nodes.map((n) => {
+                  const isSel = n.id === selectedNodeId;
+                  return (
+                    <button
+                      key={`mini-${n.id}`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedNodeId(n.id);
+                        setSelectedEdgeId(null);
+                      }}
+                      className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
+                        isSel
+                          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                          : "border-[var(--border-hairline)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+                      }`}
+                    >
+                      {n.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Export Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 text-xs">

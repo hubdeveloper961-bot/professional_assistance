@@ -154,6 +154,7 @@ export function NagaDesignStudio({
   const [redoStack, setRedoStack] = useState<DesignProject[]>([]);
 
   const [mode, setMode] = useState<StudioWorkspaceId>(initialWorkspace);
+  const prevInitialWorkspaceRef = useRef<StudioWorkspaceId>(initialWorkspace);
   const activeProfile = getWorkspaceProfile(mode);
   const [showInspect, setShowInspect] = useState(false);
   const [selectedWireKey, setSelectedWireKey] = useState<string | null>(null);
@@ -332,16 +333,49 @@ export function NagaDesignStudio({
     onNotify(`Loaded grid-locked ${f.name}.`, "success");
   };
 
+  const projectPresetRef = useRef(project.presetId);
+  useEffect(() => {
+    projectPresetRef.current = project.presetId;
+  }, [project.presetId]);
+
   const switchWorkspace = (nextId: StudioWorkspaceId) => {
     const profile = getWorkspaceProfile(nextId);
     setMode(nextId);
     setLeftTab(profile.defaultLeftTab);
     setShowInspect(false);
     setActiveTool("move");
-    if (!profile.allowedPresets.includes(project.presetId)) {
+    if (!profile.allowedPresets.includes(projectPresetRef.current)) {
       loadTemplate(profile.defaultPreset);
     }
   };
+
+  useEffect(() => {
+    if (prevInitialWorkspaceRef.current !== initialWorkspace) {
+      prevInitialWorkspaceRef.current = initialWorkspace;
+      const profile = getWorkspaceProfile(initialWorkspace);
+      const raf = window.requestAnimationFrame(() => {
+        setMode(initialWorkspace);
+        setLeftTab(profile.defaultLeftTab);
+        setShowInspect(false);
+        setActiveTool("move");
+        if (!profile.allowedPresets.includes(projectPresetRef.current)) {
+          const hydrated = hydrateTemplate(profile.defaultPreset);
+          setProject(hydrated);
+          setUndoStack([]);
+          setRedoStack([]);
+          setSelectedLayerId(null);
+          const f = hydrated.frames[0];
+          const nextPresetId = f.devicePresetId ?? inferPresetFromLegacyShell(f.deviceShell, f.width, f.height);
+          const nextPreset = getDevicePreset(nextPresetId);
+          setDevicePresetId(nextPreset.id);
+          setDeviceOrientation(nextPreset.defaultOrientation);
+          const autoZoom = Math.min(0.85, 620 / Math.max(f.width, f.height * 0.85));
+          setZoom(Math.max(0.28, Number(autoZoom.toFixed(2))));
+        }
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [initialWorkspace]);
 
   const resetTemplate = () => {
     loadTemplate(project.presetId);
@@ -913,9 +947,18 @@ export function NagaDesignStudio({
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as DesignProject;
+        const parsed = JSON.parse(String(reader.result)) as DesignProject & {
+          format?: string;
+          workspace?: StudioWorkspaceId;
+        };
         if (!parsed.frames || !Array.isArray(parsed.frames) || parsed.frames.length === 0) {
           throw new Error(`Invalid ${activeProfile.saveExt} file.`);
+        }
+        if (parsed.format === "naga-workspace" && parsed.workspace && parsed.workspace !== mode) {
+          const sourceProfile = getWorkspaceProfile(parsed.workspace);
+          throw new Error(
+            `This file belongs to ${sourceProfile.label} (${sourceProfile.saveExt}), not ${activeProfile.label} (${activeProfile.saveExt}). Switch to ${sourceProfile.label} to open it safely with zero cross-workspace leakage.`
+          );
         }
         setProject(parsed);
         setSelectedLayerId(null);
@@ -2042,7 +2085,7 @@ draw();
                   <button type="button" onClick={exportProjectJson} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]" title={`Save as ${activeProfile.saveExt}`}><FileJson className="h-3.5 w-3.5" /> Save {activeProfile.saveExt}</button>
                   <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]" title={`Open ${activeProfile.saveExt}`}>
                     <FolderOpen className="h-3.5 w-3.5" /> Open
-                    <input type="file" accept=".json,.nagawire,.svg" className="sr-only" onChange={(e) => { importProjectJson(e.target.files?.[0]); e.target.value = ""; }} />
+                    <input type="file" accept=".json,.nagawire,.fig,.svg" className="sr-only" onChange={(e) => { importProjectJson(e.target.files?.[0]); e.target.value = ""; }} />
                   </label>
                 </div>
               </>

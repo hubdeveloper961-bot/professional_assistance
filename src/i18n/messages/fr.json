@@ -5,7 +5,7 @@
   "searchPlaceholder": "Que voulez-vous faire ? ex. Fusionner PDF, PDF vers PUB, Redimensionner image...",
   "trustLine": "100% Gratuit · Sans compte · Privé (Exécuté sur votre appareil)",
   "popularTitle": "Actions rapides populaires",
-  "studiosTitle": "12 studios dédiés",
+  "studiosTitle": "13 studios dédiés",
   "studiosSubtitle": "Choisissez un studio ci-dessous ou recherchez un outil pour commencer.",
   "browseAllTools": "Voir tous les outils",
   "openStudio": "Ouvrir le studio",
@@ -83,7 +83,7 @@
   "about": {
     "eyebrow": "À propos de NagaFile · 100% Gratuit",
     "heading": "Conçu pour la vitesse, la confidentialité et l'accès universel.",
-    "intro": "NagaFile réunit 12 studios numériques dans un seul navigateur—sans envoi de fichiers, sans compte, sans paywall et sans IA cloud.",
+    "intro": "NagaFile réunit 13 studios numériques dans un seul navigateur—sans envoi de fichiers, sans compte, sans paywall et sans IA cloud.",
     "principle1Title": "100% Côté Client",
     "principle1Desc": "Les fichiers restent strictement en mémoire locale grâce aux Web APIs et bibliothèques open source.",
     "principle2Title": "Gratuit Sans Limites",

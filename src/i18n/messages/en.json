@@ -5,7 +5,7 @@
   "searchPlaceholder": "What do you want to do? e.g. Merge PDF, PDF to PUB, Resize Image, JSON...",
   "trustLine": "100% Free · No Account · Private (Runs on Your Device)",
   "popularTitle": "Popular quick actions",
-  "studiosTitle": "12 dedicated studios",
+  "studiosTitle": "13 dedicated studios",
   "studiosSubtitle": "Pick a studio below or search any tool above to get started immediately.",
   "browseAllTools": "Browse all tools",
   "openStudio": "Open studio",
@@ -83,7 +83,7 @@
   "about": {
     "eyebrow": "About NagaFile · 100% Free Forever",
     "heading": "Built for speed, privacy, and universal access.",
-    "intro": "NagaFile brings 12 dedicated digital studios together in a single browser toolkit—with zero file uploads, zero accounts, zero paywalls, and zero AI cloud services.",
+    "intro": "NagaFile brings 13 dedicated digital studios together in a single browser toolkit—with zero file uploads, zero accounts, zero paywalls, and zero AI cloud services.",
     "principle1Title": "100% Client-Side",
     "principle1Desc": "Files stay strictly inside your device memory using Web APIs and open-source browser libraries.",
     "principle2Title": "Free Without Limits",

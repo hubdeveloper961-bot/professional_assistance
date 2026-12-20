@@ -612,12 +612,25 @@ export function exportDiagramToSvg(doc: DiagramDocument): string {
       if (!from || !to) return "";
       const { d, lx, ly } = buildEdgePath(from, to, e.routing);
       const dash = e.style === "dashed" || e.style === "include" || e.style === "extend" ? ` stroke-dasharray="6 4"` : "";
+      const markerStart =
+        e.style === "one-to-one" || e.style === "one-to-many"
+          ? ` marker-start="url(#nd-one)"`
+          : e.style === "many-to-many"
+            ? ` marker-start="url(#nd-many)"`
+            : "";
+      const markerEnd =
+        e.style === "one-to-one"
+          ? ` marker-end="url(#nd-one)"`
+          : e.style === "one-to-many" || e.style === "many-to-many"
+            ? ` marker-end="url(#nd-many)"`
+            : ` marker-end="url(#nd-arrow)"`;
+      const lblW = Math.max(60, e.label.length * 6.5 + 16);
       const lbl = e.label
-        ? `<rect x="${lx - 38}" y="${ly - 10}" width="76" height="18" rx="4" fill="#ffffff" stroke="#cbd5e1"/><text x="${lx}" y="${ly + 3}" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a" font-family="sans-serif">${esc(e.label)}</text>`
+        ? `<rect x="${lx - lblW / 2}" y="${ly - 10}" width="${lblW}" height="18" rx="4" fill="#ffffff" stroke="#cbd5e1"/><text x="${lx}" y="${ly + 3}" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a" font-family="sans-serif">${esc(e.label)}</text>`
         : "";
-      return `<g><path d="${d}" fill="none" stroke="#334155" stroke-width="2"${dash} marker-end="url(#nd-arrow)"/>${lbl}</g>`;
+      return `<g><path d="${d}" fill="none" stroke="#334155" stroke-width="2"${dash}${markerStart}${markerEnd}/>${lbl}</g>`;
     })
     .join("\n  ");
 
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${doc.canvasW}" height="${doc.canvasH}" viewBox="0 0 ${doc.canvasW} ${doc.canvasH}">\n  <defs><marker id="nd-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/></marker></defs>\n  <rect width="100%" height="100%" fill="#ffffff"/>\n  ${bgNodes.map(renderNode).join("\n  ")}\n  ${edgeSvg}\n  ${fgNodes.map(renderNode).join("\n  ")}\n</svg>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${doc.canvasW}" height="${doc.canvasH}" viewBox="0 0 ${doc.canvasW} ${doc.canvasH}">\n  <defs>\n    <marker id="nd-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/></marker>\n    <marker id="nd-one" viewBox="0 0 12 12" refX="6" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><line x1="4" y1="2" x2="4" y2="10" stroke="#334155" stroke-width="1.8"/><line x1="8" y1="2" x2="8" y2="10" stroke="#334155" stroke-width="1.8"/></marker>\n    <marker id="nd-many" viewBox="0 0 14 12" refX="12" refY="6" markerWidth="10" markerHeight="9" orient="auto-start-reverse"><path d="M 1 6 L 12 1 M 1 6 L 12 6 M 1 6 L 12 11" fill="none" stroke="#334155" stroke-width="1.7"/></marker>\n  </defs>\n  <rect width="100%" height="100%" fill="#ffffff"/>\n  ${bgNodes.map(renderNode).join("\n  ")}\n  ${edgeSvg}\n  ${fgNodes.map(renderNode).join("\n  ")}\n</svg>`;
 }
