@@ -1,6 +1,6 @@
 /**
  * Dedicated Starter Templates for all 8 System Analysis & Engineering diagram suites.
- * 21 clean, non-overlapping, fully editable starter blueprints (100% client-side, zero AI).
+ * 22 clean, non-overlapping, fully editable starter blueprints (100% client-side, zero AI).
  */
 
 import {
@@ -702,6 +702,31 @@ export const DIAGRAM_STARTER_TEMPLATES: DiagramStarterTemplate[] = [
         { id: "e-5", from: "ha-xor", to: "ha-sum", label: "S", style: "arrow", routing: "straight" },
         { id: "e-6", from: "ha-and", to: "ha-cry", label: "C", style: "arrow", routing: "straight" },
       ],
+    }),
+  },
+  {
+    id: "eng-cad-bracket",
+    diagramType: "engineering",
+    title: "Dimensioned CAD Plate & Spec",
+    subtitle: "Linear dims, diameter callout, angular marker, scale/unit metadata & ISO title block.",
+    tags: ["CAD", "Dimensions", "Blueprint"],
+    build: () => ({
+      format: "nagadiagram",
+      version: "2.0",
+      title: "Mounting Bracket CAD Sheet",
+      diagramType: "engineering",
+      canvasW: 960,
+      canvasH: 520,
+      cadMeta: { scale: "1:2", unit: "mm", tolerance: "±0.5mm" },
+      nodes: [
+        { id: "cad-dl", kind: "dim-linear", label: "160.0 mm", details: "±0.5", x: 140, y: 74, w: 360, h: 42, fill: "transparent", stroke: "#0369a1" },
+        { id: "cad-pl", kind: "cad-rect", label: "MOUNTING BRACKET PLATE", details: "MAT: AL-6061-T6 · THK: 6mm", x: 140, y: 126, w: 360, h: 196, fill: "#f8fafc", stroke: "#0f172a" },
+        { id: "cad-dr", kind: "dim-radius", label: "Ø 28.0 mm", details: "R14.0 CENTER BORE", x: 560, y: 112, w: 190, h: 110, fill: "#ffffff", stroke: "#0f172a" },
+        { id: "cad-ang", kind: "dim-angle", label: "45°", details: "±0.5° CHAMFER", x: 575, y: 248, w: 156, h: 86, fill: "transparent", stroke: "#b45309" },
+        { id: "cad-dl2", kind: "dim-linear", label: "80.0 mm", details: "HOLE CTR", x: 140, y: 342, w: 220, h: 38, fill: "transparent", stroke: "#0369a1" },
+        { id: "cad-tb", kind: "cad-title-block", label: "DWG-101 · MOUNTING BRACKET", details: "Scale: 1:2 | Unit: mm | Rev: A\nTolerance: ±0.5mm | Finish: Anodized\nDrawn by: NagaFile Engineering", x: 545, y: 372, w: 375, h: 108, fill: "#ffffff", stroke: "#0f172a" },
+      ],
+      edges: [],
     }),
   },
 ];

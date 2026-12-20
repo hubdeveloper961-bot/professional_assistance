@@ -2,8 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { CitationStudio } from "@/src/components/citations/CitationStudio";
+import { ExamBuilder } from "@/src/components/exams/ExamBuilder";
+import { BookStudio } from "@/src/components/books/BookStudio";
 
-type EduTab = "calc" | "gpa" | "chemistry" | "study";
+export type EduTab = "citations" | "exam" | "book" | "calc" | "gpa" | "chemistry" | "study";
 
 const ELEMENTS: Array<{ n: number; sym: string; name: string; mass: number }> = [
   { n: 1, sym: "H", name: "Hydrogen", mass: 1.008 },
@@ -66,8 +69,21 @@ function safeCalc(expr: string): string {
 interface CourseRow { id: string; name: string; credits: number; grade: number }
 interface Card { id: string; q: string; a: string }
 
-export function EducationStudio() {
-  const [tab, setTab] = useState<EduTab>("calc");
+export function EducationStudio({
+  initialTab,
+  onNotify = () => {},
+}: {
+  initialTab?: EduTab;
+  onNotify?: (msg: string, kind?: "info" | "success" | "error") => void;
+}) {
+  const [tab, setTab] = useState<EduTab>(initialTab ?? "citations");
+
+  useEffect(() => {
+    if (initialTab) {
+      const raf = window.requestAnimationFrame(() => setTab(initialTab));
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [initialTab]);
 
   // Calculator
   const [expr, setExpr] = useState("(12 + 8) * 3");
@@ -135,10 +151,13 @@ export function EducationStudio() {
   const chicago = `${citeAuthor} ${citeYear}. ${citeTitle}. ${citePub}.`;
 
   const tabs: Array<{ id: EduTab; label: string }> = [
+    { id: "citations", label: "Citations & References" },
+    { id: "exam", label: "Teacher Exam Builder" },
+    { id: "book", label: "Book Authoring Studio" },
     { id: "calc", label: "Math & Geometry" },
     { id: "gpa", label: "GPA / CGPA" },
     { id: "chemistry", label: "Periodic & Molar Mass" },
-    { id: "study", label: "Flashcards & Citations" },
+    { id: "study", label: "Flashcards & Quick Cite" },
   ];
 
   return (
@@ -159,6 +178,10 @@ export function EducationStudio() {
           </button>
         ))}
       </div>
+
+      {tab === "citations" && <CitationStudio onNotify={onNotify} />}
+      {tab === "exam" && <ExamBuilder onNotify={onNotify} />}
+      {tab === "book" && <BookStudio onNotify={onNotify} />}
 
       {tab === "calc" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">

@@ -257,6 +257,121 @@ export function DiagramNodeShape({
     );
   }
 
+  // CAD Drafting Plate with Center Crosshairs
+  if (kind === "cad-rect") {
+    return (
+      <div className="relative h-full w-full">
+        <svg width={w} height={h} className="pointer-events-none absolute inset-0 overflow-visible">
+          <rect x={1} y={1} width={w - 2} height={h - 2} fill={fill} stroke={stroke} strokeWidth={2.2} />
+          <line x1={-10} y1={h / 2} x2={w + 10} y2={h / 2} stroke="#64748b" strokeWidth={1} strokeDasharray="10 4 2 4" />
+          <line x1={w / 2} y1={-10} x2={w / 2} y2={h + 10} stroke="#64748b" strokeWidth={1} strokeDasharray="10 4 2 4" />
+          <circle cx={24} cy={24} r={7} fill="#ffffff" stroke={stroke} strokeWidth={1.6} />
+          <circle cx={w - 24} cy={24} r={7} fill="#ffffff" stroke={stroke} strokeWidth={1.6} />
+          <circle cx={24} cy={h - 24} r={7} fill="#ffffff" stroke={stroke} strokeWidth={1.6} />
+          <circle cx={w - 24} cy={h - 24} r={7} fill="#ffffff" stroke={stroke} strokeWidth={1.6} />
+        </svg>
+        <div className="relative z-10 flex h-full w-full flex-col items-center justify-center px-3 text-center">
+          {editing ? inlineInput("w-3/4") : (
+            <>
+              <span className="font-mono text-[11px] font-bold tracking-wide text-slate-900">{label}</span>
+              {details && <span className="font-mono text-[9.5px] text-slate-600">{details}</span>}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // CAD Linear Dimension Line with Extension Ticks & Arrowheads
+  if (kind === "dim-linear") {
+    const midY = h / 2;
+    return (
+      <div className="relative h-full w-full">
+        <svg width={w} height={h} className="pointer-events-none absolute inset-0 overflow-visible">
+          <line x1={2} y1={4} x2={2} y2={h - 4} stroke={stroke} strokeWidth={1.4} />
+          <line x1={w - 2} y1={4} x2={w - 2} y2={h - 4} stroke={stroke} strokeWidth={1.4} />
+          <line x1={4} y1={midY} x2={w - 4} y2={midY} stroke={stroke} strokeWidth={1.5} />
+          <polygon points={`2,${midY} 11,${midY - 4} 11,${midY + 4}`} fill={stroke} />
+          <polygon points={`${w - 2},${midY} ${w - 11},${midY - 4} ${w - 11},${midY + 4}`} fill={stroke} />
+          <line x1={-3} y1={midY + 5} x2={7} y2={midY - 5} stroke={stroke} strokeWidth={1.6} />
+          <line x1={w - 7} y1={midY + 5} x2={w + 3} y2={midY - 5} stroke={stroke} strokeWidth={1.6} />
+        </svg>
+        <div className="relative z-10 flex h-full w-full items-center justify-center">
+          <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums" style={{ color: stroke }}>
+            {editing ? inlineInput("w-24") : `${label}${details ? ` ${details}` : ""}`}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  // CAD Radius / Diameter Callout
+  if (kind === "dim-radius") {
+    const r = Math.min(w * 0.25, h * 0.38);
+    const cx = r + 14;
+    const cy = h / 2;
+    return (
+      <div className="relative h-full w-full">
+        <svg width={w} height={h} className="pointer-events-none absolute inset-0 overflow-visible">
+          <circle cx={cx} cy={cy} r={r} fill={fill} stroke={stroke} strokeWidth={2} />
+          <line x1={cx - r - 6} y1={cy} x2={cx + r + 6} y2={cy} stroke="#64748b" strokeWidth={1} strokeDasharray="6 3 2 3" />
+          <line x1={cx} y1={cy - r - 6} x2={cx} y2={cy + r + 6} stroke="#64748b" strokeWidth={1} strokeDasharray="6 3 2 3" />
+          <line x1={cx + r * 0.65} y1={cy - r * 0.65} x2={cx + r + 24} y2={14} stroke="#0369a1" strokeWidth={1.5} />
+          <line x1={cx + r + 24} y1={14} x2={w - 2} y2={14} stroke="#0369a1" strokeWidth={1.5} />
+          <circle cx={cx + r * 0.65} cy={cy - r * 0.65} r={2.5} fill="#0369a1" />
+        </svg>
+        <div className="pointer-events-auto relative z-10 flex h-full w-full flex-col items-end justify-start pr-1 pt-0.5 text-right">
+          {editing ? inlineInput("w-20") : (
+            <>
+              <span className="font-mono text-[10.5px] font-bold text-sky-700">{label}</span>
+              {details && <span className="font-mono text-[8.5px] text-slate-600 mt-1">{details}</span>}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // CAD Angular Dimension Marker
+  if (kind === "dim-angle") {
+    const ox = 16;
+    const oy = h - 14;
+    return (
+      <div className="relative h-full w-full">
+        <svg width={w} height={h} className="pointer-events-none absolute inset-0 overflow-visible">
+          <line x1={ox} y1={oy} x2={w - 8} y2={oy} stroke="#0f172a" strokeWidth={2} />
+          <line x1={ox} y1={oy} x2={ox + (w - 28) * 0.72} y2={12} stroke="#0f172a" strokeWidth={2} />
+          <path d={`M ${ox + 42} ${oy} A 42 42 0 0 0 ${ox + 28} ${oy - 31}`} fill="none" stroke={stroke} strokeWidth={1.6} />
+          <polygon points={`${ox + 42},${oy} ${ox + 38},${oy - 7} ${ox + 45},${oy - 7}`} fill={stroke} />
+          <polygon points={`${ox + 28},${oy - 31} ${ox + 24},${oy - 23} ${ox + 33},${oy - 25}`} fill={stroke} />
+        </svg>
+        <div className="relative z-10 flex h-full w-full items-center justify-end pr-2 pt-3">
+          <span className="rounded bg-white/95 px-1 font-mono text-[10.5px] font-bold tabular-nums" style={{ color: stroke }}>
+            {editing ? inlineInput("w-14") : `${label}${details ? ` ${details}` : ""}`}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  // ISO-style Engineering Title Block
+  if (kind === "cad-title-block") {
+    const rows = (details || "Scale: 1:1 | Unit: mm\nTol: ±0.5mm").split(/\r?\n/).filter(Boolean);
+    return (
+      <div className="flex h-full w-full flex-col overflow-hidden border-2 bg-white font-mono text-slate-900" style={{ borderColor: stroke, background: fill }}>
+        <div className="flex items-center justify-between border-b-2 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider" style={{ borderColor: stroke, background: "#f1f5f9" }}>
+          <span className="truncate">{editing ? inlineInput("w-full") : label}</span>
+          <span className="ml-2 shrink-0 text-[9px] text-slate-600">ISO-7200</span>
+        </div>
+        <div className="grid flex-1 grid-cols-1 divide-y divide-slate-300 text-[9.5px]">
+          {rows.map((r, idx) => (
+            <div key={idx} className="flex items-center px-2.5 py-0.5 text-slate-700">{r}</div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   // Custom Vector SVG Shapes
   if (
     kind === "decision" ||
@@ -439,6 +554,30 @@ export function exportFullDiagramToSvg(doc: DiagramDocument): string {
     if (n.kind === "lifeline") {
       return `<g><rect x="${n.x}" y="${n.y}" width="${n.w}" height="34" rx="6" fill="${n.fill}" stroke="${n.stroke}" stroke-width="2"/><text x="${cx}" y="${n.y + 21}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="sans-serif">${esc(n.label)}</text><line x1="${cx}" y1="${n.y + 34}" x2="${cx}" y2="${n.y + n.h}" stroke="${n.stroke}" stroke-width="2" stroke-dasharray="6 4"/><rect x="${cx - 7}" y="${n.y + 56}" width="14" height="${Math.max(24, n.h - 90)}" fill="#bfdbfe" stroke="${n.stroke}" stroke-width="1.5"/></g>`;
     }
+    if (n.kind === "cad-rect") {
+      return `<g><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" fill="${n.fill}" stroke="${n.stroke}" stroke-width="2.2"/><line x1="${n.x - 10}" y1="${cy}" x2="${n.x + n.w + 10}" y2="${cy}" stroke="#64748b" stroke-width="1" stroke-dasharray="10 4 2 4"/><line x1="${cx}" y1="${n.y - 10}" x2="${cx}" y2="${n.y + n.h + 10}" stroke="#64748b" stroke-width="1" stroke-dasharray="10 4 2 4"/><circle cx="${n.x + 24}" cy="${n.y + 24}" r="7" fill="#fff" stroke="${n.stroke}" stroke-width="1.6"/><circle cx="${n.x + n.w - 24}" cy="${n.y + 24}" r="7" fill="#fff" stroke="${n.stroke}" stroke-width="1.6"/><circle cx="${n.x + 24}" cy="${n.y + n.h - 24}" r="7" fill="#fff" stroke="${n.stroke}" stroke-width="1.6"/><circle cx="${n.x + n.w - 24}" cy="${n.y + n.h - 24}" r="7" fill="#fff" stroke="${n.stroke}" stroke-width="1.6"/><text x="${cx}" y="${cy}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="monospace">${esc(n.label)}</text>${n.details ? `<text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="9.5" fill="#475569" font-family="monospace">${esc(n.details)}</text>` : ""}</g>`;
+    }
+    if (n.kind === "dim-linear") {
+      const txt = `${n.label}${n.details ? ` ${n.details}` : ""}`;
+      const lw = Math.max(46, Math.round(txt.length * 7 + 14));
+      return `<g><line x1="${n.x + 2}" y1="${n.y + 4}" x2="${n.x + 2}" y2="${n.y + n.h - 4}" stroke="${n.stroke}" stroke-width="1.4"/><line x1="${n.x + n.w - 2}" y1="${n.y + 4}" x2="${n.x + n.w - 2}" y2="${n.y + n.h - 4}" stroke="${n.stroke}" stroke-width="1.4"/><line x1="${n.x + 4}" y1="${cy}" x2="${n.x + n.w - 4}" y2="${cy}" stroke="${n.stroke}" stroke-width="1.5"/><polygon points="${n.x + 2},${cy} ${n.x + 11},${cy - 4} ${n.x + 11},${cy + 4}" fill="${n.stroke}"/><polygon points="${n.x + n.w - 2},${cy} ${n.x + n.w - 11},${cy - 4} ${n.x + n.w - 11},${cy + 4}" fill="${n.stroke}"/><rect x="${cx - lw / 2}" y="${cy - 9}" width="${lw}" height="18" rx="3" fill="#ffffff"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${n.stroke}" font-family="monospace">${esc(txt)}</text></g>`;
+    }
+    if (n.kind === "dim-radius") {
+      const r = Math.min(n.w * 0.25, n.h * 0.38);
+      const rcx = n.x + r + 14;
+      const rcy = cy;
+      return `<g><circle cx="${rcx}" cy="${rcy}" r="${r}" fill="${n.fill}" stroke="${n.stroke}" stroke-width="2"/><line x1="${rcx - r - 6}" y1="${rcy}" x2="${rcx + r + 6}" y2="${rcy}" stroke="#64748b" stroke-width="1" stroke-dasharray="6 3 2 3"/><line x1="${rcx}" y1="${rcy - r - 6}" x2="${rcx}" y2="${rcy + r + 6}" stroke="#64748b" stroke-width="1" stroke-dasharray="6 3 2 3"/><line x1="${rcx + r * 0.65}" y1="${rcy - r * 0.65}" x2="${rcx + r + 24}" y2="${n.y + 14}" stroke="#0369a1" stroke-width="1.5"/><line x1="${rcx + r + 24}" y1="${n.y + 14}" x2="${n.x + n.w - 2}" y2="${n.y + 14}" stroke="#0369a1" stroke-width="1.5"/><text x="${n.x + n.w - 4}" y="${n.y + 10}" text-anchor="end" font-size="10.5" font-weight="700" fill="#0369a1" font-family="monospace">${esc(n.label)}</text>${n.details ? `<text x="${n.x + n.w - 4}" y="${n.y + 28}" text-anchor="end" font-size="8.5" fill="#475569" font-family="monospace">${esc(n.details)}</text>` : ""}</g>`;
+    }
+    if (n.kind === "dim-angle") {
+      const ox = n.x + 16;
+      const oy = n.y + n.h - 14;
+      const txt = `${n.label}${n.details ? ` ${n.details}` : ""}`;
+      return `<g><line x1="${ox}" y1="${oy}" x2="${n.x + n.w - 8}" y2="${oy}" stroke="#0f172a" stroke-width="2"/><line x1="${ox}" y1="${oy}" x2="${ox + (n.w - 28) * 0.72}" y2="${n.y + 12}" stroke="#0f172a" stroke-width="2"/><path d="M ${ox + 42} ${oy} A 42 42 0 0 0 ${ox + 28} ${oy - 31}" fill="none" stroke="${n.stroke}" stroke-width="1.6"/><text x="${n.x + n.w - 8}" y="${cy + 14}" text-anchor="end" font-size="10.5" font-weight="700" fill="${n.stroke}" font-family="monospace">${esc(txt)}</text></g>`;
+    }
+    if (n.kind === "cad-title-block") {
+      const rows = (n.details || "").split(/\r?\n/).filter(Boolean).map((line, i) => `<text x="${n.x + 10}" y="${n.y + 46 + i * 18}" font-size="10" fill="#334155" font-family="monospace">${esc(line)}</text>`).join("");
+      return `<g><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" fill="${n.fill}" stroke="${n.stroke}" stroke-width="2"/><rect x="${n.x}" y="${n.y}" width="${n.w}" height="28" fill="#f1f5f9" stroke="${n.stroke}" stroke-width="1.8"/><text x="${n.x + 10}" y="${n.y + 18}" font-size="10.5" font-weight="700" fill="#0f172a" font-family="monospace">${esc(n.label)}</text>${rows}</g>`;
+    }
     if (n.kind === "decision" || n.kind === "relationship" || n.kind === "bpmn-gateway" || n.kind === "gantt-milestone") {
       const inner = n.kind === "relationship"
         ? `<polygon points="${cx},${n.y + 7} ${n.x + n.w - 10},${cy} ${cx},${n.y + n.h - 7} ${n.x + 10},${cy}" fill="none" stroke="${n.stroke}" stroke-width="1.2"/>`
@@ -522,5 +661,9 @@ export function exportFullDiagramToSvg(doc: DiagramDocument): string {
     })
     .join("\n  ");
 
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${doc.canvasW}" height="${doc.canvasH}" viewBox="0 0 ${doc.canvasW} ${doc.canvasH}">\n  ${getMarkerDefsXml("nd")}\n  <rect width="100%" height="100%" fill="#ffffff"/>\n  ${bgNodes.map(renderNode).join("\n  ")}\n  ${edgeSvg}\n  ${fgNodes.map(renderNode).join("\n  ")}\n</svg>`;
+  const cadBadge = doc.cadMeta
+    ? `<g><rect x="14" y="${doc.canvasH - 34}" width="310" height="22" rx="4" fill="#f1f5f9" stroke="#94a3b8"/><text x="24" y="${doc.canvasH - 19}" font-size="10.5" font-weight="700" fill="#0f172a" font-family="monospace">SCALE ${esc(doc.cadMeta.scale)}  |  UNIT: ${esc(doc.cadMeta.unit)}  |  TOL: ${esc(doc.cadMeta.tolerance)}</text></g>`
+    : "";
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${doc.canvasW}" height="${doc.canvasH}" viewBox="0 0 ${doc.canvasW} ${doc.canvasH}">\n  ${getMarkerDefsXml("nd")}\n  <rect width="100%" height="100%" fill="#ffffff"/>\n  ${bgNodes.map(renderNode).join("\n  ")}\n  ${edgeSvg}\n  ${fgNodes.map(renderNode).join("\n  ")}\n  ${cadBadge}\n</svg>`;
 }

@@ -204,9 +204,11 @@ export function HomePortal() {
             {[
               { label: "CV & Resume Builder", href: "/studio/docs#cv" },
               { label: "Official Letters (12)", href: "/studio/docs#letters" },
+              { label: "Citations & References", href: "/studio/education#citations" },
+              { label: "Teacher Exam Builder", href: "/studio/education#exam" },
+              { label: "Book Authoring Studio", href: "/studio/education#book" },
               { label: "NagaDiagram Studio", href: "/studio/design?tab=diagram" },
               { label: "NagaWire Prototype", href: "/studio/design?tab=wire" },
-              { label: "Timeline Video Editor", href: "/studio/media#timeline" },
               { label: "Offline OCR Scanner", href: "/studio/docs#ocr" },
             ].map((item) => (
               <Link

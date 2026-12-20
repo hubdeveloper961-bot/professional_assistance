@@ -78,7 +78,21 @@ export type DiagramNodeKind =
   // Project Planning (Gantt / PERT)
   | "gantt-bar"
   | "gantt-milestone"
-  | "pert-node";
+  | "pert-node"
+  // CAD Dimensioning & Engineering Title Block
+  | "cad-rect"
+  | "dim-linear"
+  | "dim-radius"
+  | "dim-angle"
+  | "cad-title-block";
+
+export type CadUnit = "mm" | "cm" | "m" | "in" | "px";
+
+export interface CadMeta {
+  scale: string;
+  unit: CadUnit;
+  tolerance: string;
+}
 
 export type EdgeRoutingMode = "orthogonal" | "curved" | "straight";
 
@@ -128,6 +142,7 @@ export interface DiagramDocument {
   diagramType: DiagramTypeId;
   canvasW: number;
   canvasH: number;
+  cadMeta?: CadMeta;
   nodes: DiagramNode[];
   edges: DiagramEdge[];
 }
@@ -275,6 +290,12 @@ export const DIAGRAM_TYPES: DiagramTypeMeta[] = [
       { kind: "gantt-bar", group: "Plan", label: "Gantt Task Bar", defaultText: "Sprint 1: Design (5d)", w: 220, h: 38, fill: "#bfdbfe", stroke: "#1d4ed8" },
       { kind: "gantt-milestone", group: "Plan", label: "Milestone", defaultText: "Release", w: 88, h: 64, fill: "#fef3c7", stroke: "#b45309" },
       { kind: "pert-node", group: "Plan", label: "PERT Activity", defaultText: "Task A", defaultDetails: "ES: 0 | EF: 4\nDur: 4d | Slack: 0", w: 168, h: 86, fill: "#f0fdf4", stroke: "#15803d" },
+      // CAD Dimensioning & Title Block
+      { kind: "cad-rect", group: "CAD", label: "Drafting Plate", defaultText: "BRACKET PLATE", defaultDetails: "MAT: AL-6061", w: 240, h: 120, fill: "#f8fafc", stroke: "#0f172a" },
+      { kind: "dim-linear", group: "CAD", label: "Linear Dimension", defaultText: "120.0", defaultDetails: "±0.5", w: 240, h: 40, fill: "transparent", stroke: "#0369a1" },
+      { kind: "dim-radius", group: "CAD", label: "Radius / Diameter", defaultText: "Ø 24.0", defaultDetails: "R12.0 THRU", w: 150, h: 90, fill: "#ffffff", stroke: "#0f172a" },
+      { kind: "dim-angle", group: "CAD", label: "Angular Marker", defaultText: "45°", defaultDetails: "±0.5°", w: 112, h: 78, fill: "transparent", stroke: "#b45309" },
+      { kind: "cad-title-block", group: "CAD", label: "Title Block (ISO)", defaultText: "DWG-101 · MOUNTING PLATE", defaultDetails: "Scale: 1:2 | Unit: mm\nTol: ±0.5mm | Rev: A", w: 280, h: 96, fill: "#ffffff", stroke: "#0f172a" },
     ],
   },
 ];
@@ -508,7 +529,12 @@ export function analyzeDiagramHealth(doc: DiagramDocument): Array<{ id: string; 
       n.kind === "system-scope" ||
       n.kind === "lane" ||
       n.kind === "lane-vertical" ||
-      n.kind === "net-subnet"
+      n.kind === "net-subnet" ||
+      n.kind === "dim-linear" ||
+      n.kind === "dim-radius" ||
+      n.kind === "dim-angle" ||
+      n.kind === "cad-rect" ||
+      n.kind === "cad-title-block"
     ) continue;
     if (doc.nodes.length > 1 && !connected.has(n.id)) {
       issues.push({ id: `orphan-${n.id}`, message: `Orphan node: "${n.label}" has no connections.` });
@@ -586,7 +612,12 @@ export function exportDiagramToMermaid(doc: DiagramDocument): string {
       n.kind === "system-scope" ||
       n.kind === "lane" ||
       n.kind === "lane-vertical" ||
-      n.kind === "net-subnet"
+      n.kind === "net-subnet" ||
+      n.kind === "dim-linear" ||
+      n.kind === "dim-radius" ||
+      n.kind === "dim-angle" ||
+      n.kind === "cad-rect" ||
+      n.kind === "cad-title-block"
     ) continue;
     const lbl = esc(n.label);
     if (n.kind === "decision" || n.kind === "bpmn-gateway" || n.kind === "relationship") lines.push(`  ${safeId(n.id)}{"${lbl}"}`);

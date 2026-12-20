@@ -29,6 +29,7 @@ import {
   importMermaidToDiagram,
   isContainerNode,
   nextDiagramId,
+  type CadUnit,
   type DiagramDocument,
   type DiagramEdge,
   type DiagramNode,
@@ -626,6 +627,83 @@ export function NagaDiagramStudio({
         </div>
       </div>
 
+      {/* CAD Dimensioning Scale, Unit & Tolerance Bar (Engineering Suite) */}
+      {doc.diagramType === "engineering" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-500/5 px-3.5 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wide text-sky-800 dark:text-sky-300">
+              CAD Spec
+            </span>
+            <label className="inline-flex items-center gap-1.5 text-[11px]">
+              <span className="text-[var(--ink-muted)]">Scale</span>
+              <select
+                value={doc.cadMeta?.scale ?? "1:2"}
+                onChange={(e) =>
+                  commit((p) => ({
+                    ...p,
+                    cadMeta: {
+                      scale: e.target.value,
+                      unit: p.cadMeta?.unit ?? "mm",
+                      tolerance: p.cadMeta?.tolerance ?? "±0.5mm",
+                    },
+                  }))
+                }
+                className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1.5 font-mono text-[11px]"
+              >
+                {["1:1", "1:2", "1:5", "1:10", "1:25", "1:50", "1:100"].map((sc) => (
+                  <option key={sc} value={sc}>{sc}</option>
+                ))}
+              </select>
+            </label>
+            <label className="inline-flex items-center gap-1.5 text-[11px]">
+              <span className="text-[var(--ink-muted)]">Unit</span>
+              <select
+                value={doc.cadMeta?.unit ?? "mm"}
+                onChange={(e) =>
+                  commit((p) => ({
+                    ...p,
+                    cadMeta: {
+                      scale: p.cadMeta?.scale ?? "1:2",
+                      unit: e.target.value as CadUnit,
+                      tolerance: p.cadMeta?.tolerance ?? "±0.5mm",
+                    },
+                  }))
+                }
+                className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1.5 font-mono text-[11px]"
+              >
+                {(["mm", "cm", "m", "in", "px"] as CadUnit[]).map((u) => (
+                  <option key={u} value={u}>{u}</option>
+                ))}
+              </select>
+            </label>
+            <label className="inline-flex items-center gap-1.5 text-[11px]">
+              <span className="text-[var(--ink-muted)]">Tolerance</span>
+              <input
+                type="text"
+                value={doc.cadMeta?.tolerance ?? "±0.5mm"}
+                onChange={(e) =>
+                  commit(
+                    (p) => ({
+                      ...p,
+                      cadMeta: {
+                        scale: p.cadMeta?.scale ?? "1:2",
+                        unit: p.cadMeta?.unit ?? "mm",
+                        tolerance: e.target.value,
+                      },
+                    }),
+                    false
+                  )
+                }
+                className="h-7 w-24 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono text-[11px]"
+              />
+            </label>
+          </div>
+          <span className="font-mono text-[10.5px] font-semibold text-sky-900 dark:text-sky-200 tabular-nums">
+            SCALE {doc.cadMeta?.scale ?? "1:2"} · {doc.cadMeta?.unit ?? "mm"} · {doc.cadMeta?.tolerance ?? "±0.5mm"}
+          </span>
+        </div>
+      )}
+
       {/* Starter Template Gallery Strip + Quick Diagram Actions (Load / Reset / Auto-Arrange / Structural Check) */}
       <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -942,6 +1020,12 @@ export function NagaDiagramStudio({
                     </div>
                   );
                 })}
+
+                {doc.cadMeta && (
+                  <div className="pointer-events-none absolute bottom-3 left-3 z-30 rounded border border-slate-400 bg-slate-100/95 px-2.5 py-1 font-mono text-[10.5px] font-bold text-slate-900">
+                    SCALE {doc.cadMeta.scale} | UNIT: {doc.cadMeta.unit} | TOL: {doc.cadMeta.tolerance}
+                  </div>
+                )}
               </div>
             </div>
           </div>

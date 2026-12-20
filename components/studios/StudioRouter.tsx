@@ -24,7 +24,7 @@ import { DevStudio } from "./DevStudio";
 import { FilesStudio } from "./FilesStudio";
 import { TextStudio } from "./TextStudio";
 import { BusinessStudio } from "./BusinessStudio";
-import { EducationStudio } from "./EducationStudio";
+import { EducationStudio, type EduTab } from "./EducationStudio";
 import { PdfPubTransferCard, type TransferMode } from "./PdfPubTransferCard";
 import type { Locale } from "@/lib/i18n";
 import type { PdfSuiteToolId } from "@/lib/pdfSuiteCatalog";
@@ -159,6 +159,7 @@ export function StudioRouter({
   const [docsTab, setDocsTab] = useState<"career" | "letters" | "office" | "ocr" | "scanner">("career");
   const [designTab, setDesignTab] = useState<"studio" | "canvas" | "quick">("studio");
   const [designWorkspaceOverride, setDesignWorkspaceOverride] = useState<StudioWorkspaceId | undefined>(undefined);
+  const [eduTab, setEduTab] = useState<EduTab | undefined>(undefined);
   const [notice, setNotice] = useState<{ text: string; kind: "info" | "success" | "error" } | null>(null);
 
   useEffect(() => {
@@ -197,6 +198,17 @@ export function StudioRouter({
           setDesignWorkspaceOverride(hash as StudioWorkspaceId);
         } else if (hash === "canvas" || hash === "studio" || hash === "naga-design" || hash === "prototype") {
           setDesignTab("studio");
+        }
+      } else if (slug === "education") {
+        const eduTabs: EduTab[] = ["citations", "exam", "book", "calc", "gpa", "chemistry", "study"];
+        if (eduTabs.includes(hash as EduTab)) {
+          setEduTab(hash as EduTab);
+        } else if (hash === "cite" || hash === "references") {
+          setEduTab("citations");
+        } else if (hash === "exams") {
+          setEduTab("exam");
+        } else if (hash === "books") {
+          setEduTab("book");
         }
       }
     };
@@ -454,7 +466,7 @@ export function StudioRouter({
       {slug === "files" && <FilesStudio />}
       {slug === "text" && <TextStudio />}
       {slug === "business" && <BusinessStudio />}
-      {slug === "education" && <EducationStudio />}
+      {slug === "education" && <EducationStudio initialTab={eduTab} onNotify={handleNotify} />}
       {slug === "diagrams" && <NagaUnifiedStudio onNotify={handleNotify} initialTab="diagram" />}
     </ToolLayout>
   );
