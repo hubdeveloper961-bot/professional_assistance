@@ -181,17 +181,92 @@
     "pagesExtracted": "{count} página(s) processada(s) localmente."
   },
   "studios": {
-    "pdf": { "title": "Estúdio PDF & Publicação", "short": "Juntar, dividir, comprimir, assinar, proteger e converter PDF/PUB." },
-    "image": { "title": "Estúdio de Imagem", "short": "Converter formatos, comprimir KB, redimensionar, filtros e EXIF." },
-    "passport": { "title": "Foto Passe & Passaporte", "short": "Passaporte, visto, estudante e funcionário com folhas de impressão." },
-    "media": { "title": "Vídeo & Áudio", "short": "Cortar, comprimir, converter, gravador, ondas e SRT/VTT." },
-    "docs": { "title": "Docs, Escritório & OCR", "short": "DOCX, XLSX, CSV, JSON, scanner e OCR." },
-    "design": { "title": "Design Criativo", "short": "Cartazes, flyers, memes, colagens, stickers e cartões." },
-    "qr": { "title": "QR & Códigos de Barras", "short": "URL, Wi-Fi, vCard, WhatsApp QR, ZIP e leitor." },
-    "dev": { "title": "Programação & Código", "short": "Editor 12 linguagens, formatadores, regex, JWT, hash e CSS." },
-    "files": { "title": "Gestão de Ficheiros", "short": "ZIP, TAR/GZIP, renomear em lote, hash e duplicados." },
-    "text": { "title": "Texto & Escrita", "short": "Contadores, maiúsculas, slug, ordenar, diff e PDF." },
-    "business": { "title": "Negócios & Produtividade", "short": "Faturas, recibos, orçamentos, IVA/margem e agenda." },
-    "education": { "title": "Educação & Estudante", "short": "Calculadora científica, GPA, tabela periódica e citações." }
+    "pdf": {
+      "title": "Estúdio PDF & Publicação",
+      "short": "Juntar, dividir, comprimir, assinar, proteger e converter PDF/PUB."
+    },
+    "image": {
+      "title": "Estúdio de Imagem",
+      "short": "Converter formatos, comprimir KB, redimensionar, filtros e EXIF."
+    },
+    "passport": {
+      "title": "Foto Passe & Passaporte",
+      "short": "Passaporte, visto, estudante e funcionário com folhas de impressão."
+    },
+    "media": {
+      "title": "Vídeo & Áudio",
+      "short": "Cortar, comprimir, converter, gravador, ondas e SRT/VTT."
+    },
+    "docs": {
+      "title": "Docs, Escritório & OCR",
+      "short": "DOCX, XLSX, CSV, JSON, scanner e OCR."
+    },
+    "design": {
+      "title": "Design Criativo",
+      "short": "Cartazes, flyers, memes, colagens, stickers e cartões."
+    },
+    "qr": {
+      "title": "QR & Códigos de Barras",
+      "short": "URL, Wi-Fi, vCard, WhatsApp QR, ZIP e leitor."
+    },
+    "dev": {
+      "title": "Programação & Código",
+      "short": "Editor 12 linguagens, formatadores, regex, JWT, hash e CSS."
+    },
+    "files": {
+      "title": "Gestão de Ficheiros",
+      "short": "ZIP, TAR/GZIP, renomear em lote, hash e duplicados."
+    },
+    "text": {
+      "title": "Texto & Escrita",
+      "short": "Contadores, maiúsculas, slug, ordenar, diff e PDF."
+    },
+    "business": {
+      "title": "Negócios & Produtividade",
+      "short": "Faturas, recibos, orçamentos, IVA/margem e agenda."
+    },
+    "education": {
+      "title": "Educação & Estudante",
+      "short": "Calculadora científica, GPA, tabela periódica e citações."
+    }
+  },
+  "quickBar": {
+    "label": "Transferência Rápida",
+    "pubToPdf": "Arquivo/PUB → PDF",
+    "pdfToPub": "PDF → Arquivo/PUB",
+    "mergePdf": "Juntar PDF",
+    "compressPdf": "Comprimir PDF",
+    "pubBadge": "Nota .PUB",
+    "pubNote": "Arquivos proprietários Microsoft Publisher (.pub) têm decodificação limitada no navegador. O NagaFile oferece extração local no melhor esforço, exportação para PDF e pacote aberto — sem enviar arquivos.",
+    "close": "Fechar"
+  },
+  "playground": {
+    "modes": {
+      "edit": "Editar",
+      "view": "Somente leitura",
+      "split": "Dividido",
+      "print": "Imprimir / Exportar"
+    },
+    "tiers": {
+      "live": "Renderização ao vivo (Sandbox)",
+      "syntax": "Sintaxe e aprendizado",
+      "static": "Somente aprendizado estático"
+    },
+    "language": "Linguagem",
+    "themeLight": "Claro",
+    "themeDark": "Escuro",
+    "format": "Formatar",
+    "runPreview": "Executar prévia",
+    "readOnlyHint": "Modo somente leitura. Mude para Editar ou Dividido para modificar o código.",
+    "phpBanner": "Somente navegador: não é possível executar PHP no servidor; exibindo dicas estruturais e de sintaxe.",
+    "feedbackTitle": "Verificação de regras e aprendizado",
+    "noIssues": "Nenhum problema estrutural detectado neste trecho.",
+    "download": "Baixar",
+    "reset": "Redefinir",
+    "previewTitle": "Prévia em sandbox",
+    "consoleTitle": "Saída do console",
+    "formattedTitle": "Visualização formatada validada",
+    "syntaxHint": "Executa localmente no navegador sem servidor.",
+    "printError": "Não foi possível abrir a prévia de impressão."
   }
 }

@@ -229,5 +229,44 @@
       "title": "Elimu & Mwanafunzi",
       "short": "Kikokotoo cha sayansi, GPA, jedwali la elementi, kadi na nukuu."
     }
+  },
+  "quickBar": {
+    "label": "Hamisha Haraka",
+    "pubToPdf": "Faili/PUB → PDF",
+    "pdfToPub": "PDF → Faili/PUB",
+    "mergePdf": "Unganisha PDF",
+    "compressPdf": "Punguza PDF",
+    "pubBadge": "Ufafanuzi wa .PUB",
+    "pubNote": "Faili za Microsoft Publisher (.pub) zina muundo maalum wenye uwezo mdogo wa kufunguliwa kwenye kivinjari pekee. NagaFile inatoa uchimbaji wa juhudi bora kwenye kifaa, uchapishaji kuwa PDF, na pakiti huru ya PDF — bila kupakia kwenye seva.",
+    "close": "Funga"
+  },
+  "playground": {
+    "modes": {
+      "edit": "Hariri",
+      "view": "Tazama Tu",
+      "split": "Gawanya",
+      "print": "Chapisha / Hamisha"
+    },
+    "tiers": {
+      "live": "Mhakiki Hai (Sandbox)",
+      "syntax": "Ukaguzi wa Syntax & Mafunzo",
+      "static": "Mafunzo Tu (Bila Kuendesha)"
+    },
+    "language": "Lugha",
+    "themeLight": "Mwanga",
+    "themeDark": "Giza",
+    "format": "Panga",
+    "runPreview": "Endesha Mhakiki",
+    "readOnlyHint": "Hali ya kusoma tu. Badili kwenda Hariri au Gawanya kurekebisha msimbo.",
+    "phpBanner": "Hali ya kivinjari pekee: haiwezi kuendesha PHP ya seva; inaonyesha vidokezo vya muundo na syntax kwa kujifunza.",
+    "feedbackTitle": "Ukaguzi wa Kanuni & Maoni ya Mafunzo",
+    "noIssues": "Hakuna tatizo la muundo lililogunduliwa kwenye kipande hiki.",
+    "download": "Pakua",
+    "reset": "Weka Upya",
+    "previewTitle": "Mhakiki Uliofungwa (Sandbox)",
+    "consoleTitle": "Matokeo ya Console",
+    "formattedTitle": "Mwonekano Uliopangwa na Kuthibitishwa",
+    "syntaxHint": "Hukaguliwa ndani ya kivinjari — hauhitaji seva.",
+    "printError": "Haikuweza kufungua mwonekano wa uchapishaji."
   }
 }

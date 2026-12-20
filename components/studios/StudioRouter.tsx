@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { jsPDF } from "jspdf";
 import { Camera, Download } from "lucide-react";
 import { getStudioBySlug, type StudioSlug } from "@/data/tools";
@@ -19,7 +20,7 @@ import { FilesStudio } from "./FilesStudio";
 import { TextStudio } from "./TextStudio";
 import { BusinessStudio } from "./BusinessStudio";
 import { EducationStudio } from "./EducationStudio";
-import { PdfPubTransferCard } from "./PdfPubTransferCard";
+import { PdfPubTransferCard, type TransferMode } from "./PdfPubTransferCard";
 import type { Locale } from "@/lib/i18n";
 import type { PdfSuiteToolId } from "@/lib/pdfSuiteCatalog";
 import { isValidPdfSuiteToolId } from "@/lib/pdfSuiteCatalog";
@@ -132,12 +133,15 @@ function CameraDocScanner() {
 
 export function StudioRouter({ slug }: { slug: StudioSlug }) {
   const { locale, t, settings, runScanTask } = useAppState();
+  const searchParams = useSearchParams();
+  const modeParam = searchParams.get("mode");
   const studio = getStudioBySlug(slug);
 
   const legacyLocale: Locale = locale === "sw" || locale === "fr" ? locale : "en";
 
   const [pdfTool, setPdfTool] = useState<PdfSuiteToolId>("merge-pdf");
   const [pdfTab, setPdfTab] = useState<"suite" | "pub">("suite");
+  const [pubMode, setPubMode] = useState<TransferMode>("pdf-to-pub");
   const [imageTool, setImageTool] = useState<ImageSuiteToolId>("image-converter");
   const [idTool, setIdTool] = useState<IdPhotoToolId>("passport-photo-maker");
   const [officeTool, setOfficeTool] = useState<OfficeToolId>("word-editor");
@@ -145,10 +149,13 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
   const [notice, setNotice] = useState<{ text: string; kind: "info" | "success" | "error" } | null>(null);
 
   useEffect(() => {
-    const hash = window.location.hash.replace(/^#/, "");
-    const raf = window.requestAnimationFrame(() => {
+    const syncFromLocation = () => {
+      const hash = window.location.hash.replace(/^#/, "");
       if (slug === "pdf") {
-        if (hash === "pub-transfer") {
+        if (modeParam === "pub-to-pdf" || modeParam === "pdf-to-pub") {
+          setPubMode(modeParam);
+          setPdfTab("pub");
+        } else if (hash === "pub-transfer") {
           setPdfTab("pub");
         } else if (hash.startsWith("pdf-suite/")) {
           const sub = hash.slice("pdf-suite/".length);
@@ -164,9 +171,15 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
         else if (hash === "scanner") setDocsTab("scanner");
         else if (isValidOfficeToolId(hash)) setOfficeTool(hash);
       }
-    });
-    return () => window.cancelAnimationFrame(raf);
-  }, [slug]);
+    };
+
+    const raf = window.requestAnimationFrame(syncFromLocation);
+    window.addEventListener("hashchange", syncFromLocation);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener("hashchange", syncFromLocation);
+    };
+  }, [slug, modeParam]);
 
   const handleNotify = useCallback((text: string, kind: "info" | "success" | "error" = "info") => {
     setNotice({ text, kind });
@@ -277,7 +290,7 @@ export function StudioRouter({ slug }: { slug: StudioSlug }) {
           </div>
 
           {pdfTab === "pub" ? (
-            <PdfPubTransferCard />
+            <PdfPubTransferCard initialMode={pubMode} />
           ) : (
             <PdfSuiteStudio
               locale={legacyLocale}

@@ -181,17 +181,92 @@
     "pagesExtracted": "An sarrafa shafi {count} a na'urarka."
   },
   "studios": {
-    "pdf": { "title": "Situdiyon PDF & Buga", "short": "Haɗa, raba, matse, juya, sa hannu, kare da sauya PDF & PUB." },
-    "image": { "title": "Situdiyon Hoto", "short": "Sauya nau'i, matse zuwa KB, sake girma, yanke, tacewa da EXIF." },
-    "passport": { "title": "Hoton Fasfo & ID", "short": "Hotunan fasfo, biza, ɗalibai da ma'aikata da tsarin bugawa." },
-    "media": { "title": "Bidiyo & Sauti", "short": "Yanke, matse, sauya media, rikodin murya, waveform da SRT/VTT." },
-    "docs": { "title": "Takardu, Ofis & OCR", "short": "DOCX, XLSX, CSV, JSON, Markdown, sikana da OCR." },
-    "design": { "title": "Zane & Ƙirƙira", "short": "Fosta, fela, meme, collage, sitika da katuna." },
-    "qr": { "title": "QR & Barcode", "short": "URL, Wi-Fi, vCard, WhatsApp QR, ZIP, barcode da mai karantawa." },
-    "dev": { "title": "Masu Haɓakawa & Lamba", "short": "Editan harsuna 12, formatters, regex, JWT, hash da CSS." },
-    "files": { "title": "Sarrafa Fayiloli", "short": "ZIP, TAR/GZIP, sake suna, raba, hash da nemo kwafi." },
-    "text": { "title": "Rubutu & Marubuci", "short": "Ƙidaya kalma, haruffa, slug, tsara, cire kwafi, diff da PDF." },
-    "business": { "title": "Kasuwanci & Aiki", "short": "Rasit, kasafi, VAT/riba, lissafin rana da jadawalin ayyuka." },
-    "education": { "title": "Ilimi & Ɗalibai", "short": "Kalekuleto, GPA, teburin sinadarai, katunan karatu da nassoshi." }
+    "pdf": {
+      "title": "Situdiyon PDF & Buga",
+      "short": "Haɗa, raba, matse, juya, sa hannu, kare da sauya PDF & PUB."
+    },
+    "image": {
+      "title": "Situdiyon Hoto",
+      "short": "Sauya nau'i, matse zuwa KB, sake girma, yanke, tacewa da EXIF."
+    },
+    "passport": {
+      "title": "Hoton Fasfo & ID",
+      "short": "Hotunan fasfo, biza, ɗalibai da ma'aikata da tsarin bugawa."
+    },
+    "media": {
+      "title": "Bidiyo & Sauti",
+      "short": "Yanke, matse, sauya media, rikodin murya, waveform da SRT/VTT."
+    },
+    "docs": {
+      "title": "Takardu, Ofis & OCR",
+      "short": "DOCX, XLSX, CSV, JSON, Markdown, sikana da OCR."
+    },
+    "design": {
+      "title": "Zane & Ƙirƙira",
+      "short": "Fosta, fela, meme, collage, sitika da katuna."
+    },
+    "qr": {
+      "title": "QR & Barcode",
+      "short": "URL, Wi-Fi, vCard, WhatsApp QR, ZIP, barcode da mai karantawa."
+    },
+    "dev": {
+      "title": "Masu Haɓakawa & Lamba",
+      "short": "Editan harsuna 12, formatters, regex, JWT, hash da CSS."
+    },
+    "files": {
+      "title": "Sarrafa Fayiloli",
+      "short": "ZIP, TAR/GZIP, sake suna, raba, hash da nemo kwafi."
+    },
+    "text": {
+      "title": "Rubutu & Marubuci",
+      "short": "Ƙidaya kalma, haruffa, slug, tsara, cire kwafi, diff da PDF."
+    },
+    "business": {
+      "title": "Kasuwanci & Aiki",
+      "short": "Rasit, kasafi, VAT/riba, lissafin rana da jadawalin ayyuka."
+    },
+    "education": {
+      "title": "Ilimi & Ɗalibai",
+      "short": "Kalekuleto, GPA, teburin sinadarai, katunan karatu da nassoshi."
+    }
+  },
+  "quickBar": {
+    "label": "Sauya da Sauri",
+    "pubToPdf": "Fayil/PUB → PDF",
+    "pdfToPub": "PDF → Fayil/PUB",
+    "mergePdf": "Haɗa PDF",
+    "compressPdf": "Matse PDF",
+    "pubBadge": "Bayani kan .PUB",
+    "pubNote": "Fayilolin Microsoft Publisher (.pub) suna da iyakantaccen budewa a cikin burauza kawai. NagaFile tana bayar da fitar da bayanai gwargwadon iko, bugawa zuwa PDF, da kunshin buɗe — babu ɗorawa zuwa sabar.",
+    "close": "Rufe"
+  },
+  "playground": {
+    "modes": {
+      "edit": "Gyara",
+      "view": "Kallo Kawai",
+      "split": "Raba",
+      "print": "Buga / Fitarwa"
+    },
+    "tiers": {
+      "live": "Nunin Kai-tsaye (Sandbox)",
+      "syntax": "Binciken Syntax & Koyo",
+      "static": "Koyon Tsari Kawai"
+    },
+    "language": "Harshe",
+    "themeLight": "Haske",
+    "themeDark": "Duhu",
+    "format": "Tsara",
+    "runPreview": "Gudanar da Nuni",
+    "readOnlyHint": "Yanayin karatu kawai. Sauya zuwa Gyara ko Raba domin canza lambar.",
+    "phpBanner": "Yanayin burauza kawai: ba za a iya gudanar da PHP na sabar ba; ana nuna shawarwarin tsari da syntax don koyo.",
+    "feedbackTitle": "Binciken Dokoki & Shawarwarin Koyo",
+    "noIssues": "Ba a gano matsalar tsari a cikin wannan lambar ba.",
+    "download": "Sauke",
+    "reset": "Sake Saita",
+    "previewTitle": "Nunin Sandbox",
+    "consoleTitle": "Sakamakon Console",
+    "formattedTitle": "Tsarin da aka Tabbatar",
+    "syntaxHint": "Yana gudana a cikin burauza — ba a buƙatar sabar.",
+    "printError": "Ba a iya buɗe shafin bugawa ba."
   }
 }

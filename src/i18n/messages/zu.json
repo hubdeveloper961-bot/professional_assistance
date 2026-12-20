@@ -181,17 +181,92 @@
     "pagesExtracted": "Amakhasi angu-{count} acutshunguliwe."
   },
   "studios": {
-    "pdf": { "title": "Isitudiyo se-PDF & Ukushicilela", "short": "Hlanganisa, hlukanisa, nciphisa, sayina & guqula PDF/PUB." },
-    "image": { "title": "Isitudiyo Sezithombe", "short": "Guqula ifomethi, KB, shintsha usayizi, sika & EXIF." },
-    "passport": { "title": "Isithombe Sepasipoti & ID", "short": "Ipasipoti, ivisa, abafundi nezisebenzi namashidi okuphrinta." },
-    "media": { "title": "Ividiyo & Umsindo", "short": "Sika, nciphisa, rekhoda izwi, waveform & SRT/VTT." },
-    "docs": { "title": "Amadokhumenti, Ihhovisi & OCR", "short": "DOCX, XLSX, CSV, JSON, isikena & OCR." },
-    "design": { "title": "Umklamo Wokudala", "short": "Amaphosta, ama-meme, ama-collage namakhadi." },
-    "qr": { "title": "QR & Barcode", "short": "URL, Wi-Fi, vCard, WhatsApp QR, ZIP nesifundi." },
-    "dev": { "title": "Abathuthukisi & Ikhodi", "short": "Umhleli wezilimi ezi-12, regex, JWT, hash & CSS." },
-    "files": { "title": "Ukuphathwa Kwamafayela", "short": "ZIP, TAR/GZIP, qamba kabusha, hash & okufanayo." },
-    "text": { "title": "Umbhalo & Ukubhala", "short": "Isibali samagama, slug, hlunga, diff & PDF." },
-    "business": { "title": "Ibhizinisi & Ukukhiqiza", "short": "Ama-invoyisi, amarisidi, VAT/inzuzo & uhlelo." },
-    "education": { "title": "Imfundo & Umfundi", "short": "Izibalo, GPA, ithebula le-chemistry & ama-flashcard." }
+    "pdf": {
+      "title": "Isitudiyo se-PDF & Ukushicilela",
+      "short": "Hlanganisa, hlukanisa, nciphisa, sayina & guqula PDF/PUB."
+    },
+    "image": {
+      "title": "Isitudiyo Sezithombe",
+      "short": "Guqula ifomethi, KB, shintsha usayizi, sika & EXIF."
+    },
+    "passport": {
+      "title": "Isithombe Sepasipoti & ID",
+      "short": "Ipasipoti, ivisa, abafundi nezisebenzi namashidi okuphrinta."
+    },
+    "media": {
+      "title": "Ividiyo & Umsindo",
+      "short": "Sika, nciphisa, rekhoda izwi, waveform & SRT/VTT."
+    },
+    "docs": {
+      "title": "Amadokhumenti, Ihhovisi & OCR",
+      "short": "DOCX, XLSX, CSV, JSON, isikena & OCR."
+    },
+    "design": {
+      "title": "Umklamo Wokudala",
+      "short": "Amaphosta, ama-meme, ama-collage namakhadi."
+    },
+    "qr": {
+      "title": "QR & Barcode",
+      "short": "URL, Wi-Fi, vCard, WhatsApp QR, ZIP nesifundi."
+    },
+    "dev": {
+      "title": "Abathuthukisi & Ikhodi",
+      "short": "Umhleli wezilimi ezi-12, regex, JWT, hash & CSS."
+    },
+    "files": {
+      "title": "Ukuphathwa Kwamafayela",
+      "short": "ZIP, TAR/GZIP, qamba kabusha, hash & okufanayo."
+    },
+    "text": {
+      "title": "Umbhalo & Ukubhala",
+      "short": "Isibali samagama, slug, hlunga, diff & PDF."
+    },
+    "business": {
+      "title": "Ibhizinisi & Ukukhiqiza",
+      "short": "Ama-invoyisi, amarisidi, VAT/inzuzo & uhlelo."
+    },
+    "education": {
+      "title": "Imfundo & Umfundi",
+      "short": "Izibalo, GPA, ithebula le-chemistry & ama-flashcard."
+    }
+  },
+  "quickBar": {
+    "label": "Ukudlulisa Ngokushesha",
+    "pubToPdf": "Ifayela/PUB → PDF",
+    "pdfToPub": "PDF → Ifayela/PUB",
+    "mergePdf": "Hlanganisa i-PDF",
+    "compressPdf": "Cindezela i-PDF",
+    "pubBadge": "Inothi ye-.PUB",
+    "pubNote": "Amafayela e-Microsoft Publisher (.pub) anokuvulwa okulinganiselwe kusiphequluli kuphela. I-NagaFile inikeza ukukhishwa okungcono kakhulu kudivayisi yakho, ukuphrinta kube yi-PDF, nokuhanjiswa kwephakheji evulekile — akukho ukulayishwa kwiseva.",
+    "close": "Vala"
+  },
+  "playground": {
+    "modes": {
+      "edit": "Hlela",
+      "view": "Buka Kuphela",
+      "split": "Hlukanisa",
+      "print": "Phrinta / Thumela"
+    },
+    "tiers": {
+      "live": "Ukubuka Okubukhoma (Sandbox)",
+      "syntax": "Ukuhlolwa kwe-Syntax Nokufunda",
+      "static": "Ukufunda Kuphela"
+    },
+    "language": "Ulimi",
+    "themeLight": "Okukhanyayo",
+    "themeDark": "Okumnyama",
+    "format": "Hlela Isakhiwo",
+    "runPreview": "Qalisa Ukubuka",
+    "readOnlyHint": "Imodi yokufunda kuphela. Shintshela ku-Hlela noma ku-Hlukanisa ukuze uguqule ikhodi.",
+    "phpBanner": "Imodi yesiphequluli kuphela: ayikwazi ukusebenzisa i-PHP yeseva; ibonisa izeluleko zesakhiwo ne-syntax zokufunda.",
+    "feedbackTitle": "Ukuhlolwa Kwemithetho Nempendulo Yokufunda",
+    "noIssues": "Azikho izinkinga zesakhiwo ezitholakele kule khodi.",
+    "download": "Landa",
+    "reset": "Setha Kabusha",
+    "previewTitle": "Ukubuka kwe-Sandbox",
+    "consoleTitle": "Imiphumela ye-Console",
+    "formattedTitle": "Ukubuka Okuhleliwe Okuqinisekisiwe",
+    "syntaxHint": "Kusebenza endaweni yakho ngaphandle kweseva.",
+    "printError": "Ayikwazanga ukuvula ukubuka kokuphrinta."
   }
 }

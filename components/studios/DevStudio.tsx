@@ -1,106 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { EditorState, Compartment } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { defaultHighlightStyle, syntaxHighlighting, StreamLanguage } from "@codemirror/language";
-import { html } from "@codemirror/lang-html";
-import { css } from "@codemirror/lang-css";
-import { javascript } from "@codemirror/lang-javascript";
-import { json } from "@codemirror/lang-json";
-import { xml } from "@codemirror/lang-xml";
-import { sql } from "@codemirror/lang-sql";
-import { python } from "@codemirror/lang-python";
-import { markdown } from "@codemirror/lang-markdown";
-import { yaml as yamlLang } from "@codemirror/lang-yaml";
-import { php } from "@codemirror/lang-php";
-import { shell } from "@codemirror/legacy-modes/mode/shell";
-import { oneDark } from "@codemirror/theme-one-dark";
+import { useEffect, useMemo, useState } from "react";
 import YAML from "yaml";
 import SparkMD5 from "spark-md5";
-import { Check, Copy, Download, Play, RefreshCw } from "lucide-react";
-import { useAppState } from "@/components/AppStateProvider";
+import { Check, Copy } from "lucide-react";
+import { CodePlayground } from "@/components/CodePlayground";
 
 type DevTab = "editor" | "formatters" | "encoders" | "security" | "css" | "utils";
-type CodeLang =
-  | "html"
-  | "css"
-  | "javascript"
-  | "typescript"
-  | "json"
-  | "xml"
-  | "sql"
-  | "python"
-  | "markdown"
-  | "yaml"
-  | "php"
-  | "bash";
-
-const LANG_META: Array<{ id: CodeLang; label: string; ext: string; starter: string }> = [
-  {
-    id: "html",
-    label: "HTML",
-    ext: "html",
-    starter: `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <style>
-    body { font-family: system-ui, sans-serif; padding: 24px; background: #f8fafc; color: #0f172a; }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; max-width: 420px; }
-    button { background: #0f172a; color: #fff; border: 0; padding: 8px 16px; border-radius: 8px; cursor: pointer; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h2>Hello from NagaFile</h2>
-    <p>Edit this HTML and see live updates right here.</p>
-    <button onclick="document.getElementById('out').textContent = 'Clicked at ' + new Date().toLocaleTimeString()">Test Click</button>
-    <p id="out"></p>
-  </div>
-</body>
-</html>`,
-  },
-  { id: "css", label: "CSS", ext: "css", starter: `.panel {\n  display: grid;\n  gap: 1rem;\n  padding: 1.5rem;\n  border-radius: 14px;\n  background: #ffffff;\n  border: 1px solid rgba(9, 9, 11, 0.08);\n}` },
-  { id: "javascript", label: "JavaScript", ext: "js", starter: `function formatCurrency(amount, currency = "USD") {\n  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount);\n}\n\nconsole.log(formatCurrency(1250.5));` },
-  { id: "typescript", label: "TypeScript", ext: "ts", starter: `export interface InvoiceItem {\n  label: string;\n  qty: number;\n  unitPrice: number;\n}\n\nexport const calcTotal = (items: InvoiceItem[]): number =>\n  items.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);` },
-  { id: "json", label: "JSON", ext: "json", starter: `{\n  "app": "NagaFile",\n  "free": true,\n  "clientSide": true,\n  "studios": 12\n}` },
-  { id: "xml", label: "XML", ext: "xml", starter: `<?xml version="1.0" encoding="UTF-8"?>\n<toolkit name="NagaFile">\n  <studio id="dev">Developer Tools</studio>\n  <studio id="pdf">PDF Studio</studio>\n</toolkit>` },
-  { id: "sql", label: "SQL", ext: "sql", starter: `SELECT customer_name, COUNT(*) AS orders, SUM(total_amount) AS revenue\nFROM orders\nWHERE status = 'paid'\nGROUP BY customer_name\nORDER BY revenue DESC\nLIMIT 10;` },
-  { id: "python", label: "Python", ext: "py", starter: `def fibonacci(n: int) -> list[int]:\n    seq = [0, 1]\n    while len(seq) < n:\n        seq.append(seq[-1] + seq[-2])\n    return seq[:n]\n\nprint(fibonacci(10))` },
-  { id: "markdown", label: "Markdown", ext: "md", starter: `# NagaFile Notes\n\nWrite **clean** documentation offline.\n\n- Zero uploads\n- Zero accounts\n- 100% free` },
-  { id: "yaml", label: "YAML", ext: "yaml", starter: `name: nagafile\nversion: 2.0\nprivacy:\n  uploads: false\n  tracking: false\n  offlineReady: true` },
-  { id: "php", label: "PHP", ext: "php", starter: `<?php\nfunction greet(string $name): string {\n    return "Hello, " . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . "!";\n}\n\necho greet("NagaFile");\n` },
-  { id: "bash", label: "Bash / Shell", ext: "sh", starter: `#!/usr/bin/env bash\nset -euo pipefail\n\necho "Listing project files:"\nls -lh\n` },
-];
-
-function langExtension(lang: CodeLang) {
-  switch (lang) {
-    case "html": return html();
-    case "css": return css();
-    case "javascript": return javascript();
-    case "typescript": return javascript({ typescript: true });
-    case "json": return json();
-    case "xml": return xml();
-    case "sql": return sql();
-    case "python": return python();
-    case "markdown": return markdown();
-    case "yaml": return yamlLang();
-    case "php": return php();
-    case "bash": return StreamLanguage.define(shell);
-  }
-}
-
-function downloadTextFile(content: string, filename: string, mime = "text/plain;charset=utf-8") {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function CopyBtn({ value, label = "Copy" }: { value: string; label?: string }) {
   const [copied, setCopied] = useState(false);
@@ -125,91 +31,7 @@ function CopyBtn({ value, label = "Copy" }: { value: string; label?: string }) {
   );
 }
 
-function CodeMirrorPane({
-  value,
-  language,
-  darkTheme,
-  onChange,
-}: {
-  value: string;
-  language: CodeLang;
-  darkTheme: boolean;
-  onChange: (next: string) => void;
-}) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const viewRef = useRef<EditorView | null>(null);
-  const langCompRef = useRef(new Compartment());
-  const themeCompRef = useRef(new Compartment());
-  const onChangeRef = useRef(onChange);
 
-  useEffect(() => {
-    onChangeRef.current = onChange;
-  }, [onChange]);
-
-  useEffect(() => {
-    if (!hostRef.current) return;
-    const state = EditorState.create({
-      doc: value,
-      extensions: [
-        lineNumbers(),
-        highlightActiveLine(),
-        highlightActiveLineGutter(),
-        history(),
-        keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-        syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
-        EditorView.lineWrapping,
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
-            onChangeRef.current(update.state.doc.toString());
-          }
-        }),
-        langCompRef.current.of(langExtension(language)),
-        themeCompRef.current.of(darkTheme ? oneDark : []),
-        EditorView.theme({
-          "&": { height: "380px", fontSize: "13px", fontFamily: "var(--font-mono)" },
-          ".cm-scroller": { overflow: "auto" },
-        }),
-      ],
-    });
-    const view = new EditorView({ state, parent: hostRef.current });
-    viewRef.current = view;
-    return () => {
-      view.destroy();
-      viewRef.current = null;
-    };
-    // Only create editor once on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    viewRef.current?.dispatch({
-      effects: langCompRef.current.reconfigure(langExtension(language)),
-    });
-  }, [language]);
-
-  useEffect(() => {
-    viewRef.current?.dispatch({
-      effects: themeCompRef.current.reconfigure(darkTheme ? oneDark : []),
-    });
-  }, [darkTheme]);
-
-  useEffect(() => {
-    const view = viewRef.current;
-    if (!view) return;
-    const current = view.state.doc.toString();
-    if (current !== value) {
-      view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
-    }
-  }, [value]);
-
-  return (
-    <div
-      ref={hostRef}
-      dir="ltr"
-      className="overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--surface)]"
-    />
-  );
-}
 
 function hexToRgb(hex: string) {
   const clean = hex.replace("#", "");
@@ -264,14 +86,7 @@ function computeLineDiff(a: string, b: string) {
 }
 
 export function DevStudio() {
-  const { isDark } = useAppState();
   const [tab, setTab] = useState<DevTab>("editor");
-
-  // Editor state
-  const [lang, setLang] = useState<CodeLang>("html");
-  const [code, setCode] = useState<string>(LANG_META[0].starter);
-  const [editorDark, setEditorDark] = useState<boolean>(true);
-  const [previewSrcDoc, setPreviewSrcDoc] = useState<string>(LANG_META[0].starter);
 
   // Sync hash on load
   useEffect(() => {
@@ -281,11 +96,6 @@ export function DevStudio() {
       return () => window.cancelAnimationFrame(raf);
     }
   }, []);
-
-  useEffect(() => {
-    const raf = window.requestAnimationFrame(() => setEditorDark(isDark));
-    return () => window.cancelAnimationFrame(raf);
-  }, [isDark]);
 
   // Formatters state
   const [fmtInput, setFmtInput] = useState(`{"name":"NagaFile","free":true,"studios":[1,2,3]}`);
@@ -321,30 +131,7 @@ export function DevStudio() {
   const [diffA, setDiffA] = useState("const mode = 'local';\nconst uploads = false;\nconst cost = 0;");
   const [diffB, setDiffB] = useState("const mode = 'client-side';\nconst uploads = false;\nconst cost = 0;\nconst free = true;");
 
-  const activeLangMeta = useMemo(() => LANG_META.find((l) => l.id === lang)!, [lang]);
 
-  const handleLangChange = (next: CodeLang) => {
-    setLang(next);
-    const meta = LANG_META.find((l) => l.id === next)!;
-    setCode(meta.starter);
-    if (next === "html") setPreviewSrcDoc(meta.starter);
-  };
-
-  const handleFormatCode = () => {
-    if (lang === "json") {
-      try {
-        setCode(JSON.stringify(JSON.parse(code), null, 2));
-      } catch {
-        // leave unchanged
-      }
-    } else if (lang === "yaml") {
-      try {
-        setCode(YAML.stringify(YAML.parse(code)));
-      } catch {
-        // leave unchanged
-      }
-    }
-  };
 
   // Formatter handlers
   const runFormat = (mode: "json-pretty" | "json-min" | "json-to-yaml" | "yaml-to-json" | "xml-pretty" | "css-min" | "js-min" | "sql-upper") => {
@@ -462,7 +249,7 @@ export function DevStudio() {
   const diffRows = useMemo(() => computeLineDiff(diffA, diffB), [diffA, diffB]);
 
   const tabs: Array<{ id: DevTab; label: string }> = [
-    { id: "editor", label: "Code Editor (12)" },
+    { id: "editor", label: "Code Editor (13)" },
     { id: "formatters", label: "Format & YAML" },
     { id: "encoders", label: "Encoders" },
     { id: "security", label: "UUID & Hash" },
@@ -490,94 +277,8 @@ export function DevStudio() {
         ))}
       </div>
 
-      {/* 1. 12-Language Code Editor */}
-      {tab === "editor" && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="text-xs font-medium text-[var(--ink-secondary)]" htmlFor="code-lang">
-                Language:
-              </label>
-              <select
-                id="code-lang"
-                value={lang}
-                onChange={(e) => handleLangChange(e.target.value as CodeLang)}
-                className="h-9 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)]"
-              >
-                {LANG_META.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => setEditorDark((v) => !v)}
-                className="min-h-9 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
-              >
-                Theme: {editorDark ? "Dark" : "Light"}
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(lang === "json" || lang === "yaml") && (
-                <button
-                  type="button"
-                  onClick={handleFormatCode}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
-                >
-                  Format
-                </button>
-              )}
-              {lang === "html" && (
-                <button
-                  type="button"
-                  onClick={() => setPreviewSrcDoc(code)}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 text-xs font-semibold text-[var(--canvas)]"
-                >
-                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                  Run Preview
-                </button>
-              )}
-              <CopyBtn value={code} />
-              <button
-                type="button"
-                onClick={() => downloadTextFile(code, `snippet.${activeLangMeta.ext}`)}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                Download
-              </button>
-              <button
-                type="button"
-                onClick={() => setCode(activeLangMeta.starter)}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Reset
-              </button>
-            </div>
-          </div>
-
-          <div className={`grid gap-4 ${lang === "html" ? "lg:grid-cols-2" : "grid-cols-1"}`}>
-            <CodeMirrorPane value={code} language={lang} darkTheme={editorDark} onChange={setCode} />
-            {lang === "html" && (
-              <div className="overflow-hidden rounded-xl border border-[var(--border-strong)] bg-white">
-                <div className="flex items-center justify-between border-b border-black/10 bg-zinc-100 px-3 py-1.5 text-[11px] font-medium text-zinc-600">
-                  <span>Live Sandboxed Preview</span>
-                  <span>sandbox=&quot;allow-scripts&quot;</span>
-                </div>
-                <iframe
-                  title="Live HTML preview"
-                  sandbox="allow-scripts"
-                  srcDoc={previewSrcDoc}
-                  className="h-[346px] w-full border-0 bg-white"
-                />
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      {/* 1. Multi-Language Code Playground (Edit / View-Only / Split / Print) */}
+      {tab === "editor" && <CodePlayground />}
 
       {/* 2. Formatters & Converters */}
       {tab === "formatters" && (

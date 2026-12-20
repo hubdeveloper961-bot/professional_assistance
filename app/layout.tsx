@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, DM_Sans, JetBrains_Mono } from "next/font/google";
 import { AppStateProvider } from "@/components/AppStateProvider";
 import { SiteHeader } from "@/components/SiteHeader";
+import { PubPdfQuickBar } from "@/components/PubPdfQuickBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { OfflineIndicator } from "@/components/PWAInstallButton";
 import { DraftGridBackdrop } from "@/components/DraftGridBackdrop";
@@ -136,19 +137,44 @@ const themeAndDirInitScript = `
 
 const jsonLd = {
   "@context": "https://schema.org",
-  "@type": "WebApplication",
-  name: "NagaFile",
-  url: SITE_URL,
-  applicationCategory: "UtilitiesApplication",
-  operatingSystem: "All",
-  browserRequirements: "Requires JavaScript",
-  description: DEFAULT_DESCRIPTION,
-  image: `${SITE_URL}/brand/og-image.png`,
-  offers: {
-    "@type": "Offer",
-    price: "0",
-    priceCurrency: "USD",
-  },
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: "NagaFile",
+      url: SITE_URL,
+      description: DEFAULT_DESCRIPTION,
+      inLanguage: ["en", "sw", "ha", "yo", "am", "zu", "fr", "ar", "es", "pt"],
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${SITE_URL}/all-tools?q={search_term_string}`,
+        "query-input": "required name=search_term_string",
+      },
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${SITE_URL}/#app`,
+      name: "NagaFile",
+      url: SITE_URL,
+      applicationCategory: "UtilitiesApplication",
+      operatingSystem: "Any",
+      browserRequirements: "Requires JavaScript",
+      description: DEFAULT_DESCRIPTION,
+      image: `${SITE_URL}/brand/og-image.png`,
+      isAccessibleForFree: true,
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+      },
+      publisher: {
+        "@type": "Person",
+        name: "Nickson H. Saidi",
+        email: "mailto:hubdeveloper961@gmail.com",
+        url: "https://www.linkedin.com/in/nickson-hamisi-1719a0441",
+      },
+    },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -169,6 +195,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <DraftGridBackdrop />
         <AppStateProvider>
           <SiteHeader />
+          <PubPdfQuickBar />
           <main className="flex-1 min-w-0">{children}</main>
           <SiteFooter />
           <OfflineIndicator />

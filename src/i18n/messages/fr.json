@@ -181,17 +181,92 @@
     "pagesExtracted": "{count} page(s) traitée(s) localement."
   },
   "studios": {
-    "pdf": { "title": "Studio PDF & Publication", "short": "Fusionner, diviser, compresser, signer, protéger & convertir PDF/PUB." },
-    "image": { "title": "Studio Image", "short": "Convertir formats, compresser par Ko, redimensionner, filtres & EXIF." },
-    "passport": { "title": "Photo Passeport & ID", "short": "Passeport, visa, étudiant & employé avec planches d'impression." },
-    "media": { "title": "Vidéo & Audio", "short": "Couper, compresser, convertir, dictaphone, waveform & SRT/VTT." },
-    "docs": { "title": "Docs, Bureau & OCR", "short": "DOCX, XLSX, CSV, JSON, Markdown, scanner & OCR." },
-    "design": { "title": "Création Graphique", "short": "Affiches, flyers, mèmes, collages, stickers & cartes." },
-    "qr": { "title": "QR & Codes-barres", "short": "URL, Wi-Fi, vCard, WhatsApp QR, ZIP en lot & lecteur." },
-    "dev": { "title": "Développeur & Code", "short": "Éditeur 12 langages, formateurs, regex, JWT, hash & CSS." },
-    "files": { "title": "Gestion de Fichiers", "short": "ZIP, TAR/GZIP, renommage en lot, hash & doublons." },
-    "text": { "title": "Texte & Rédaction", "short": "Compteurs, casse, slug, tri, dédoublonnage, diff & PDF." },
-    "business": { "title": "Business & Productivité", "short": "Factures, reçus, devis, TVA/marge, dates & agenda." },
-    "education": { "title": "Éducation & Étudiant", "short": "Maths scientifiques, GPA, tableau périodique & citations." }
+    "pdf": {
+      "title": "Studio PDF & Publication",
+      "short": "Fusionner, diviser, compresser, signer, protéger & convertir PDF/PUB."
+    },
+    "image": {
+      "title": "Studio Image",
+      "short": "Convertir formats, compresser par Ko, redimensionner, filtres & EXIF."
+    },
+    "passport": {
+      "title": "Photo Passeport & ID",
+      "short": "Passeport, visa, étudiant & employé avec planches d'impression."
+    },
+    "media": {
+      "title": "Vidéo & Audio",
+      "short": "Couper, compresser, convertir, dictaphone, waveform & SRT/VTT."
+    },
+    "docs": {
+      "title": "Docs, Bureau & OCR",
+      "short": "DOCX, XLSX, CSV, JSON, Markdown, scanner & OCR."
+    },
+    "design": {
+      "title": "Création Graphique",
+      "short": "Affiches, flyers, mèmes, collages, stickers & cartes."
+    },
+    "qr": {
+      "title": "QR & Codes-barres",
+      "short": "URL, Wi-Fi, vCard, WhatsApp QR, ZIP en lot & lecteur."
+    },
+    "dev": {
+      "title": "Développeur & Code",
+      "short": "Éditeur 12 langages, formateurs, regex, JWT, hash & CSS."
+    },
+    "files": {
+      "title": "Gestion de Fichiers",
+      "short": "ZIP, TAR/GZIP, renommage en lot, hash & doublons."
+    },
+    "text": {
+      "title": "Texte & Rédaction",
+      "short": "Compteurs, casse, slug, tri, dédoublonnage, diff & PDF."
+    },
+    "business": {
+      "title": "Business & Productivité",
+      "short": "Factures, reçus, devis, TVA/marge, dates & agenda."
+    },
+    "education": {
+      "title": "Éducation & Étudiant",
+      "short": "Maths scientifiques, GPA, tableau périodique & citations."
+    }
+  },
+  "quickBar": {
+    "label": "Transfert Rapide",
+    "pubToPdf": "Fichier/PUB → PDF",
+    "pdfToPub": "PDF → Fichier/PUB",
+    "mergePdf": "Fusionner PDF",
+    "compressPdf": "Compresser PDF",
+    "pubBadge": "Info .PUB",
+    "pubNote": "Le format propriétaire Microsoft Publisher (.pub) a un décodage limité dans le navigateur. NagaFile fournit une extraction locale au mieux, un export impression vers PDF et un paquet ouvert PDF — sans envoi sur serveur.",
+    "close": "Fermer"
+  },
+  "playground": {
+    "modes": {
+      "edit": "Éditer",
+      "view": "Lecture seule",
+      "split": "Partagé",
+      "print": "Imprimer / Exporter"
+    },
+    "tiers": {
+      "live": "Rendu en direct (Sandbox)",
+      "syntax": "Vérification syntaxique",
+      "static": "Apprentissage statique"
+    },
+    "language": "Langage",
+    "themeLight": "Clair",
+    "themeDark": "Sombre",
+    "format": "Formater",
+    "runPreview": "Exécuter l’aperçu",
+    "readOnlyHint": "Mode lecture seule. Passez en Éditer ou Partagé pour modifier le code.",
+    "phpBanner": "Mode navigateur uniquement : impossible d’exécuter PHP côté serveur ; affichage des conseils de structure et syntaxe.",
+    "feedbackTitle": "Analyse de règles & conseils",
+    "noIssues": "Aucun problème structurel détecté dans cet extrait.",
+    "download": "Télécharger",
+    "reset": "Réinitialiser",
+    "previewTitle": "Aperçu en bac à sable",
+    "consoleTitle": "Sortie console sandboxée",
+    "formattedTitle": "Vue formatée et validée",
+    "syntaxHint": "Analyse locale dans le navigateur — aucun serveur requis.",
+    "printError": "Impossible d’ouvrir l’aperçu avant impression."
   }
 }

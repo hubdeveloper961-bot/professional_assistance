@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import JSZip from "jszip";
 import { jsPDF } from "jspdf";
 import { ArrowRightLeft, Download, FileUp, Info } from "lucide-react";
 import { useAppState } from "@/components/AppStateProvider";
 
-type TransferMode = "pdf-to-pub" | "pub-to-pdf";
+export type TransferMode = "pdf-to-pub" | "pub-to-pdf";
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -80,12 +80,26 @@ function extractReadableStringsFromBinary(bytes: Uint8Array): string[] {
   return cleaned;
 }
 
-export function PdfPubTransferCard() {
+export function PdfPubTransferCard({
+  initialMode = "pdf-to-pub",
+}: {
+  initialMode?: TransferMode;
+}) {
   const { t, translate, runScanTask } = useAppState();
-  const [mode, setMode] = useState<TransferMode>("pdf-to-pub");
+  const [mode, setMode] = useState<TransferMode>(initialMode);
   const [file, setFile] = useState<File | null>(null);
   const [summary, setSummary] = useState<string>("");
   const [lastBlob, setLastBlob] = useState<{ blob: Blob; name: string } | null>(null);
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      setMode(initialMode);
+      setFile(null);
+      setSummary("");
+      setLastBlob(null);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [initialMode]);
 
   const handleConvert = async () => {
     if (!file) return;

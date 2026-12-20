@@ -229,5 +229,44 @@
       "title": "Education & Student",
       "short": "Scientific & fraction math, GPA, periodic table, flashcards & citations."
     }
+  },
+  "quickBar": {
+    "label": "Quick Transfer",
+    "pubToPdf": "File/PUB → PDF",
+    "pdfToPub": "PDF → File/PUB",
+    "mergePdf": "Merge PDF",
+    "compressPdf": "Compress PDF",
+    "pubBadge": ".PUB compatibility",
+    "pubNote": "Proprietary Microsoft Publisher (.pub) files have limited browser-only decoding. NagaFile offers best-effort client extraction, print-to-PDF export, and open-package PDF-to-image/doc handoff — zero server uploads.",
+    "close": "Close"
+  },
+  "playground": {
+    "modes": {
+      "edit": "Edit",
+      "view": "View-Only",
+      "split": "Split",
+      "print": "Print / Export"
+    },
+    "tiers": {
+      "live": "Live Sandboxed Render",
+      "syntax": "Learning & Syntax Check",
+      "static": "Static Learning Only"
+    },
+    "language": "Language",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "format": "Format",
+    "runPreview": "Run Preview",
+    "readOnlyHint": "Read-only inspection view. Switch to Edit or Split to modify the snippet.",
+    "phpBanner": "Browser-only mode: cannot execute server PHP; showing structural/syntax hints for learning.",
+    "feedbackTitle": "Rule Check & Learning Feedback",
+    "noIssues": "No structural issues detected in this snippet.",
+    "download": "Download",
+    "reset": "Reset",
+    "previewTitle": "Sandboxed Preview",
+    "consoleTitle": "Sandboxed Console Output",
+    "formattedTitle": "Validated Formatted View",
+    "syntaxHint": "Runs locally with client-side syntax rules — no server runtime needed.",
+    "printError": "Could not open print preview in this browser."
   }
 }

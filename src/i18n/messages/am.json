@@ -181,17 +181,92 @@
     "pagesExtracted": "{count} ገጾች ተሰርተዋል።"
   },
   "studios": {
-    "pdf": { "title": "PDF እና ህትመት ስቱዲዮ", "short": "PDF እና .pub ያጣምሩ፣ ይክፈሉ፣ ያሳንሱ፣ ይፈርሙ እና ይቀይሩ።" },
-    "image": { "title": "የምስል ስቱዲዮ", "short": "ቅርጸት ይቀይሩ፣ በKB ያሳንሱ፣ ይቁረጡ እና EXIF ያጽዱ።" },
-    "passport": { "title": "ፓስፖርት እና መታወቂያ ፎቶ", "short": "ፓስፖርት፣ ቪዛ እና የተማሪ ፎቶዎች ከህትመት ገጽ ጋር።" },
-    "media": { "title": "ቪዲዮ እና ድምጽ", "short": "ይቁረጡ፣ ያሳንሱ፣ ድምጽ ይቅረጹ እና SRT/VTT ይቀይሩ።" },
-    "docs": { "title": "ሰነድ፣ ቢሮ እና OCR", "short": "DOCX፣ XLSX፣ CSV፣ JSON፣ ስካነር እና OCR።" },
-    "design": { "title": "የፈጠራ ንድፍ", "short": "ፖስተሮች፣ ሚሞች፣ ኮላጆች እና ካርዶች።" },
-    "qr": { "title": "QR እና Barcode", "short": "URL፣ Wi-Fi፣ vCard፣ WhatsApp QR፣ ZIP እና አንባቢ።" },
-    "dev": { "title": "ገንቢ እና ኮድ", "short": "የ12 ቋንቋ ኮድ አርታኢ፣ regex፣ JWT፣ hash እና CSS።" },
-    "files": { "title": "የፋይል አስተዳደር", "short": "ZIP፣ TAR/GZIP፣ ስም ቀይር፣ hash እና ተመሳሳይ ፈላጊ።" },
-    "text": { "title": "ጽሑፍ እና ጽሕፈት", "short": "ቃል ቆጣሪ፣ slug፣ ደርድር፣ diff እና PDF።" },
-    "business": { "title": "ንግድ እና ምርታማነት", "short": "ደረሰኝ፣ VAT/ትርፍ፣ ቀን ቆጣሪ እና እቅድ።" },
-    "education": { "title": "ትምህርት እና ተማሪ", "short": "ካልኩሌተር፣ GPA፣ ፔሪዮዲክ ቴብል እና ፍላሽካርድ።" }
+    "pdf": {
+      "title": "PDF እና ህትመት ስቱዲዮ",
+      "short": "PDF እና .pub ያጣምሩ፣ ይክፈሉ፣ ያሳንሱ፣ ይፈርሙ እና ይቀይሩ።"
+    },
+    "image": {
+      "title": "የምስል ስቱዲዮ",
+      "short": "ቅርጸት ይቀይሩ፣ በKB ያሳንሱ፣ ይቁረጡ እና EXIF ያጽዱ።"
+    },
+    "passport": {
+      "title": "ፓስፖርት እና መታወቂያ ፎቶ",
+      "short": "ፓስፖርት፣ ቪዛ እና የተማሪ ፎቶዎች ከህትመት ገጽ ጋር።"
+    },
+    "media": {
+      "title": "ቪዲዮ እና ድምጽ",
+      "short": "ይቁረጡ፣ ያሳንሱ፣ ድምጽ ይቅረጹ እና SRT/VTT ይቀይሩ።"
+    },
+    "docs": {
+      "title": "ሰነድ፣ ቢሮ እና OCR",
+      "short": "DOCX፣ XLSX፣ CSV፣ JSON፣ ስካነር እና OCR።"
+    },
+    "design": {
+      "title": "የፈጠራ ንድፍ",
+      "short": "ፖስተሮች፣ ሚሞች፣ ኮላጆች እና ካርዶች።"
+    },
+    "qr": {
+      "title": "QR እና Barcode",
+      "short": "URL፣ Wi-Fi፣ vCard፣ WhatsApp QR፣ ZIP እና አንባቢ።"
+    },
+    "dev": {
+      "title": "ገንቢ እና ኮድ",
+      "short": "የ12 ቋንቋ ኮድ አርታኢ፣ regex፣ JWT፣ hash እና CSS።"
+    },
+    "files": {
+      "title": "የፋይል አስተዳደር",
+      "short": "ZIP፣ TAR/GZIP፣ ስም ቀይር፣ hash እና ተመሳሳይ ፈላጊ።"
+    },
+    "text": {
+      "title": "ጽሑፍ እና ጽሕፈት",
+      "short": "ቃል ቆጣሪ፣ slug፣ ደርድር፣ diff እና PDF።"
+    },
+    "business": {
+      "title": "ንግድ እና ምርታማነት",
+      "short": "ደረሰኝ፣ VAT/ትርፍ፣ ቀን ቆጣሪ እና እቅድ።"
+    },
+    "education": {
+      "title": "ትምህርት እና ተማሪ",
+      "short": "ካልኩሌተር፣ GPA፣ ፔሪዮዲክ ቴብል እና ፍላሽካርድ።"
+    }
+  },
+  "quickBar": {
+    "label": "ፈጣን ልውውጥ",
+    "pubToPdf": "ፋይል/PUB → PDF",
+    "pdfToPub": "PDF → ፋይል/PUB",
+    "mergePdf": "PDF አዋህድ",
+    "compressPdf": "PDF ጭመቅ",
+    "pubBadge": "የ .PUB ማስታወሻ",
+    "pubNote": "የ Microsoft Publisher (.pub) ፋይሎች በአሳሽ ብቻ ውስን የሆነ ድጋፍ አላቸው። NagaFile በመሳሪያዎ ላይ የሚችለውን መጠን ማውጣት፣ ወደ PDF ማተም እና ክፍት ጥቅል ማስተላለፍን ያቀርባል — ወደ ሰርቨር ሳይሰቀል።",
+    "close": "ዝጋ"
+  },
+  "playground": {
+    "modes": {
+      "edit": "አርትዕ",
+      "view": "እይታ ብቻ",
+      "split": "ክፈል",
+      "print": "አትም / ላክ"
+    },
+    "tiers": {
+      "live": "ቀጥታ ማሳያ (Sandbox)",
+      "syntax": "የSyntax ምርመራ እና ትምህርት",
+      "static": "ትምህርት ብቻ"
+    },
+    "language": "ቋንቋ",
+    "themeLight": "ብርሃን",
+    "themeDark": "ጨለማ",
+    "format": "አስተካክል",
+    "runPreview": "ቅድመ እይታ",
+    "readOnlyHint": "የማንበብ ብቻ ሁኔታ። ለማስተካከል ወደ አርትዕ ወይም ክፈል ይቀይሩ።",
+    "phpBanner": "የአሳሽ ብቻ ሁኔታ: የሰርቨር PHPን ማስኬድ አይቻልም፤ ለትምህርት የመዋቅር እና syntax ምክሮችን ያሳያል።",
+    "feedbackTitle": "የህግ ምርመራ እና የትምህርት አስተያየት",
+    "noIssues": "በዚህ ኮድ ውስጥ የመዋቅር ችግር አልተገኘም።",
+    "download": "አውርድ",
+    "reset": "ዳግም አስጀምር",
+    "previewTitle": "Sandbox ቅድመ እይታ",
+    "consoleTitle": "የConsole ውጤት",
+    "formattedTitle": "የተረጋገጠ እና የተደራጀ እይታ",
+    "syntaxHint": "በአሳሽ ውስጥ ያለ ሰርቨር ይሰራል።",
+    "printError": "የህትመት ቅድመ እይታ መክፈት አልተቻለም።"
   }
 }

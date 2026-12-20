@@ -181,17 +181,92 @@
     "pagesExtracted": "A ṣiṣẹ́ lórí ojú-ìwé {count}."
   },
   "studios": {
-    "pdf": { "title": "Sítúdíò PDF & Ìtẹ̀jáde", "short": "Darapọ̀, pín, dín kù, yí, fọwọ́ sí & yí PDF/PUB padà." },
-    "image": { "title": "Sítúdíò Àwòrán", "short": "Yí fọ́ọ́mààtì padà, KB, gé, àlẹ̀mọ́ & EXIF." },
-    "passport": { "title": "Àwòrán Pásípọ́ọ̀tì & ID", "short": "Pásípọ́ọ̀tì, fíísà, akẹ́kọ̀ọ́ & òṣìṣẹ́ pẹ̀lú ìwé títẹ̀." },
-    "media": { "title": "Fídíò & Ohùn", "short": "Gé, dín kù, gbohùn, waveform & SRT/VTT." },
-    "docs": { "title": "Ìwé, Ọ́fíìsì & OCR", "short": "DOCX, XLSX, CSV, JSON, Markdown, sikana & OCR." },
-    "design": { "title": "Àpẹrẹ Àtinúdá", "short": "Pósítà, meme, collage, sítíkà & káàdì." },
-    "qr": { "title": "QR & Barcode", "short": "URL, Wi-Fi, vCard, WhatsApp QR, ZIP & olùka." },
-    "dev": { "title": "Olùṣẹ̀dá & Kóòdù", "short": "Olóòtú èdè 12, regex, JWT, hash & CSS." },
-    "files": { "title": "Ìṣàkóso Fáìlì", "short": "ZIP, TAR/GZIP, tún orúkọ sọ, hash & ẹ̀dà." },
-    "text": { "title": "Ọ̀rọ̀ & Kíkọ", "short": "Òǹkà ọ̀rọ̀, slug, tò, yọ ẹ̀dà, diff & PDF." },
-    "business": { "title": "Iṣòwò & Ìṣiṣẹ́", "short": "Ìwé owó, rìsíìtì, VAT/èrè, déètì & àtòjọ." },
-    "education": { "title": "Ẹ̀kọ́ & Akẹ́kọ̀ọ́", "short": "Ìṣirò, GPA, tábìlì kẹ́míkà, káàdì & ìtọ́kasí." }
+    "pdf": {
+      "title": "Sítúdíò PDF & Ìtẹ̀jáde",
+      "short": "Darapọ̀, pín, dín kù, yí, fọwọ́ sí & yí PDF/PUB padà."
+    },
+    "image": {
+      "title": "Sítúdíò Àwòrán",
+      "short": "Yí fọ́ọ́mààtì padà, KB, gé, àlẹ̀mọ́ & EXIF."
+    },
+    "passport": {
+      "title": "Àwòrán Pásípọ́ọ̀tì & ID",
+      "short": "Pásípọ́ọ̀tì, fíísà, akẹ́kọ̀ọ́ & òṣìṣẹ́ pẹ̀lú ìwé títẹ̀."
+    },
+    "media": {
+      "title": "Fídíò & Ohùn",
+      "short": "Gé, dín kù, gbohùn, waveform & SRT/VTT."
+    },
+    "docs": {
+      "title": "Ìwé, Ọ́fíìsì & OCR",
+      "short": "DOCX, XLSX, CSV, JSON, Markdown, sikana & OCR."
+    },
+    "design": {
+      "title": "Àpẹrẹ Àtinúdá",
+      "short": "Pósítà, meme, collage, sítíkà & káàdì."
+    },
+    "qr": {
+      "title": "QR & Barcode",
+      "short": "URL, Wi-Fi, vCard, WhatsApp QR, ZIP & olùka."
+    },
+    "dev": {
+      "title": "Olùṣẹ̀dá & Kóòdù",
+      "short": "Olóòtú èdè 12, regex, JWT, hash & CSS."
+    },
+    "files": {
+      "title": "Ìṣàkóso Fáìlì",
+      "short": "ZIP, TAR/GZIP, tún orúkọ sọ, hash & ẹ̀dà."
+    },
+    "text": {
+      "title": "Ọ̀rọ̀ & Kíkọ",
+      "short": "Òǹkà ọ̀rọ̀, slug, tò, yọ ẹ̀dà, diff & PDF."
+    },
+    "business": {
+      "title": "Iṣòwò & Ìṣiṣẹ́",
+      "short": "Ìwé owó, rìsíìtì, VAT/èrè, déètì & àtòjọ."
+    },
+    "education": {
+      "title": "Ẹ̀kọ́ & Akẹ́kọ̀ọ́",
+      "short": "Ìṣirò, GPA, tábìlì kẹ́míkà, káàdì & ìtọ́kasí."
+    }
+  },
+  "quickBar": {
+    "label": "Ìyípada Kíákíá",
+    "pubToPdf": "Fáìlì/PUB → PDF",
+    "pdfToPub": "PDF → Fáìlì/PUB",
+    "mergePdf": "Darapọ̀ PDF",
+    "compressPdf": "Fún PDF",
+    "pubBadge": "Àkíyèsí .PUB",
+    "pubNote": "Àwọn fáìlì Microsoft Publisher (.pub) ní ìpínyà ààlà nínú aṣàwákiri nìkan. NagaFile ń pèsè ìyọkúrò tó dára jù lọ lórí ẹ̀rọ rẹ, títẹ̀ sí PDF, àti ìfúnni síṣí — láì gbé e sórí sáfà.",
+    "close": "Tì"
+  },
+  "playground": {
+    "modes": {
+      "edit": "Ṣàtúnṣe",
+      "view": "Wò Nìkan",
+      "split": "Pín Méjì",
+      "print": "Tẹ̀ / Òkèèré"
+    },
+    "tiers": {
+      "live": "Ìfihàn Lásìkò (Sandbox)",
+      "syntax": "Àyẹ̀wò Syntax & Ẹ̀kọ́",
+      "static": "Ìkẹ́kọ̀ọ́ Nìkan"
+    },
+    "language": "Èdè",
+    "themeLight": "Ìmọ́lẹ̀",
+    "themeDark": "Òkùnkùn",
+    "format": "Ṣètò",
+    "runPreview": "Ṣe Àfihàn",
+    "readOnlyHint": "Ipò kíkà nìkan. Yí padà sí Ṣàtúnṣe tàbí Pín Méjì láti ṣe àtúnṣe.",
+    "phpBanner": "Ipò aṣàwákiri nìkan: kò lè ṣiṣẹ́ PHP sáfà; ó ń fi àwọn ìtọ́ni ìṣètò àti syntax hàn fún ẹ̀kọ́.",
+    "feedbackTitle": "Àyẹ̀wò Òfin & Àbá Ẹ̀kọ́",
+    "noIssues": "Kò sí ìṣòro ìṣètò nínú kóòdù yìí.",
+    "download": "Ṣe Ìgbasílẹ̀",
+    "reset": "Tún Ṣètò",
+    "previewTitle": "Àfihàn Sandbox",
+    "consoleTitle": "Àbájáde Console",
+    "formattedTitle": "Ìrísí Tí A Fìdí Rẹ̀ Múlẹ̀",
+    "syntaxHint": "Ó ń ṣiṣẹ́ lórí ẹ̀rọ rẹ láì nílò sáfà.",
+    "printError": "Kò lè ṣí àwòrán títẹ̀."
   }
 }
