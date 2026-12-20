@@ -1,5 +1,5 @@
-import { NagaFileWorkspace } from "@/components/NagaFileWorkspace";
+import { HomePortal } from "@/components/HomePortal";
 
-export default function Home() {
-  return <NagaFileWorkspace />;
+export default function HomePage() {
+  return <HomePortal />;
 }

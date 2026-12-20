@@ -423,3 +423,71 @@ details > summary::-webkit-details-marker {
   }
 }
 
+/* Universal Responsive Fluid Tokens: Smartwatch (<=280px) -> Mobile -> Tablet -> Desktop -> TV/Ultrawide */
+:root {
+  --nf-shell-max: min(1440px, 100%);
+  --nf-pad-x: clamp(0.625rem, 2.5vw, 2rem);
+  --nf-hero-title: clamp(1.375rem, 4.2vw, 3.35rem);
+  --nf-hero-sub: clamp(0.8125rem, 1.35vw, 1.0625rem);
+  --nf-section-title: clamp(1.125rem, 2.2vw, 1.75rem);
+  --nf-radius-card: clamp(0.75rem, 1.4vw, 1.125rem);
+}
+
+html.nagafile-large-text {
+  font-size: 112.5%;
+}
+
+.nf-container {
+  width: 100%;
+  max-width: var(--nf-shell-max);
+  margin-inline: auto;
+  padding-inline: var(--nf-pad-x);
+}
+
+.nf-hero-title {
+  font-size: var(--nf-hero-title);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.nf-section-title {
+  font-size: var(--nf-section-title);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+/* Ultra-compact smartwatch / micro viewports (<= 280px) */
+@media (max-width: 280px) {
+  :root {
+    --nf-pad-x: 0.5rem;
+    --nf-hero-title: 1.2rem;
+    --nf-hero-sub: 0.78rem;
+  }
+  .nf-watch-hide {
+    display: none !important;
+  }
+  .nf-watch-stack {
+    grid-template-columns: 1fr !important;
+  }
+  body {
+    font-size: 13px;
+  }
+}
+
+/* Ensure touch targets remain comfortably tappable on mobile */
+@media (max-width: 767px) {
+  button,
+  a[role="button"] {
+    min-height: 36px;
+  }
+}
+
+/* Prevent accidental horizontal overflow across RTL/LTR */
+html,
+body,
+main {
+  max-width: 100%;
+  overflow-x: clip;
+}

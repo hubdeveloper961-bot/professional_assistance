@@ -1,0 +1,295 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { jsPDF } from "jspdf";
+import { Camera, Download } from "lucide-react";
+import { getStudioBySlug, type StudioSlug } from "@/data/tools";
+import { useAppState } from "@/components/AppStateProvider";
+import { ToolLayout } from "@/components/ToolLayout";
+import { PdfSuiteStudio } from "@/components/PdfSuiteStudio";
+import { ImageSuiteStudio } from "@/components/ImageSuiteStudio";
+import { IdPhotoSuiteStudio } from "@/components/IdPhotoSuiteStudio";
+import { OfficeSuiteStudio } from "@/components/OfficeSuiteStudio";
+import { OcrStudio } from "@/components/OcrStudio";
+import { CreativeStudio } from "@/components/CreativeStudio";
+import { QrEnhancedStudio } from "./QrEnhancedStudio";
+import { MediaEnhancedStudio } from "./MediaEnhancedStudio";
+import { DevStudio } from "./DevStudio";
+import { FilesStudio } from "./FilesStudio";
+import { TextStudio } from "./TextStudio";
+import { BusinessStudio } from "./BusinessStudio";
+import { EducationStudio } from "./EducationStudio";
+import type { Locale } from "@/lib/i18n";
+import type { PdfSuiteToolId } from "@/lib/pdfSuiteCatalog";
+import { isValidPdfSuiteToolId } from "@/lib/pdfSuiteCatalog";
+import type { ImageSuiteToolId } from "@/lib/imageSuiteCatalog";
+import { isValidImageSuiteToolId } from "@/lib/imageSuiteCatalog";
+import type { IdPhotoToolId } from "@/lib/idPhotoSuiteCatalog";
+import { isValidIdPhotoToolId } from "@/lib/idPhotoSuiteCatalog";
+import type { OfficeToolId } from "@/lib/officeSuiteCatalog";
+import { isValidOfficeToolId } from "@/lib/officeSuiteCatalog";
+
+function CameraDocScanner() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [active, setActive] = useState(false);
+  const [shots, setShots] = useState<string[]>([]);
+  const [err, setErr] = useState("");
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const startCam = async () => {
+    setErr("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      streamRef.current = stream;
+      if (videoRef.current) videoRef.current.srcObject = stream;
+      setActive(true);
+    } catch {
+      setErr("Camera access unavailable. You can also upload a photo below.");
+    }
+  };
+
+  const stopCam = () => {
+    streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    streamRef.current = null;
+    setActive(false);
+  };
+
+  useEffect(() => () => stopCam(), []);
+
+  const capture = () => {
+    const v = videoRef.current;
+    if (!v || !v.videoWidth) return;
+    const c = document.createElement("canvas");
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(v, 0, 0);
+    setShots((prev) => [...prev, c.toDataURL("image/jpeg", 0.9)]);
+  };
+
+  const handleUpload = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setShots((prev) => [...prev, reader.result as string]);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const exportPdf = () => {
+    if (shots.length === 0) return;
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    shots.forEach((src, idx) => {
+      if (idx > 0) doc.addPage();
+      doc.addImage(src, "JPEG", 24, 24, 547, 794, undefined, "FAST");
+    });
+    doc.save("nagafile-scanned-doc.pdf");
+  };
+
+  return (
+    <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-5 space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={active ? stopCam : () => void startCam()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--ink)] px-4 text-xs font-semibold text-[var(--canvas)]">
+          <Camera className="h-4 w-4" />
+          {active ? "Stop Camera" : "Open Camera Scanner"}
+        </button>
+        {active && (
+          <button type="button" onClick={capture} className="min-h-10 rounded-lg border border-[var(--border-strong)] px-4 text-xs font-semibold">
+            Capture Page
+          </button>
+        )}
+        <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-[var(--border-hairline)] px-3 text-xs font-medium hover:border-[var(--border-strong)]">
+          <span>Upload Page Photo</span>
+          <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUpload(f); }} />
+        </label>
+      </div>
+      {err && <p className="text-xs text-amber-600">{err}</p>}
+      <video ref={videoRef} autoPlay playsInline className={`max-h-72 w-full rounded-lg bg-black ${active ? "block" : "hidden"}`} />
+      {shots.length > 0 && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {shots.map((s, i) => (
+              <div key={i} className="rounded-lg overflow-hidden border border-[var(--border-hairline)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={s} alt={`Scanned page ${i + 1}`} className="h-28 w-full object-cover" />
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={exportPdf} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--ink)] px-4 text-xs font-semibold text-[var(--canvas)]">
+              <Download className="h-3.5 w-3.5" /> Save {shots.length} Page(s) as PDF
+            </button>
+            <button type="button" onClick={() => setShots([])} className="min-h-10 rounded-lg border border-[var(--border-hairline)] px-3 text-xs">
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function StudioRouter({ slug }: { slug: StudioSlug }) {
+  const { locale, t, settings } = useAppState();
+  const studio = getStudioBySlug(slug);
+
+  const legacyLocale: Locale = locale === "sw" || locale === "fr" ? locale : "en";
+
+  const [pdfTool, setPdfTool] = useState<PdfSuiteToolId>("merge-pdf");
+  const [imageTool, setImageTool] = useState<ImageSuiteToolId>("image-converter");
+  const [idTool, setIdTool] = useState<IdPhotoToolId>("passport-photo-maker");
+  const [officeTool, setOfficeTool] = useState<OfficeToolId>("word-editor");
+  const [docsTab, setDocsTab] = useState<"office" | "ocr" | "scanner">("office");
+  const [notice, setNotice] = useState<{ text: string; kind: "info" | "success" | "error" } | null>(null);
+
+  useEffect(() => {
+    const hash = window.location.hash.replace(/^#/, "");
+    const raf = window.requestAnimationFrame(() => {
+      if (slug === "pdf" && hash.startsWith("pdf-suite/")) {
+        const sub = hash.slice("pdf-suite/".length);
+        if (isValidPdfSuiteToolId(sub)) setPdfTool(sub);
+      } else if (slug === "image" && isValidImageSuiteToolId(hash)) {
+        setImageTool(hash);
+      } else if (slug === "passport" && isValidIdPhotoToolId(hash)) {
+        setIdTool(hash);
+      } else if (slug === "docs") {
+        if (hash === "ocr") setDocsTab("ocr");
+        else if (hash === "scanner") setDocsTab("scanner");
+        else if (isValidOfficeToolId(hash)) setOfficeTool(hash);
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [slug]);
+
+  const handleNotify = useCallback((text: string, kind: "info" | "success" | "error" = "info") => {
+    setNotice({ text, kind });
+    setTimeout(() => setNotice((curr) => (curr?.text === text ? null : curr)), 4500);
+  }, []);
+
+  const runScanInline = useCallback((_phase: unknown, _label?: string, onComplete?: () => void) => {
+    onComplete?.();
+  }, []);
+
+  if (!studio) return null;
+
+  const localized = t.studios[slug];
+  const note =
+    slug === "passport" ? "Passport dimensions and requirements vary by country." : undefined;
+
+  return (
+    <ToolLayout
+      toolId={`studio-${slug}`}
+      studio={slug}
+      title={localized.title}
+      description={localized.short}
+      note={note}
+    >
+      {notice && (
+        <div
+          role="status"
+          className={`mb-4 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+            notice.kind === "error"
+              ? "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
+              : notice.kind === "success"
+              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink)]"
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
+
+      {slug === "pdf" && (
+        <PdfSuiteStudio
+          locale={legacyLocale}
+          uxMode="pro"
+          autoDownload={settings.autoDownload}
+          multiDownloadMode={settings.defaultZipExport ? "zip" : "sequential"}
+          activePdfTool={pdfTool}
+          onSelectPdfTool={setPdfTool}
+          onRunScan={runScanInline}
+          onNotify={handleNotify}
+        />
+      )}
+
+      {slug === "image" && (
+        <ImageSuiteStudio
+          locale={legacyLocale}
+          uxMode="pro"
+          autoDownload={settings.autoDownload}
+          multiDownloadMode={settings.defaultZipExport ? "zip" : "sequential"}
+          activeImageTool={imageTool}
+          onSelectImageTool={setImageTool}
+          onRunScan={runScanInline}
+          onNotify={handleNotify}
+        />
+      )}
+
+      {slug === "passport" && (
+        <IdPhotoSuiteStudio
+          locale={legacyLocale}
+          activeIdPhotoTool={idTool}
+          onSelectIdPhotoTool={setIdTool}
+          onRunScan={runScanInline}
+          onNotify={handleNotify}
+          autoDownload={settings.autoDownload}
+        />
+      )}
+
+      {slug === "media" && <MediaEnhancedStudio locale={legacyLocale} onNotify={handleNotify} />}
+
+      {slug === "docs" && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-3">
+            {[
+              { id: "office", label: "Office & Data Suite (29)" },
+              { id: "ocr", label: "Offline OCR (tesseract.js)" },
+              { id: "scanner", label: "Camera Document Scanner" },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setDocsTab(item.id as "office" | "ocr" | "scanner")}
+                className={`min-h-9 rounded-lg border px-3 text-xs font-medium whitespace-nowrap shrink-0 ${
+                  docsTab === item.id
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                    : "border-[var(--border-hairline)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {docsTab === "office" && (
+            <OfficeSuiteStudio
+              locale={legacyLocale}
+              activeOfficeTool={officeTool}
+              onSelectOfficeTool={setOfficeTool}
+              onRunScan={runScanInline}
+              onNotify={handleNotify}
+              autoDownload={settings.autoDownload}
+            />
+          )}
+          {docsTab === "ocr" && <OcrStudio locale={legacyLocale} onNotify={handleNotify} />}
+          {docsTab === "scanner" && <CameraDocScanner />}
+        </div>
+      )}
+
+      {slug === "design" && (
+        <CreativeStudio
+          locale={legacyLocale}
+          autoDownload={settings.autoDownload}
+          onNotify={handleNotify}
+        />
+      )}
+
+      {slug === "qr" && <QrEnhancedStudio locale={legacyLocale} onNotify={handleNotify} />}
+      {slug === "dev" && <DevStudio />}
+      {slug === "files" && <FilesStudio />}
+      {slug === "text" && <TextStudio />}
+      {slug === "business" && <BusinessStudio />}
+      {slug === "education" && <EducationStudio />}
+    </ToolLayout>
+  );
+}

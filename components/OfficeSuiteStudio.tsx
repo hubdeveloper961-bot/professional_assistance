@@ -342,7 +342,7 @@ export function OfficeSuiteStudio({
     recipientName: "David Ochieng",
     recipientOrg: "Horizon Press",
     docNumber: "INV-2026-014",
-    date: new Date().toISOString().slice(0, 10),
+    date: "2026-12-19",
     validUntil: "2027-01-15",
     paymentMethod: "Bank Transfer",
     currency: "USD",

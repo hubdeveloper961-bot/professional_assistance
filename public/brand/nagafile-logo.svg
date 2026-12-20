@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="NagaFile Logo">
+  <rect width="512" height="512" rx="108" fill="#060607" />
+  <rect x="8" y="8" width="496" height="496" rx="102" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="4" />
+  <!-- Geometric Five-Point Star Left -->
+  <path
+    d="M196 112 L226 196 L288 196 L236 244 L256 322 L196 276 L132 322 L152 244 L96 196 L166 196 Z"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="22"
+    stroke-linejoin="miter"
+  />
+  <!-- Stylized 7 + Serpent Emblem Right -->
+  <g fill="#FFFFFF">
+    <!-- Serpent head -->
+    <path d="M254 196 C272 150, 326 138, 366 154 C382 160, 396 172, 400 184 C394 196, 378 202, 364 198 C354 196, 350 188, 340 184 C326 178, 306 184, 294 202 L254 202 Z" />
+    <!-- Top bar of 7 -->
+    <path d="M236 218 H382 L274 402 H214 L308 258 H236 Z" />
+    <!-- Intertwined serpent coil -->
+    <path d="M214 344 C180 344, 174 282, 224 274 C272 266, 316 292, 344 268 C358 256, 360 236, 346 226 L362 208 C394 228, 396 272, 366 300 C328 336, 272 308, 232 316 C214 320, 212 332, 224 336 C234 340, 250 338, 260 332 L268 358 C252 368, 230 370, 214 344 Z" />
+    <!-- Base serif of 7 -->
+    <path d="M196 402 H292 V418 H196 Z" />
+  </g>
+</svg>

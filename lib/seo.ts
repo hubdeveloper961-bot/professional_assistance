@@ -1,7 +1,7 @@
 import type { ToolId } from "./types";
 
 export const SITE_NAME = "NagaFile";
-export const SITE_URL = (process.env.APP_URL || "https://nagafile.app").replace(/\/+$/, "");
+export const SITE_URL = "https://nagafile.vercel.app";
 
 export interface ToolSeoMeta {
   id: ToolId;
