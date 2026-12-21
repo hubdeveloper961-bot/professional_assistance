@@ -234,7 +234,7 @@ export function StudioRouter({
       const candidate = activePreset || hash;
       if (isValidIdPhotoToolId(candidate)) setIdTool(candidate);
     } else if (slug === "media") {
-      const valid: MediaTab[] = ["timeline", "studio", "subtitle-tools", "audio-tools", "frame-tools"];
+      const valid: MediaTab[] = ["workbench", "timeline", "studio", "subtitle-tools", "audio-tools", "frame-tools"];
       const candidate = (activeTab || hash) as MediaTab;
       if (valid.includes(candidate)) setMediaTab(candidate);
     } else if (slug === "docs") {
@@ -259,7 +259,7 @@ export function StudioRouter({
         setOfficeTool(hash);
       }
     } else if (slug === "design") {
-      const directWorkspaces: StudioWorkspaceId[] = ["poster", "flyer", "banner", "cards", "frame", "craft", "wire"];
+      const directWorkspaces: StudioWorkspaceId[] = ["poster", "logo", "flyer", "banner", "cards", "frame", "craft", "wire"];
       const token = activeTab || hash;
       if (token === "quick") setDesignTab("quick");
       else if (token === "fabric" || token === "canvas") setDesignTab("canvas");
@@ -529,8 +529,8 @@ export function StudioRouter({
         <div className="space-y-5">
           <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-3 print:hidden">
             {[
-              { id: "career", label: "CV & Resume Builder (13)" },
-              { id: "letters", label: "Official Letters Engine (12)" },
+              { id: "career", label: "CV & Resume Builder (22)" },
+              { id: "letters", label: "Official Letters Engine (14)" },
               { id: "exams", label: "Exam Builder" },
               { id: "books", label: "Book Studio" },
               { id: "citations", label: "Citations" },

@@ -2,14 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  BookmarkPlus,
   Camera,
   ChevronDown,
+  Copy,
   Download,
   Eye,
   EyeOff,
   FileText,
   Plus,
   Printer,
+  RotateCcw,
+  Search,
   Trash2,
   User,
 } from "lucide-react";
@@ -154,6 +158,26 @@ export function CareerDocsBuilder({
   const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [docSearch, setDocSearch] = useState("");
+  const [docTag, setDocTag] = useState("all");
+  const [savedDocPresets, setSavedDocPresets] = useState<
+    Array<{ id: string; name: string; category: DocumentCategory; templateId: string; accent: string; fontStyle: "sans" | "serif"; headline: string; summary: string }>
+  >([]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("nagafile-career-custom-presets-v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const raf = window.requestAnimationFrame(() => setSavedDocPresets(parsed));
+          return () => window.cancelAnimationFrame(raf);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   useEffect(() => {
     if (!initialCategory) return;
@@ -247,7 +271,18 @@ export function CareerDocsBuilder({
   const [closing, setClosing] = useState(template.starterClosing || "Yours sincerely,");
 
   const photoInputRef = useRef<HTMLInputElement | null>(null);
-  const categoryTemplates = useMemo(() => getTemplatesByCategory(category), [category]);
+  const categoryTemplates = useMemo(() => {
+    const q = docSearch.trim().toLowerCase();
+    return getTemplatesByCategory(category).filter((t) => {
+      if (docTag !== "all" && !(t.tags ?? []).includes(docTag) && !t.name.toLowerCase().includes(docTag)) return false;
+      if (!q) return true;
+      return (
+        t.name.toLowerCase().includes(q) ||
+        t.subtitle.toLowerCase().includes(q) ||
+        (t.tags ?? []).some((tg) => tg.includes(q))
+      );
+    });
+  }, [category, docSearch, docTag]);
 
   const selectTemplate = (next: DocumentTemplate) => {
     setSelectedId(next.id);
@@ -259,6 +294,37 @@ export function CareerDocsBuilder({
     if (next.starterSubject) setSubject(next.starterSubject);
     if (next.starterBody) setLetterBody(next.starterBody);
     if (next.starterClosing) setClosing(next.starterClosing);
+  };
+
+  const saveCurrentDocPreset = () => {
+    const entry = {
+      id: `dp-${Date.now()}`,
+      name: `${fullName || "Custom"} · ${template.name}`,
+      category,
+      templateId: template.id,
+      accent,
+      fontStyle,
+      headline,
+      summary,
+    };
+    const next = [entry, ...savedDocPresets].slice(0, 16);
+    setSavedDocPresets(next);
+    try {
+      window.localStorage.setItem("nagafile-career-custom-presets-v1", JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    onNotify(`Saved preset "${entry.name}".`, "success");
+  };
+
+  const deleteSavedDocPreset = (id: string) => {
+    const next = savedDocPresets.filter((p) => p.id !== id);
+    setSavedDocPresets(next);
+    try {
+      window.localStorage.setItem("nagafile-career-custom-presets-v1", JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
   };
 
   const handleCategoryChange = (cat: DocumentCategory) => {
@@ -707,7 +773,7 @@ export function CareerDocsBuilder({
         </div>
 
         <span className="font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
-          25 templates · Zero AI · 100% Free
+          {DOCUMENT_TEMPLATES.length} templates · Zero AI · 100% Free
         </span>
       </div>
 
@@ -715,32 +781,144 @@ export function CareerDocsBuilder({
         <LetterBuilder onNotify={onNotify} />
       ) : (
         <>
+          {/* Search, Tag Filters & Custom Preset Bar */}
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {["all", "modern", "ats", "academic", "executive", "creative"].map((tg) => (
+                <button
+                  key={tg}
+                  type="button"
+                  onClick={() => setDocTag(tg)}
+                  className={`min-h-7 rounded-md border px-2.5 text-[11px] font-medium capitalize whitespace-nowrap ${
+                    docTag === tg
+                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                      : "border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+                  }`}
+                >
+                  {tg === "all" ? "All styles" : tg}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="relative flex items-center">
+                <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={docSearch}
+                  onChange={(e) => setDocSearch(e.target.value)}
+                  placeholder="Search templates..."
+                  className="min-h-8 w-44 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] pl-8 pr-2.5 text-xs outline-none focus:border-[var(--ink)]"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={saveCurrentDocPreset}
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-2.5 text-[11px] font-semibold whitespace-nowrap hover:border-[var(--ink)]"
+              >
+                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" /> Save Preset
+              </button>
+              <button
+                type="button"
+                onClick={() => selectTemplate(template)}
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 text-[11px] font-medium whitespace-nowrap hover:border-[var(--border-strong)]"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" /> Reset
+              </button>
+            </div>
+          </div>
+
+          {savedDocPresets.filter((p) => p.category === category).length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-2 text-xs">
+              <span className="font-semibold text-[var(--ink)]">Saved:</span>
+              {savedDocPresets
+                .filter((p) => p.category === category)
+                .map((p) => (
+                  <span key={p.id} className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const base = DOCUMENT_TEMPLATES.find((t) => t.id === p.templateId);
+                        if (base) setSelectedId(base.id);
+                        setAccent(p.accent);
+                        setFontStyle(p.fontStyle);
+                        setHeadline(p.headline);
+                        setSummary(p.summary);
+                        onNotify(`Applied preset "${p.name}".`, "success");
+                      }}
+                      className="font-medium hover:underline"
+                    >
+                      {p.name}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete preset ${p.name}`}
+                      onClick={() => deleteSavedDocPreset(p.id)}
+                      className="text-[var(--ink-muted)] hover:text-red-600"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+            </div>
+          )}
+
           {/* Template Gallery */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         {categoryTemplates.map((tpl) => {
           const active = tpl.id === template.id;
           return (
-            <button
+            <div
               key={tpl.id}
-              type="button"
-              onClick={() => selectTemplate(tpl)}
-              className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-start transition-colors ${
+              className={`flex flex-col justify-between gap-2 rounded-xl border p-3 transition-colors ${
                 active
                   ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
                   : "border-[var(--border-hairline)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--border-strong)]"
               }`}
             >
-              <span className="flex items-center gap-1.5 text-xs font-semibold">
-                <span
-                  className="inline-block h-2.5 w-2.5 rounded-sm shrink-0"
-                  style={{ backgroundColor: active ? "#34d399" : tpl.accent }}
-                />
-                <span className="truncate">{tpl.name}</span>
-              </span>
-              <span className={`text-[11px] line-clamp-2 leading-snug ${active ? "text-[var(--canvas)]/75" : "text-[var(--ink-muted)]"}`}>
-                {tpl.subtitle}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => selectTemplate(tpl)}
+                className="flex flex-col items-start gap-1.5 text-start"
+              >
+                {/* Mini A4 Layout Wireframe Thumbnail */}
+                <div className="flex h-12 w-full overflow-hidden rounded-md border border-black/10 bg-white">
+                  {tpl.layout === "sidebar-left" && <div className="w-4 shrink-0" style={{ backgroundColor: tpl.accent }} />}
+                  <div className="flex flex-1 flex-col gap-1 p-1.5">
+                    {tpl.layout === "executive-band" && <div className="h-2.5 w-full rounded-[2px]" style={{ backgroundColor: tpl.accent }} />}
+                    <div className="h-1.5 w-3/5 rounded-[1px]" style={{ backgroundColor: tpl.accent }} />
+                    <div className="h-1 w-4/5 rounded-[1px] bg-zinc-200" />
+                    <div className="h-1 w-2/3 rounded-[1px] bg-zinc-200" />
+                    <div className="h-1 w-1/2 rounded-[1px] bg-zinc-100" />
+                  </div>
+                  {tpl.layout === "sidebar-right" && <div className="w-4 shrink-0" style={{ backgroundColor: tpl.accent }} />}
+                </div>
+                <span className="flex items-center gap-1.5 text-xs font-semibold">
+                  <span
+                    className="inline-block h-2 w-2 rounded-sm shrink-0"
+                    style={{ backgroundColor: active ? "#34d399" : tpl.accent }}
+                  />
+                  <span className="truncate">{tpl.name}</span>
+                </span>
+                <span className={`text-[11px] line-clamp-2 leading-snug ${active ? "text-[var(--canvas)]/75" : "text-[var(--ink-muted)]"}`}>
+                  {tpl.subtitle}
+                </span>
+              </button>
+              <div className="flex items-center justify-between gap-2 pt-1 text-[10px]">
+                <span className={active ? "text-[var(--canvas)]/70" : "text-[var(--ink-muted)]"}>
+                  {tpl.defaultFont === "serif" ? "Serif" : "Sans"} · {tpl.layout.replace("-", " ")}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    selectTemplate(tpl);
+                    onNotify(`Cloned "${tpl.name}" for editing.`, "info");
+                  }}
+                  className={`inline-flex items-center gap-1 font-semibold hover:underline ${active ? "text-[var(--canvas)]" : "text-[var(--ink)]"}`}
+                >
+                  <Copy className="h-2.5 w-2.5" aria-hidden="true" /> Clone
+                </button>
+              </div>
+            </div>
           );
         })}
       </div>

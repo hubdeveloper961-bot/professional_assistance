@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { CitationStudio } from "@/src/components/citations/CitationStudio";
 import { ExamBuilder } from "@/src/components/exams/ExamBuilder";
 import { BookStudio } from "@/src/components/books/BookStudio";
+import { GpaCalculator } from "@/src/components/education/GpaCalculator";
 
 export type EduTab = "citations" | "exam" | "book" | "calc" | "gpa" | "chemistry" | "study";
 
@@ -66,7 +67,6 @@ function safeCalc(expr: string): string {
   }
 }
 
-interface CourseRow { id: string; name: string; credits: number; grade: number }
 interface Card { id: string; q: string; a: string }
 
 export function EducationStudio({
@@ -91,13 +91,6 @@ export function EducationStudio({
   const [fracA, setFracA] = useState([1, 2]);
   const [fracB, setFracB] = useState([1, 3]);
   const [radius, setRadius] = useState(5);
-
-  // GPA
-  const [courses, setCourses] = useState<CourseRow[]>([
-    { id: "1", name: "Mathematics", credits: 4, grade: 4.0 },
-    { id: "2", name: "Computer Science", credits: 3, grade: 3.7 },
-    { id: "3", name: "Physics", credits: 3, grade: 3.3 },
-  ]);
 
   // Chemistry
   const [formula, setFormula] = useState("H2O");
@@ -129,12 +122,6 @@ export function EducationStudio({
     setCards(next);
     try { localStorage.setItem("nagafile-flashcards", JSON.stringify(next)); } catch { /* ignore */ }
   };
-
-  const gpa = useMemo(() => {
-    const totalCredits = courses.reduce((s, c) => s + c.credits, 0);
-    const totalPts = courses.reduce((s, c) => s + c.credits * c.grade, 0);
-    return totalCredits ? totalPts / totalCredits : 0;
-  }, [courses]);
 
   const sumNum = fracA[0] * fracB[1] + fracB[0] * fracA[1];
   const sumDen = fracA[1] * fracB[1] || 1;
@@ -228,38 +215,7 @@ export function EducationStudio({
         </div>
       )}
 
-      {tab === "gpa" && (
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 space-y-4">
-          <div className="space-y-2">
-            {courses.map((c) => (
-              <div key={c.id} className="grid grid-cols-1 sm:grid-cols-[1fr_100px_110px_40px] gap-2 text-xs items-center">
-                <input value={c.name} onChange={(e) => setCourses(courses.map((x) => (x.id === c.id ? { ...x, name: e.target.value } : x)))} className="h-9 rounded-lg border border-[var(--border-hairline)] px-2.5" />
-                <input type="number" min={1} value={c.credits} onChange={(e) => setCourses(courses.map((x) => (x.id === c.id ? { ...x, credits: Number(e.target.value) || 0 } : x)))} className="h-9 rounded-lg border border-[var(--border-hairline)] px-2.5 tabular-nums" />
-                <select value={c.grade} onChange={(e) => setCourses(courses.map((x) => (x.id === c.id ? { ...x, grade: Number(e.target.value) } : x)))} className="h-9 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface)] px-2">
-                  <option value={4.0}>A (4.0)</option>
-                  <option value={3.7}>A- (3.7)</option>
-                  <option value={3.3}>B+ (3.3)</option>
-                  <option value={3.0}>B (3.0)</option>
-                  <option value={2.7}>B- (2.7)</option>
-                  <option value={2.3}>C+ (2.3)</option>
-                  <option value={2.0}>C (2.0)</option>
-                  <option value={1.0}>D (1.0)</option>
-                  <option value={0}>F (0.0)</option>
-                </select>
-                <button type="button" onClick={() => setCourses(courses.filter((x) => x.id !== c.id))} aria-label="Remove course" className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]">
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-hairline)]">
-            <button type="button" onClick={() => setCourses([...courses, { id: String(Date.now()), name: "Course", credits: 3, grade: 3.0 }])} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-3 text-xs font-medium">
-              <Plus className="h-3.5 w-3.5" /> Add Course
-            </button>
-            <p className="font-display text-xl font-semibold tabular-nums">GPA: {gpa.toFixed(2)} / 4.00</p>
-          </div>
-        </div>
-      )}
+      {tab === "gpa" && <GpaCalculator onNotify={onNotify} />}
 
       {tab === "chemistry" && (
         <div className="space-y-4">

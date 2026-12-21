@@ -33,6 +33,10 @@ type DesignCategoryId =
   | "banner"
   | "flyer"
   | "poster"
+  | "event-poster"
+  | "resume-a4"
+  | "newsletter"
+  | "pitch-slide"
   | "business-card"
   | "id-card"
   | "certificate"
@@ -73,6 +77,10 @@ const FORMAT_PRESETS: FormatPreset[] = [
   { id: "banner", label: "Banner", width: 1200, height: 400, note: "Web & shop header · 1200×400" },
   { id: "flyer", label: "Flyer", width: 800, height: 1131, note: "A4 print flyer · 800×1131" },
   { id: "poster", label: "Poster", width: 800, height: 1200, note: "Event poster · 800×1200" },
+  { id: "event-poster", label: "Event Poster", width: 800, height: 1200, note: "Editorial Swiss grid · 800×1200" },
+  { id: "resume-a4", label: "Resume (A4)", width: 794, height: 1123, note: "Print-ready 2-column CV · 794×1123" },
+  { id: "newsletter", label: "Newsletter (A4)", width: 794, height: 1123, note: "Monthly digest grid · 794×1123" },
+  { id: "pitch-slide", label: "Pitch Slide (16:9)", width: 1280, height: 720, note: "3-pillar executive slide · 1280×720" },
   { id: "business-card", label: "Business Card", width: 1050, height: 600, note: "3.5×2 in · Print sheet ready", printSheetCols: 2, printSheetRows: 5 },
   { id: "id-card", label: "ID Card", width: 1012, height: 638, note: "CR80 standard · Print sheet ready", printSheetCols: 2, printSheetRows: 4 },
   { id: "certificate", label: "Certificate", width: 1123, height: 794, note: "A4 landscape · 1123×794" },
@@ -96,7 +104,7 @@ const BG_PRESETS: BgPreset[] = [
 ];
 
 const FONT_OPTIONS = [
-  "Inter, system-ui, sans-serif",
+  "'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif",
   "Georgia, serif",
   "'Times New Roman', serif",
   "Impact, 'Arial Black', sans-serif",
@@ -149,10 +157,24 @@ export function DesignCanvasStudio({
   const [selItalic, setSelItalic] = useState(false);
   const [selLocked, setSelLocked] = useState(false);
 
+  const viewportHostRef = useRef<HTMLDivElement>(null);
+  const [stageW, setStageW] = useState(720);
+
+  useEffect(() => {
+    const el = viewportHostRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect?.width;
+      if (width && width > 80) setStageW(Math.max(240, width - 32));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const activeFormat = FORMAT_PRESETS.find((f) => f.id === formatId) ?? FORMAT_PRESETS[0];
 
-  // Display scale so every canvas fits comfortably inside the editor viewport
-  const maxDisplayW = 720;
+  // Display scale adapts smoothly across desktop & mobile containers
+  const maxDisplayW = Math.min(720, stageW);
   const maxDisplayH = 540;
   const viewScale = Math.min(maxDisplayW / activeFormat.width, maxDisplayH / activeFormat.height, 1);
 
@@ -312,6 +334,70 @@ export function DesignCanvasStudio({
           c.add(new fab.Textbox("Special\nCelebration", { left: 80, top: 280, width: w - 160, fontSize: 84, fontWeight: "bold", fill: "#1c1917", textAlign: "center", lineHeight: 1.12, fontFamily: FONT_OPTIONS[1] }));
           c.add(new fab.Line([240, 560, w - 240, 560], { stroke: "#9f1239", strokeWidth: 2 }));
           c.add(new fab.Textbox("Saturday, 24 October 2026\n6:00 PM · Grand Hall, City Center\nRSVP: +255 000 000 000", { left: 80, top: 630, width: w - 160, fontSize: 32, fill: "#44403c", textAlign: "center", lineHeight: 1.65, fontFamily: FONT_OPTIONS[1] }));
+        } else if (preset.id === "event-poster") {
+          c.backgroundColor = "#f8f8fa";
+          setBgColor("#f8f8fa");
+          c.add(new fab.Rect({ left: 0, top: 0, width: w, height: 16, fill: "#09090b" }));
+          c.add(new fab.Textbox("ANNUAL SYMPOSIUM · DAR ES SALAAM", { left: 56, top: 64, width: w - 112, fontSize: 18, fontWeight: "bold", fill: "#52525b", fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("Design &\nDigital\nSystems 2026", { left: 56, top: 118, width: w - 112, fontSize: 78, fontWeight: "bold", fill: "#09090b", lineHeight: 1.05, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Line([56, 398, w - 56, 398], { stroke: "#09090b", strokeWidth: 3 }));
+          c.add(new fab.Textbox("DATE\n14–15 Oct 2026", { left: 56, top: 430, width: 215, fontSize: 22, fontWeight: "bold", fill: "#09090b", lineHeight: 1.4, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("VENUE\nCivic Hall, Center", { left: 292, top: 430, width: 220, fontSize: 22, fontWeight: "bold", fill: "#09090b", lineHeight: 1.4, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("DOORS\n09:00 EAT", { left: 532, top: 430, width: 212, fontSize: 22, fontWeight: "bold", fill: "#09090b", lineHeight: 1.4, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Rect({ left: 56, top: 560, width: w - 112, height: 360, fill: "#09090b", rx: 18, ry: 18 }));
+          c.add(new fab.Textbox("PROGRAM HIGHLIGHTS\n\n01. Keynotes on print & web craft\n02. Hands-on grid workshops\n03. Portfolio reviews & networking", { left: 96, top: 610, width: w - 192, fontSize: 27, fontWeight: "bold", fill: "#f8fafc", lineHeight: 1.5, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Line([56, 982, w - 56, 982], { stroke: "#d4d4d8", strokeWidth: 2 }));
+          c.add(new fab.Textbox("Register: example.org/symposium\nevents@example.org", { left: 56, top: 1018, width: 450, fontSize: 22, fill: "#3f3f46", lineHeight: 1.45, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Rect({ left: w - 260, top: 1018, width: 204, height: 64, fill: "#0f766e", rx: 12, ry: 12 }));
+          c.add(new fab.Textbox("RSVP NOW", { left: w - 260, top: 1038, width: 204, fontSize: 20, fontWeight: "bold", fill: "#ffffff", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
+        } else if (preset.id === "resume-a4") {
+          c.backgroundColor = "#ffffff";
+          setBgColor("#ffffff");
+          c.add(new fab.Rect({ left: 0, top: 0, width: 248, height: h, fill: "#0f172a" }));
+          c.add(new fab.Textbox("CONTACT\n\nyou@example.com\n+255 700 000 000\nDar es Salaam, TZ\nlinkedin.com/in/you", { left: 32, top: 72, width: 184, fontSize: 15, fill: "#e2e8f0", lineHeight: 1.65, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("CORE SKILLS\n\nDesign Systems\nPrint Typography\nTypeScript & React\nAccessibility (WCAG)\nPDF Workflows", { left: 32, top: 320, width: 184, fontSize: 15, fill: "#e2e8f0", lineHeight: 1.7, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("LANGUAGES\n\nEnglish — Fluent\nSwahili — Native", { left: 32, top: 620, width: 184, fontSize: 15, fill: "#e2e8f0", lineHeight: 1.7, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("FULL NAME HERE", { left: 288, top: 56, width: w - 332, fontSize: 40, fontWeight: "bold", fill: "#09090b", fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("Senior Product Designer & Front-End Lead", { left: 288, top: 114, width: w - 332, fontSize: 18, fontWeight: "bold", fill: "#0f766e", fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Line([288, 162, w - 44, 162], { stroke: "#e4e4e7", strokeWidth: 2 }));
+          c.add(new fab.Textbox("PROFILE SUMMARY\nDetail-oriented designer and engineer focused on accessible interfaces, crisp print deliverables, and reliable web applications.", { left: 288, top: 196, width: w - 332, fontSize: 15, fill: "#27272a", lineHeight: 1.6, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("EXPERIENCE\n\nLead Product Designer · Studio North (2023–Present)\n• Delivered unified component library across 4 tools.\n• Reduced print-layout QA issues using strict grids.\n\nWeb Designer · Coastal Media Lab (2020–2023)\n• Standardized PDF export templates for handoff.", { left: 288, top: 360, width: w - 332, fontSize: 15, fill: "#27272a", lineHeight: 1.6, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("EDUCATION\n\nB.Sc. Computer Science & Design\nUniversity Name · 2016–2020 · First Class Honours", { left: 288, top: 820, width: w - 332, fontSize: 15, fill: "#18181b", lineHeight: 1.6, fontFamily: FONT_OPTIONS[0] }));
+        } else if (preset.id === "newsletter") {
+          c.backgroundColor = "#fafaf9";
+          setBgColor("#fafaf9");
+          c.add(new fab.Rect({ left: 44, top: 40, width: w - 88, height: 120, fill: "#09090b", rx: 12, ry: 12 }));
+          c.add(new fab.Textbox("ISSUE 12 · OCTOBER 2026 · MONTHLY BRIEF", { left: 72, top: 60, width: w - 144, fontSize: 13, fontWeight: "bold", fill: "#a1a1aa", fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("The Studio Digest", { left: 72, top: 88, width: w - 144, fontSize: 42, fontWeight: "bold", fill: "#ffffff", fontFamily: FONT_OPTIONS[1] }));
+          c.add(new fab.Rect({ left: 44, top: 188, width: w - 88, height: 268, fill: "#ffffff", stroke: "#d4d4d8", strokeWidth: 2, rx: 12, ry: 12 }));
+          c.add(new fab.Textbox("FEATURE STORY\nBuilding Reliable Local-First Document Workflows\n\nStandardized reusable PDF templates, clear grid margins, and offline export tools so every team ships crisp documents without formatting surprises.", { left: 72, top: 218, width: w - 144, fontSize: 17, fill: "#18181b", lineHeight: 1.5, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Rect({ left: 44, top: 484, width: 341, height: 320, fill: "#ffffff", stroke: "#d4d4d8", strokeWidth: 2, rx: 12, ry: 12 }));
+          c.add(new fab.Textbox("Upcoming Dates\n\nOct 18 — Typography\nOct 25 — Exam Design\nNov 02 — PDF Prep", { left: 68, top: 516, width: 293, fontSize: 17, fill: "#27272a", lineHeight: 1.65, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Rect({ left: 409, top: 484, width: 341, height: 320, fill: "#ffffff", stroke: "#d4d4d8", strokeWidth: 2, rx: 12, ry: 12 }));
+          c.add(new fab.Textbox("Quick Updates\n\n• A4 print-ready margins\n• Global GPA calculator\n• Clean cover grids", { left: 433, top: 516, width: 293, fontSize: 17, fill: "#27272a", lineHeight: 1.65, fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Rect({ left: 44, top: 836, width: w - 88, height: 164, fill: "#f4f4f5", rx: 12, ry: 12 }));
+          c.add(new fab.Textbox("“Clarity in structure creates space for better thinking and faster collaboration.”", { left: 84, top: 882, width: w - 168, fontSize: 23, fill: "#18181b", textAlign: "center", lineHeight: 1.4, fontFamily: FONT_OPTIONS[1] }));
+          c.add(new fab.Textbox("Studio Digest · example.org · Published Monthly", { left: 44, top: 1052, width: w - 88, fontSize: 13, fill: "#71717a", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
+        } else if (preset.id === "pitch-slide") {
+          c.backgroundColor = "#ffffff";
+          setBgColor("#ffffff");
+          c.add(new fab.Textbox("02 · SOLUTION OVERVIEW", { left: 64, top: 56, width: 600, fontSize: 16, fontWeight: "bold", fill: "#0f766e", fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("Three pillars behind a faster workflow", { left: 64, top: 96, width: w - 128, fontSize: 50, fontWeight: "bold", fill: "#09090b", fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("Reliable print, document, and study tools without cloud lock-in.", { left: 64, top: 176, width: 920, fontSize: 22, fill: "#52525b", fontFamily: FONT_OPTIONS[0] }));
+          const cards = [
+            { x: 64, bg: "#f4f4f5", numFill: "#0f766e", titleFill: "#09090b", bodyFill: "#3f3f46", num: "01", title: "Strict Grid Discipline", body: "Aligned to safe margins with automatic wrapping so zero labels clip." },
+            { x: 460, bg: "#f4f4f5", numFill: "#0f766e", titleFill: "#09090b", bodyFill: "#3f3f46", num: "02", title: "100% Local Privacy", body: "Runs directly in the browser with offline export to PDF, PNG, and SVG." },
+            { x: 856, bg: "#09090b", numFill: "#5eead4", titleFill: "#ffffff", bodyFill: "#e4e4e7", num: "03", title: "Print-Ready Output", body: "Matched typography and clean margins across handouts, resumes, and slides." },
+          ];
+          cards.forEach((cd) => {
+            c.add(new fab.Rect({ left: cd.x, top: 268, width: 360, height: 320, fill: cd.bg, rx: 18, ry: 18 }));
+            c.add(new fab.Textbox(cd.num, { left: cd.x + 32, top: 304, width: 296, fontSize: 34, fontWeight: "bold", fill: cd.numFill, fontFamily: FONT_OPTIONS[0] }));
+            c.add(new fab.Textbox(cd.title, { left: cd.x + 32, top: 366, width: 296, fontSize: 26, fontWeight: "bold", fill: cd.titleFill, fontFamily: FONT_OPTIONS[0] }));
+            c.add(new fab.Textbox(cd.body, { left: cd.x + 32, top: 424, width: 296, fontSize: 19, fill: cd.bodyFill, lineHeight: 1.5, fontFamily: FONT_OPTIONS[0] }));
+          });
+          c.add(new fab.Line([64, 636, w - 64, 636], { stroke: "#e4e4e7", strokeWidth: 2 }));
+          c.add(new fab.Textbox("Organization Name · Presentation Deck", { left: 64, top: 656, width: 500, fontSize: 15, fill: "#71717a", fontFamily: FONT_OPTIONS[0] }));
+          c.add(new fab.Textbox("2 / 10", { left: 960, top: 656, width: 256, fontSize: 15, fontWeight: "bold", fill: "#52525b", textAlign: "right", fontFamily: FONT_OPTIONS[0] }));
         } else {
           // Flyer, Poster, WhatsApp Status, Instagram Post, TikTok Post
           const grad = new fab.Gradient({
@@ -827,9 +913,12 @@ export function DesignCanvasStudio({
           </div>
 
           {/* Scaled Interactive Fabric Viewport */}
-          <div className="flex items-center justify-center overflow-auto rounded-xl bg-[var(--surface-subtle)] p-4 min-h-[340px]">
+          <div
+            ref={viewportHostRef}
+            className="flex items-center justify-center overflow-auto rounded-xl bg-[var(--surface-subtle)] p-4 min-h-[280px] sm:min-h-[340px]"
+          >
             <div
-              className="relative shadow-lg"
+              className="relative shadow-lg shrink-0"
               style={{
                 width: Math.round(activeFormat.width * viewScale),
                 height: Math.round(activeFormat.height * viewScale),

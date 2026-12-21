@@ -5,6 +5,7 @@ import { jsPDF } from "jspdf";
 import {
   ArrowDown,
   ArrowUp,
+  BookmarkPlus,
   Brush,
   Circle as CircleIcon,
   Code2,
@@ -20,6 +21,7 @@ import {
   ImagePlus,
   Lasso,
   Layers,
+  LayoutGrid,
   Lock,
   Minus,
   MousePointer2,
@@ -41,6 +43,8 @@ import {
   Upload,
   AlertTriangle,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import {
   BLEND_MODES,
@@ -94,6 +98,14 @@ import {
 import { PrototypeDeviceStage } from "./PrototypeDeviceStage";
 import { PrototypeFlowCanvas, type WireConnection } from "./PrototypeFlowCanvas";
 import { TRANSITION_LABELS, TransitionPreviewBox } from "./TransitionPreviewBox";
+import {
+  ALL_CREATIVE_TEMPLATES,
+  loadCustomSavedTemplates,
+  persistCustomSavedTemplates,
+  type CreativeCategoryId,
+  type CustomSavedTemplate,
+} from "@/src/data/creativeTemplates";
+import { CreativeTemplateGallery, type GalleryTab } from "@/src/components/design/CreativeTemplateGallery";
 
 interface BrandKit {
   name: string;
@@ -107,8 +119,8 @@ interface BrandKit {
 const DEFAULT_BRAND_KIT: BrandKit = {
   name: "My Brand Kit",
   colors: ["#0f172a", "#2563eb", "#0f766e", "#facc15"],
-  headingFont: "Inter, system-ui, sans-serif",
-  bodyFont: "Inter, system-ui, sans-serif",
+  headingFont: "'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif",
+  bodyFont: "'DM Sans', 'Plus Jakarta Sans', system-ui, sans-serif",
   logoDataUrl: "",
   watermarkText: "nagafile.vercel.app",
 };
@@ -192,6 +204,19 @@ export function NagaDesignStudio({
   const [leftTab, setLeftTab] = useState<"layers" | "stickers" | "brand" | "resize">(initialProfile.defaultLeftTab);
   const [brandKit, setBrandKit] = useState<BrandKit>(DEFAULT_BRAND_KIT);
   const [newBrandColor, setNewBrandColor] = useState("#2563eb");
+
+  // Expanded Template Gallery & user-saved templates
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [customTemplates, setCustomTemplates] = useState<CustomSavedTemplate[]>([]);
+  const lastLoadedSnapshotRef = useRef<DesignProject | null>(null);
+
+  useEffect(() => {
+    const saved = loadCustomSavedTemplates();
+    if (saved.length > 0) {
+      const raf = window.requestAnimationFrame(() => setCustomTemplates(saved));
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -324,6 +349,7 @@ export function NagaDesignStudio({
 
   const loadTemplate = (presetId: TemplatePresetId) => {
     const hydrated = hydrateTemplate(presetId);
+    lastLoadedSnapshotRef.current = JSON.parse(JSON.stringify(hydrated)) as DesignProject;
     setProject(hydrated);
     setUndoStack([]);
     setRedoStack([]);
@@ -338,6 +364,78 @@ export function NagaDesignStudio({
     const autoZoom = Math.min(0.85, 620 / Math.max(f.width, f.height * 0.85));
     setZoom(Math.max(0.28, Number(autoZoom.toFixed(2))));
     onNotify(`Loaded grid-locked ${f.name}.`, "success");
+  };
+
+  const loadCustomProject = (incoming: DesignProject, label: string, cloneMode: boolean, category: CreativeCategoryId) => {
+    const copy = JSON.parse(JSON.stringify(incoming)) as DesignProject;
+    if (cloneMode) {
+      copy.name = label;
+      copy.frames = copy.frames.map((fr, idx) => ({
+        ...fr,
+        id: nextDesignId(`frame-${idx}`),
+        layers: fr.layers.map((l) => ({ ...l, id: nextDesignId("layer") })),
+      }));
+      copy.activeFrameId = copy.frames[0].id;
+    }
+    lastLoadedSnapshotRef.current = JSON.parse(JSON.stringify(copy)) as DesignProject;
+    setProject(copy);
+    setUndoStack([]);
+    setRedoStack([]);
+    setSelectedLayerId(null);
+    setMarqueeRect(null);
+    setLassoPoints([]);
+    const f = copy.frames[0];
+    const autoZoom = Math.min(0.85, 620 / Math.max(f.width, f.height * 0.85));
+    setZoom(Math.max(0.28, Number(autoZoom.toFixed(2))));
+    setGalleryOpen(false);
+    if (category === "poster" || category === "logo" || category === "banner") {
+      setMode(category);
+    }
+    onNotify(`${cloneMode ? "Cloned" : "Loaded"} ${label}.`, "success");
+  };
+
+  const handleSaveCurrentTemplate = (name: string, category: CreativeCategoryId) => {
+    const snapshot = JSON.parse(JSON.stringify(project)) as DesignProject;
+    const item: CustomSavedTemplate = {
+      id: `ctpl-${Date.now()}`,
+      name,
+      category,
+      createdAt: new Date().toISOString(),
+      project: snapshot,
+    };
+    const next = [item, ...customTemplates];
+    setCustomTemplates(next);
+    persistCustomSavedTemplates(next);
+    onNotify(`Saved "${name}" to your custom template library.`, "success");
+  };
+
+  const handleDeleteCustomTemplate = (id: string) => {
+    const next = customTemplates.filter((item) => item.id !== id);
+    setCustomTemplates(next);
+    persistCustomSavedTemplates(next);
+    onNotify("Removed saved template.", "info");
+  };
+
+  const cloneActiveFrame = () => {
+    const clonedId = nextDesignId("frame");
+    const clonedFrame: DesignFrame = {
+      ...(JSON.parse(JSON.stringify(activeFrame)) as DesignFrame),
+      id: clonedId,
+      name: `${activeFrame.name} Copy`,
+      layers: activeFrame.layers.map((l) => ({ ...l, id: nextDesignId("layer") })),
+    };
+    commit((prev) => ({
+      ...prev,
+      activeFrameId: clonedId,
+      frames: [...prev.frames, clonedFrame],
+    }));
+    setSelectedLayerId(null);
+    onNotify(`Cloned "${activeFrame.name}".`, "success");
+  };
+
+  const zoomFit = () => {
+    const autoZoom = Math.min(0.95, 620 / Math.max(activeFrame.width, activeFrame.height * 0.85));
+    setZoom(Math.max(0.25, Number(autoZoom.toFixed(2))));
   };
 
   const projectPresetRef = useRef(project.presetId);
@@ -385,6 +483,15 @@ export function NagaDesignStudio({
   }, [initialWorkspace]);
 
   const resetTemplate = () => {
+    if (lastLoadedSnapshotRef.current) {
+      const restored = JSON.parse(JSON.stringify(lastLoadedSnapshotRef.current)) as DesignProject;
+      setProject(restored);
+      setUndoStack([]);
+      setRedoStack([]);
+      setSelectedLayerId(null);
+      onNotify(`Reset "${restored.name}" to clean layout.`, "info");
+      return;
+    }
     loadTemplate(project.presetId);
   };
 
@@ -1056,7 +1163,7 @@ f.layers.filter(l=>l.visible).sort((a,b)=>a.zIndex-b.zIndex).map(l=>{
 const p=l.prototype;const click=p?' data-t="'+esc(p.targetFrameId)+'" data-tr="'+esc(p.trigger)+'" style="cursor:pointer;':' style="';
 const bg=(l.kind==="rect"||l.kind==="circle"||l.kind==="line")?l.fill:"transparent";
 const inner=l.kind==="text"?esc(l.text):((l.kind==="image"||l.kind==="raster")&&l.imageDataUrl?'<img src="'+l.imageDataUrl+'" style="width:100%;height:100%;object-fit:cover"/>':'');
-return '<div'+click+'position:absolute;left:'+l.x+'px;top:'+l.y+'px;width:'+l.w+'px;height:'+l.h+'px;opacity:'+l.opacity+';background:'+bg+';color:'+l.fill+';font-size:'+(l.fontSize||24)+'px;font-weight:'+(l.fontWeight||600)+';text-align:'+(l.textAlign||"left")+';white-space:pre-wrap;border-radius:'+(l.kind==="circle"?"9999px":l.radius+"px")+'">'+inner+'</div>';
+return '<div'+click+'position:absolute;left:'+l.x+'px;top:'+l.y+'px;width:'+l.w+'px;height:'+l.h+'px;opacity:'+l.opacity+';background:'+bg+';color:'+l.fill+';font-size:'+(l.fontSize||24)+'px;font-weight:'+(l.fontWeight||600)+';line-height:'+(l.lineHeight||1.25)+';text-align:'+(l.textAlign||"left")+';white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;overflow:hidden;box-sizing:border-box;border-radius:'+(l.kind==="circle"?"9999px":l.radius+"px")+'">'+inner+'</div>';
 }).join("")+'</div>';
 s.querySelectorAll("[data-t]").forEach(el=>{el.onclick=()=>{const tr=el.getAttribute("data-tr");if(tr==="back"&&hist.length){cur=hist.pop();}else{hist.push(cur);cur=el.getAttribute("data-t");}draw();};});
 }
@@ -1415,6 +1522,18 @@ draw();
       <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setGalleryOpen((o) => !o)}
+              className={`inline-flex min-h-7 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                galleryOpen
+                  ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                  : "border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--ink)]"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+              Templates ({ALL_CREATIVE_TEMPLATES.length + customTemplates.length})
+            </button>
             {TEMPLATE_PRESETS.filter((p) => activeProfile.allowedPresets.includes(p.id)).map((p) => (
               <button
                 key={p.id}
@@ -1430,10 +1549,20 @@ draw();
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="hidden sm:inline font-mono text-[10px] text-[var(--ink-muted)]">Save: {activeProfile.saveExt}</span>
-            <button type="button" onClick={resetTemplate} className="inline-flex min-h-7 items-center gap-1 rounded-md border border-[var(--border-strong)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-subtle)]">
-              <RotateCcw className="h-3 w-3" /> Reset Clean Grid
+            <button
+              type="button"
+              onClick={() => handleSaveCurrentTemplate(project.name || "Custom Design", mode === "logo" || mode === "banner" ? mode : "poster")}
+              className="inline-flex min-h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 text-[11px] font-medium hover:border-[var(--border-strong)] whitespace-nowrap"
+            >
+              <BookmarkPlus className="h-3 w-3" aria-hidden="true" /> Save Template
+            </button>
+            <button type="button" onClick={cloneActiveFrame} className="inline-flex min-h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] px-2 text-[11px] font-medium hover:border-[var(--border-strong)] whitespace-nowrap">
+              <Copy className="h-3 w-3" aria-hidden="true" /> Clone
+            </button>
+            <button type="button" onClick={resetTemplate} className="inline-flex min-h-7 items-center gap-1 rounded-md border border-[var(--border-strong)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-subtle)] whitespace-nowrap">
+              <RotateCcw className="h-3 w-3" aria-hidden="true" /> Reset Clean Grid
             </button>
           </div>
         </div>
@@ -1462,7 +1591,7 @@ draw();
               <Plus className="h-3 w-3" /> New Frame
             </button>
           </div>
-          <div className="flex items-center gap-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <button type="button" onClick={() => setShowGrid((g) => !g)} className={`inline-flex h-7 items-center gap-1 rounded border px-2 ${showGrid ? "border-[var(--ink)] font-semibold" : "border-[var(--border-hairline)] text-[var(--ink-muted)]"}`}>
               <Grid className="h-3 w-3" /> Grid
             </button>
@@ -1472,16 +1601,40 @@ draw();
             <button type="button" onClick={() => setShowRulers((r) => !r)} className={`inline-flex h-7 items-center rounded border px-2 ${showRulers ? "border-[var(--ink)] font-semibold" : "border-[var(--border-hairline)] text-[var(--ink-muted)]"}`}>
               Rulers
             </button>
+            <button type="button" onClick={() => setZoom((z) => Math.max(0.2, Number((z - 0.1).toFixed(2))))} aria-label="Zoom out" className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]">
+              <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
             <select aria-label="Zoom level" value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1.5 font-mono text-[11px] tabular-nums">
-              {[0.3, 0.45, 0.6, 0.75, 1, 1.25, 1.5].map((z) => (
+              {[0.25, 0.3, 0.45, 0.6, 0.75, 1, 1.25, 1.5].map((z) => (
                 <option key={z} value={z}>{Math.round(z * 100)}%</option>
               ))}
             </select>
+            <button type="button" onClick={() => setZoom((z) => Math.min(2, Number((z + 0.1).toFixed(2))))} aria-label="Zoom in" className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]">
+              <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <button type="button" onClick={zoomFit} className="inline-flex h-7 items-center rounded border border-[var(--border-hairline)] px-2 text-[11px] font-medium hover:border-[var(--border-strong)]">
+              Fit
+            </button>
             <button type="button" onClick={handleUndo} disabled={undoStack.length === 0} aria-label="Undo" className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] disabled:opacity-40"><Undo2 className="h-3.5 w-3.5" /></button>
             <button type="button" onClick={handleRedo} disabled={redoStack.length === 0} aria-label="Redo" className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] disabled:opacity-40"><Redo2 className="h-3.5 w-3.5" /></button>
+            <button type="button" onClick={() => window.print()} aria-label="Print design" className="inline-flex h-7 items-center gap-1 rounded border border-[var(--border-hairline)] px-2 text-[11px] font-medium hover:border-[var(--border-strong)]">
+              <Printer className="h-3 w-3" aria-hidden="true" /> Print
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Expandable 66+ Deterministic Template Library */}
+      <CreativeTemplateGallery
+        open={galleryOpen}
+        onClose={() => setGalleryOpen(false)}
+        defaultTab={(mode === "poster" || mode === "logo" || mode === "banner" ? mode : "all") as GalleryTab}
+        activeProjectName={project.name}
+        customTemplates={customTemplates}
+        onUseTemplate={loadCustomProject}
+        onSaveCurrentTemplate={handleSaveCurrentTemplate}
+        onDeleteCustomTemplate={handleDeleteCustomTemplate}
+      />
 
       {/* Main Separated 3-Pane Studio Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
@@ -1950,12 +2103,15 @@ draw();
                                     color: l.fill,
                                     fontSize: l.fontSize || 24,
                                     fontWeight: l.fontWeight || "600",
-                                    fontFamily: l.fontFamily || "Inter, system-ui, sans-serif",
-                                    lineHeight: l.lineHeight || 1.2,
+                                    fontFamily: l.fontFamily || "'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif",
+                                    lineHeight: l.lineHeight || 1.25,
                                     letterSpacing: l.letterSpacing ? `${l.letterSpacing}px` : undefined,
                                     textAlign: l.textAlign || "left",
                                     whiteSpace: "pre-wrap",
+                                    overflowWrap: "anywhere",
                                     wordBreak: "break-word",
+                                    overflow: "hidden",
+                                    boxSizing: "border-box",
                                     WebkitTextStroke:
                                       l.textStroke && l.textStrokeWidth
                                         ? `${l.textStrokeWidth}px ${l.textStroke}`

@@ -31,6 +31,7 @@ export interface DocumentTemplate {
   starterSubject?: string;
   starterBody?: string;
   starterClosing?: string;
+  tags?: string[];
 }
 
 export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
@@ -138,6 +139,63 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
     starterHeadline: "Communications Specialist",
     starterSummary:
       "Clear, concise communicator experienced in public relations, digital content strategy, editorial writing, and event coordination.",
+    tags: ["minimal", "modern", "clean"],
+  },
+  {
+    id: "cv-healthcare-clinical",
+    category: "cv",
+    name: "Healthcare & Clinical",
+    subtitle: "Structured credentials, rotations & certifications for medical staff.",
+    layout: "academic-serif",
+    accent: "#0f766e",
+    defaultShowPhoto: true,
+    defaultFont: "sans",
+    starterHeadline: "Registered Nurse · Clinical Coordinator",
+    starterSummary:
+      "Compassionate healthcare practitioner with strong experience in patient triage, ward coordination, infection control, and electronic health records.",
+    tags: ["healthcare", "academic", "ats"],
+  },
+  {
+    id: "cv-international-eu",
+    category: "cv",
+    name: "International / Europass Style",
+    subtitle: "Clean standardized layout for NGOs, embassies & global roles.",
+    layout: "ats-clean",
+    accent: "#1e3a8a",
+    defaultShowPhoto: true,
+    defaultFont: "sans",
+    starterHeadline: "International Program Officer",
+    starterSummary:
+      "Multilingual development specialist experienced in donor compliance, cross-border logistics, monitoring & evaluation, and stakeholder reporting.",
+    tags: ["international", "ats", "corporate"],
+  },
+  {
+    id: "cv-finance-audit",
+    category: "cv",
+    name: "Finance & Audit",
+    subtitle: "Executive numerical clarity built for banking, tax & compliance.",
+    layout: "executive-band",
+    accent: "#0f172a",
+    defaultShowPhoto: false,
+    defaultFont: "serif",
+    starterHeadline: "Senior Financial Analyst & Auditor",
+    starterSummary:
+      "Qualified finance professional managing statutory audits, budgeting forecasts, IFRS reporting, and internal control frameworks.",
+    tags: ["executive", "finance", "corporate"],
+  },
+  {
+    id: "cv-educator-lecturer",
+    category: "cv",
+    name: "Educator & School Lead",
+    subtitle: "Highlights teaching qualifications, curriculum design & student impact.",
+    layout: "sidebar-left",
+    accent: "#0369a1",
+    defaultShowPhoto: true,
+    defaultFont: "serif",
+    starterHeadline: "Secondary Educator & Department Head",
+    starterSummary:
+      "Committed educator designing student-centered lesson plans, assessment blueprints, and inclusive classroom programs.",
+    tags: ["academic", "education", "modern"],
   },
 
   // ======================== 5 RESUME TEMPLATES ========================
@@ -205,6 +263,77 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
     starterHeadline: "Independent Consultant & Designer",
     starterSummary:
       "Independent specialist partnering with startups, SMEs, and print shops to deliver turnkey branding, documents, and web solutions.",
+    tags: ["creative", "modern", "portfolio"],
+  },
+  {
+    id: "resume-product-startup",
+    category: "resume",
+    name: "Startup & Product",
+    subtitle: "Impact-first single page built for fast-moving product teams.",
+    layout: "modern-split",
+    accent: "#0f172a",
+    defaultShowPhoto: false,
+    defaultFont: "sans",
+    starterHeadline: "Product Manager · Growth & Systems",
+    starterSummary:
+      "Hands-on product builder translating user interviews into measurable launches, crisp roadmaps, and reliable customer workflows.",
+    tags: ["modern", "startup", "ats"],
+  },
+  {
+    id: "resume-sales-growth",
+    category: "resume",
+    name: "Sales & Growth",
+    subtitle: "Sharp quota, pipeline & client retention emphasis.",
+    layout: "executive-band",
+    accent: "#065f46",
+    defaultShowPhoto: true,
+    defaultFont: "sans",
+    starterHeadline: "Regional Sales Manager",
+    starterSummary:
+      "Revenue-focused account leader expanding B2B partnerships, negotiating enterprise renewals, and coaching high-performing field reps.",
+    tags: ["corporate", "executive", "modern"],
+  },
+  {
+    id: "resume-engineering-ats",
+    category: "resume",
+    name: "Engineering ATS Pro",
+    subtitle: "Dense, scannable layout tailored for software & civil engineers.",
+    layout: "ats-clean",
+    accent: "#1e293b",
+    defaultShowPhoto: false,
+    defaultFont: "sans",
+    starterHeadline: "Systems & Infrastructure Engineer",
+    starterSummary:
+      "Pragmatic engineer focused on dependable architectures, clean documentation, automated QA, and measurable performance improvements.",
+    tags: ["ats", "technical", "clean"],
+  },
+  {
+    id: "resume-hospitality-retail",
+    category: "resume",
+    name: "Operations & Hospitality",
+    subtitle: "Approachable format spotlighting guest experience & team shifts.",
+    layout: "sidebar-left",
+    accent: "#b45309",
+    defaultShowPhoto: true,
+    defaultFont: "sans",
+    starterHeadline: "Guest Operations Supervisor",
+    starterSummary:
+      "Service-driven supervisor coordinating front-desk teams, inventory schedules, supplier quality, and high-volume event hospitality.",
+    tags: ["modern", "service", "creative"],
+  },
+  {
+    id: "resume-minimal-onepage",
+    category: "resume",
+    name: "Swiss Minimalist One-Page",
+    subtitle: "Ultra-clean single page for executive and creative applications.",
+    layout: "minimalist",
+    accent: "#18181b",
+    defaultShowPhoto: false,
+    defaultFont: "sans",
+    starterHeadline: "Operations Lead & Strategist",
+    starterSummary:
+      "Concise executive summary focused on operational reliability, stakeholder alignment, and measurable project execution.",
+    tags: ["minimal", "ats", "executive"],
   },
 
   // ======================== 12 LETTER TEMPLATES ========================
@@ -375,13 +504,44 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
     starterBody:
       "Thank you sincerely for taking the time to meet with me on [Date] to discuss [Role / Project]. I truly enjoyed learning more about your team's priorities and how [Company Name] approaches [Key Initiative].\n\nOur conversation reinforced my enthusiasm for contributing my skills in [Strength 1] and [Strength 2]. Please feel free to reach out if there is any additional information I can provide.",
     starterClosing: "With appreciation,",
+    tags: ["cover-letter", "modern"],
+  },
+  {
+    id: "letter-career-change",
+    category: "letter",
+    name: "Career Change Cover Letter",
+    subtitle: "Frames transferable strengths confidently when pivoting industries.",
+    layout: "letter-modern",
+    accent: "#0f766e",
+    defaultShowPhoto: false,
+    defaultFont: "sans",
+    starterSubject: "Application for [Target Role] — Bringing Cross-Industry Strengths",
+    starterBody:
+      "I am excited to apply for the [Target Role] position at [Company Name]. While my earlier career centered on [Previous Field], the core discipline of [Transferable Skill 1] and [Transferable Skill 2] directly prepares me to contribute to your team.\n\nRecently, I completed [Course / Project] to strengthen my hands-on foundation in [New Field]. I bring fresh perspective, rapid learning, and a track record of delivering under pressure.",
+    starterClosing: "Sincerely,",
+    tags: ["cover-letter", "modern", "creative"],
+  },
+  {
+    id: "letter-grant-proposal",
+    category: "letter",
+    name: "Grant / Partnership Proposal",
+    subtitle: "Formal institutional letter requesting sponsorship or funding.",
+    layout: "letter-formal",
+    accent: "#1e3a8a",
+    defaultShowPhoto: false,
+    defaultFont: "serif",
+    starterSubject: "Proposal for Partnership & Support — [Initiative Name]",
+    starterBody:
+      "On behalf of [Organization Name], I am honored to present [Initiative Name] for your consideration. Our program addresses [Core Need] across [Target Community], reaching [Number] beneficiaries over [Duration].\n\nWe invite [Sponsor / Partner Name] to collaborate through [Funding / In-Kind Support]. Detailed budgets, timelines, and impact indicators are enclosed for your review.",
+    starterClosing: "Yours faithfully,",
+    tags: ["corporate", "academic", "formal"],
   },
 ];
 
 export const CATEGORY_LABELS: Record<DocumentCategory, string> = {
-  cv: "CV Templates (8)",
-  resume: "Resume Templates (5)",
-  letter: "Letter Templates (12)",
+  cv: `CV Templates (${DOCUMENT_TEMPLATES.filter((t) => t.category === "cv").length})`,
+  resume: `Resume Templates (${DOCUMENT_TEMPLATES.filter((t) => t.category === "resume").length})`,
+  letter: `Letter Templates (${DOCUMENT_TEMPLATES.filter((t) => t.category === "letter").length})`,
 };
 
 export function getTemplatesByCategory(cat: DocumentCategory): DocumentTemplate[] {

@@ -130,23 +130,46 @@ function getFontFamily(style: MemeFontStyle): string {
 }
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const paragraphs = text.split(/\n+/);
+  const safeMaxW = Math.max(24, maxWidth);
+  const paragraphs = text.split(/\r?\n/);
   const lines: string[] = [];
 
+  const breakLongWord = (word: string): string[] => {
+    if (ctx.measureText(word).width <= safeMaxW) return [word];
+    const parts: string[] = [];
+    let chunk = "";
+    for (const ch of word) {
+      const next = chunk + ch;
+      if (chunk && ctx.measureText(next).width > safeMaxW) {
+        parts.push(chunk);
+        chunk = ch;
+      } else {
+        chunk = next;
+      }
+    }
+    if (chunk) parts.push(chunk);
+    return parts;
+  };
+
   for (const para of paragraphs) {
-    const words = para.trim().split(/\s+/).filter(Boolean);
-    if (words.length === 0) continue;
+    const trimmed = para.trim();
+    if (!trimmed) {
+      lines.push("");
+      continue;
+    }
+    const rawWords = trimmed.split(/\s+/).filter(Boolean);
+    const words = rawWords.flatMap(breakLongWord);
     let current = words[0];
     for (let i = 1; i < words.length; i++) {
       const candidate = `${current} ${words[i]}`;
-      if (ctx.measureText(candidate).width <= maxWidth) {
+      if (ctx.measureText(candidate).width <= safeMaxW) {
         current = candidate;
       } else {
         lines.push(current);
         current = words[i];
       }
     }
-    lines.push(current);
+    if (current) lines.push(current);
   }
   return lines;
 }

@@ -12,9 +12,10 @@ export type UnifiedStudioTab = "frame" | "craft" | "wire" | "diagram";
 
 const FRAME_SUB_MODES: Array<{ id: StudioWorkspaceId; label: string; ext: string }> = [
   { id: "frame", label: "NagaFrame", ext: ".nagaframe.json" },
-  { id: "poster", label: "Poster", ext: ".nagaposter.json" },
-  { id: "flyer", label: "Flyer", ext: ".nagaflyer.json" },
-  { id: "banner", label: "Banner", ext: ".nagabanner.json" },
+  { id: "poster", label: "Posters (22+)", ext: ".nagaposter.json" },
+  { id: "logo", label: "Logos (22+)", ext: ".nagalogo.json" },
+  { id: "banner", label: "Banners (22+)", ext: ".nagabanner.json" },
+  { id: "flyer", label: "Flyers", ext: ".nagaflyer.json" },
   { id: "cards", label: "Cards & Certificates", ext: ".nagacard.json" },
 ];
 
@@ -44,7 +45,7 @@ const VALID_DIAGRAM_HASHES: DiagramTypeId[] = [
 function tabFromWorkspace(ws?: StudioWorkspaceId): UnifiedStudioTab {
   if (ws === "wire") return "wire";
   if (ws === "craft") return "craft";
-  if (ws === "frame" || ws === "poster" || ws === "flyer" || ws === "banner" || ws === "cards") return "frame";
+  if (ws === "frame" || ws === "poster" || ws === "logo" || ws === "flyer" || ws === "banner" || ws === "cards") return "frame";
   return "craft";
 }
 
@@ -88,10 +89,10 @@ export function NagaUnifiedStudio({
 
   const [activeTab, setActiveTab] = useState<UnifiedStudioTab>(resolvedStartTab);
   const [frameSubMode, setFrameSubMode] = useState<StudioWorkspaceId>(() => {
-    if (presetParam && ["frame", "poster", "flyer", "banner", "cards"].includes(presetParam)) {
+    if (presetParam && ["frame", "poster", "logo", "flyer", "banner", "cards"].includes(presetParam)) {
       return presetParam as StudioWorkspaceId;
     }
-    return initialWorkspace && ["frame", "poster", "flyer", "banner", "cards"].includes(initialWorkspace)
+    return initialWorkspace && ["frame", "poster", "logo", "flyer", "banner", "cards"].includes(initialWorkspace)
       ? initialWorkspace
       : "frame";
   });
@@ -113,9 +114,9 @@ export function NagaUnifiedStudio({
         setActiveTab(tabParam);
         if (tabParam === "frame") {
           const sub =
-            presetParam && ["frame", "poster", "flyer", "banner", "cards"].includes(presetParam)
+            presetParam && ["frame", "poster", "logo", "flyer", "banner", "cards"].includes(presetParam)
               ? presetParam
-              : ["frame", "poster", "flyer", "banner", "cards"].includes(hash)
+              : ["frame", "poster", "logo", "flyer", "banner", "cards"].includes(hash)
                 ? hash
                 : undefined;
           if (sub) setFrameSubMode(sub as StudioWorkspaceId);
@@ -134,7 +135,7 @@ export function NagaUnifiedStudio({
         setActiveTab("wire");
       } else if (hash === "craft") {
         setActiveTab("craft");
-      } else if (["frame", "poster", "flyer", "banner", "cards"].includes(hash)) {
+      } else if (["frame", "poster", "logo", "flyer", "banner", "cards"].includes(hash)) {
         setActiveTab("frame");
         setFrameSubMode(hash as StudioWorkspaceId);
       }

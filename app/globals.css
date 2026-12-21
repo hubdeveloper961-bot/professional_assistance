@@ -569,6 +569,21 @@ details > summary::-webkit-details-marker {
     break-after: auto;
     page-break-after: auto;
   }
+  .nf-print-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 12mm 14mm !important;
+    background: #ffffff !important;
+    color: #09090b !important;
+  }
+}
+
+.nf-wrap-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 html.nagafile-large-text {

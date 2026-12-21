@@ -50,8 +50,13 @@ export type ConstraintAxis = "start" | "end" | "center" | "stretch";
 
 export type TemplatePresetId =
   | "poster"
+  | "event-poster"
   | "flyer"
+  | "newsletter"
+  | "resume-a4"
+  | "pitch-slide"
   | "banner"
+  | "logo"
   | "business-card"
   | "id-card"
   | "certificate"
@@ -261,8 +266,13 @@ export interface TemplatePresetMeta {
 
 export const TEMPLATE_PRESETS: TemplatePresetMeta[] = [
   { id: "poster", label: "Poster", sizeText: "800×1200" },
+  { id: "event-poster", label: "Event Poster", sizeText: "800×1200" },
   { id: "flyer", label: "Flyer", sizeText: "800×1131" },
+  { id: "newsletter", label: "Newsletter (A4)", sizeText: "794×1123" },
+  { id: "resume-a4", label: "Resume (A4)", sizeText: "794×1123" },
+  { id: "pitch-slide", label: "Pitch Slide (16:9)", sizeText: "1280×720" },
   { id: "banner", label: "Banner", sizeText: "1200×400" },
+  { id: "logo", label: "Logo Mark", sizeText: "600×600" },
   { id: "business-card", label: "Business Card", sizeText: "1050×600", printSheetCols: 2, printSheetRows: 5 },
   { id: "id-card", label: "ID Card", sizeText: "1012×638", printSheetCols: 2, printSheetRows: 4 },
   { id: "certificate", label: "Certificate", sizeText: "1123×794" },
@@ -306,8 +316,8 @@ export function createLayer(partial: Partial<DesignLayer> & Pick<DesignLayer, "n
     radius: 0,
     shadow: false,
     clipMask: false,
-    fontFamily: "Inter, system-ui, sans-serif",
-    lineHeight: 1.2,
+    fontFamily: "'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif",
+    lineHeight: 1.25,
     letterSpacing: 0,
     textAlign: "left",
     constraints: { horizontal: "start", vertical: "start" },
@@ -597,6 +607,27 @@ export function hydrateTemplate(presetId: TemplatePresetId): DesignProject {
     };
   }
 
+  if (presetId === "logo") {
+    const fId = "frame-logo";
+    return {
+      version: "1.0",
+      name: "Logo Mark",
+      presetId,
+      activeFrameId: fId,
+      tokens: DEFAULT_TOKENS,
+      frames: [
+        buildFrame(fId, "Logo 600×600", 600, 600, 48, "none", "#ffffff", [
+          createLayer({ name: "Mark Container", kind: "rect", x: 196, y: 120, w: 208, h: 208, fill: "#0f172a", radius: 36, shadow: true, zIndex: 1 }),
+          createLayer({ name: "Corner Accent", kind: "rect", x: 356, y: 120, w: 48, h: 48, fill: "#0f766e", radius: 14, zIndex: 2 }),
+          createLayer({ name: "Glyph", kind: "text", x: 196, y: 170, w: 208, h: 112, text: "NS", fontSize: 82, fontWeight: "800", fill: "#ffffff", textAlign: "center", zIndex: 3 }),
+          createLayer({ name: "Brand Name", kind: "text", x: 48, y: 368, w: 504, h: 52, text: "NORTH STUDIO", fontSize: 38, fontWeight: "800", fill: "#0f172a", textAlign: "center", letterSpacing: 4, zIndex: 4 }),
+          createLayer({ name: "Rule", kind: "line", x: 240, y: 428, w: 120, h: 3, fill: "#0f766e", zIndex: 5 }),
+          createLayer({ name: "Tagline", kind: "text", x: 64, y: 446, w: 472, h: 28, text: "DESIGN & PRINT", fontSize: 15, fontWeight: "600", fill: "#475569", textAlign: "center", letterSpacing: 3, zIndex: 6 }),
+        ]),
+      ],
+    };
+  }
+
   if (presetId === "business-card") {
     const fId = "frame-bcard";
     return {
@@ -720,6 +751,137 @@ export function hydrateTemplate(presetId: TemplatePresetId): DesignProject {
           createLayer({ name: "Main Title", kind: "text", x: 64, y: 190, w: 690, h: 360, text: "BOLD CLEAN\nTHUMBNAIL\nTITLE", fontSize: 88, fontWeight: "900", fill: "#facc15", lineHeight: 1.06, fontFamily: "Impact, 'Arial Black', sans-serif", zIndex: 3 }),
           createLayer({ name: "Photo Card", kind: "rect", x: 790, y: 76, w: 426, h: 568, fill: "#1e293b", stroke: "#334155", strokeWidth: 4, radius: 24, zIndex: 4 }),
           createLayer({ name: "Photo Hint", kind: "text", x: 790, y: 336, w: 426, h: 48, text: "Upload Image", fontSize: 34, fontWeight: "700", fill: "#94a3b8", textAlign: "center", zIndex: 5 }),
+        ]),
+      ],
+    };
+  }
+
+  if (presetId === "event-poster") {
+    const fId = "frame-event-poster";
+    return {
+      version: "1.0",
+      name: "Editorial Event Poster",
+      presetId,
+      activeFrameId: fId,
+      tokens: DEFAULT_TOKENS,
+      frames: [
+        buildFrame(fId, "Event Poster 800×1200", 800, 1200, 56, "none", "#f8f8fa", [
+          createLayer({ name: "Top Band", kind: "rect", x: 0, y: 0, w: 800, h: 16, fill: "#09090b", zIndex: 1 }),
+          createLayer({ name: "Category Kicker", kind: "text", x: 56, y: 64, w: 688, h: 32, text: "ANNUAL SYMPOSIUM · DAR ES SALAAM", fontSize: 18, fontWeight: "700", fill: "#52525b", letterSpacing: 2, zIndex: 2 }),
+          createLayer({ name: "Headline", kind: "text", x: 56, y: 120, w: 688, h: 250, text: "Design &\nDigital\nSystems 2026", fontSize: 78, fontWeight: "800", fill: "#09090b", lineHeight: 1.04, zIndex: 3 }),
+          createLayer({ name: "Rule Top", kind: "line", x: 56, y: 400, w: 688, h: 3, fill: "#09090b", zIndex: 4 }),
+          createLayer({ name: "Date Label", kind: "text", x: 56, y: 428, w: 220, h: 26, text: "DATE", fontSize: 14, fontWeight: "700", fill: "#71717a", letterSpacing: 1.5, zIndex: 5 }),
+          createLayer({ name: "Date Value", kind: "text", x: 56, y: 460, w: 220, h: 66, text: "14–15 October\n2026", fontSize: 24, fontWeight: "700", fill: "#09090b", lineHeight: 1.25, zIndex: 6 }),
+          createLayer({ name: "Venue Label", kind: "text", x: 300, y: 428, w: 220, h: 26, text: "VENUE", fontSize: 14, fontWeight: "700", fill: "#71717a", letterSpacing: 1.5, zIndex: 7 }),
+          createLayer({ name: "Venue Value", kind: "text", x: 300, y: 460, w: 220, h: 66, text: "Civic Hall\nPlot 18, Center", fontSize: 24, fontWeight: "700", fill: "#09090b", lineHeight: 1.25, zIndex: 8 }),
+          createLayer({ name: "Time Label", kind: "text", x: 544, y: 428, w: 200, h: 26, text: "DOORS", fontSize: 14, fontWeight: "700", fill: "#71717a", letterSpacing: 1.5, zIndex: 9 }),
+          createLayer({ name: "Time Value", kind: "text", x: 544, y: 460, w: 200, h: 66, text: "09:00 EAT\nOpen Entry", fontSize: 24, fontWeight: "700", fill: "#09090b", lineHeight: 1.25, zIndex: 10 }),
+          createLayer({ name: "Feature Panel", kind: "rect", x: 56, y: 568, w: 688, h: 360, fill: "#09090b", radius: 18, zIndex: 11 }),
+          createLayer({ name: "Panel Eyebrow", kind: "text", x: 96, y: 616, w: 608, h: 30, text: "PROGRAM HIGHLIGHTS", fontSize: 16, fontWeight: "700", fill: "#94a3b8", letterSpacing: 2, zIndex: 12 }),
+          createLayer({ name: "Panel Copy", kind: "text", x: 96, y: 668, w: 608, h: 210, text: "01. Keynotes on practical print & web craft\n02. Hands-on typography and grid workshops\n03. Open portfolio reviews & networking", fontSize: 28, fontWeight: "600", fill: "#f8fafc", lineHeight: 1.55, zIndex: 13 }),
+          createLayer({ name: "Footer Line", kind: "line", x: 56, y: 988, w: 688, h: 2, fill: "#d4d4d8", zIndex: 14 }),
+          createLayer({ name: "Footer Info", kind: "text", x: 56, y: 1018, w: 460, h: 72, text: "Register at example.org/symposium\nInquiries: events@example.org", fontSize: 21, fontWeight: "500", fill: "#3f3f46", lineHeight: 1.45, zIndex: 15 }),
+          createLayer({ name: "Ticket CTA", kind: "rect", x: 540, y: 1020, w: 204, h: 64, fill: "#0f766e", radius: 12, zIndex: 16 }),
+          createLayer({ name: "Ticket CTA Text", kind: "text", x: 540, y: 1038, w: 204, h: 32, text: "RSVP NOW", fontSize: 19, fontWeight: "800", fill: "#ffffff", textAlign: "center", zIndex: 17 }),
+        ]),
+      ],
+    };
+  }
+
+  if (presetId === "resume-a4") {
+    const fId = "frame-resume-a4";
+    return {
+      version: "1.0",
+      name: "Modern Resume (A4)",
+      presetId,
+      activeFrameId: fId,
+      tokens: DEFAULT_TOKENS,
+      frames: [
+        buildFrame(fId, "Resume A4 794×1123", 794, 1123, 44, "none", "#ffffff", [
+          createLayer({ name: "Sidebar", kind: "rect", x: 0, y: 0, w: 248, h: 1123, fill: "#0f172a", zIndex: 1 }),
+          createLayer({ name: "Candidate Name", kind: "text", x: 288, y: 52, w: 462, h: 64, text: "FULL NAME HERE", fontSize: 40, fontWeight: "800", fill: "#09090b", lineHeight: 1.1, zIndex: 2 }),
+          createLayer({ name: "Role Subtitle", kind: "text", x: 288, y: 114, w: 462, h: 34, text: "Senior Product Designer & Front-End Lead", fontSize: 18, fontWeight: "600", fill: "#0f766e", zIndex: 3 }),
+          createLayer({ name: "Header Rule", kind: "line", x: 288, y: 162, w: 462, h: 2, fill: "#e4e4e7", zIndex: 4 }),
+          createLayer({ name: "Contact Heading", kind: "text", x: 32, y: 72, w: 184, h: 26, text: "CONTACT", fontSize: 13, fontWeight: "700", fill: "#94a3b8", letterSpacing: 1.5, zIndex: 5 }),
+          createLayer({ name: "Contact Details", kind: "text", x: 32, y: 108, w: 184, h: 140, text: "you@example.com\n+255 700 000 000\nDar es Salaam, TZ\nlinkedin.com/in/you", fontSize: 14, fontWeight: "400", fill: "#e2e8f0", lineHeight: 1.7, zIndex: 6 }),
+          createLayer({ name: "Skills Heading", kind: "text", x: 32, y: 296, w: 184, h: 26, text: "CORE SKILLS", fontSize: 13, fontWeight: "700", fill: "#94a3b8", letterSpacing: 1.5, zIndex: 7 }),
+          createLayer({ name: "Skills List", kind: "text", x: 32, y: 332, w: 184, h: 240, text: "Design Systems\nPrint Typography\nTypeScript & React\nAccessibility (WCAG)\nResearch & Testing\nPDF Workflows", fontSize: 14, fontWeight: "400", fill: "#e2e8f0", lineHeight: 1.75, zIndex: 8 }),
+          createLayer({ name: "Languages Heading", kind: "text", x: 32, y: 620, w: 184, h: 26, text: "LANGUAGES", fontSize: 13, fontWeight: "700", fill: "#94a3b8", letterSpacing: 1.5, zIndex: 9 }),
+          createLayer({ name: "Languages List", kind: "text", x: 32, y: 656, w: 184, h: 120, text: "English — Fluent\nSwahili — Native\nFrench — Basic", fontSize: 14, fontWeight: "400", fill: "#e2e8f0", lineHeight: 1.75, zIndex: 10 }),
+          createLayer({ name: "Summary Heading", kind: "text", x: 288, y: 192, w: 462, h: 26, text: "PROFILE SUMMARY", fontSize: 13, fontWeight: "700", fill: "#71717a", letterSpacing: 1.5, zIndex: 11 }),
+          createLayer({ name: "Summary Body", kind: "text", x: 288, y: 224, w: 462, h: 112, text: "Detail-oriented designer and engineer focused on accessible interfaces, crisp print deliverables, and reliable web applications. Experienced guiding projects from wireframes through production.", fontSize: 15, fontWeight: "400", fill: "#27272a", lineHeight: 1.55, zIndex: 12 }),
+          createLayer({ name: "Exp Heading", kind: "text", x: 288, y: 372, w: 462, h: 26, text: "EXPERIENCE", fontSize: 13, fontWeight: "700", fill: "#71717a", letterSpacing: 1.5, zIndex: 13 }),
+          createLayer({ name: "Exp 1 Title", kind: "text", x: 288, y: 408, w: 462, h: 52, text: "Lead Product Designer · Studio North\n2023 – Present", fontSize: 16, fontWeight: "700", fill: "#09090b", lineHeight: 1.4, zIndex: 14 }),
+          createLayer({ name: "Exp 1 Bullets", kind: "text", x: 288, y: 468, w: 462, h: 136, text: "• Delivered unified component library across 4 web tools.\n• Cut print-layout QA issues by 60% using strict grids.\n• Mentored 3 junior designers and documented standards.", fontSize: 14, fontWeight: "400", fill: "#3f3f46", lineHeight: 1.6, zIndex: 15 }),
+          createLayer({ name: "Exp 2 Title", kind: "text", x: 288, y: 632, w: 462, h: 52, text: "Web Designer · Coastal Media Lab\n2020 – 2023", fontSize: 16, fontWeight: "700", fill: "#09090b", lineHeight: 1.4, zIndex: 16 }),
+          createLayer({ name: "Exp 2 Bullets", kind: "text", x: 288, y: 692, w: 462, h: 136, text: "• Produced responsive campaign pages and brochures.\n• Standardized PDF export templates for client handoff.\n• Collaborated directly with editors and printers.", fontSize: 14, fontWeight: "400", fill: "#3f3f46", lineHeight: 1.6, zIndex: 17 }),
+          createLayer({ name: "Edu Heading", kind: "text", x: 288, y: 868, w: 462, h: 26, text: "EDUCATION", fontSize: 13, fontWeight: "700", fill: "#71717a", letterSpacing: 1.5, zIndex: 18 }),
+          createLayer({ name: "Edu Details", kind: "text", x: 288, y: 904, w: 462, h: 100, text: "B.Sc. Computer Science & Design\nUniversity Name · 2016 – 2020\nFirst Class Honours", fontSize: 15, fontWeight: "600", fill: "#18181b", lineHeight: 1.55, zIndex: 19 }),
+        ]),
+      ],
+    };
+  }
+
+  if (presetId === "newsletter") {
+    const fId = "frame-newsletter";
+    return {
+      version: "1.0",
+      name: "Team Newsletter (A4)",
+      presetId,
+      activeFrameId: fId,
+      tokens: DEFAULT_TOKENS,
+      frames: [
+        buildFrame(fId, "Newsletter A4 794×1123", 794, 1123, 44, "none", "#fafaf9", [
+          createLayer({ name: "Masthead Band", kind: "rect", x: 44, y: 40, w: 706, h: 120, fill: "#09090b", radius: 12, zIndex: 1 }),
+          createLayer({ name: "Issue Label", kind: "text", x: 72, y: 60, w: 650, h: 22, text: "ISSUE 12 · OCTOBER 2026 · MONTHLY BRIEF", fontSize: 13, fontWeight: "700", fill: "#a1a1aa", letterSpacing: 2, zIndex: 2 }),
+          createLayer({ name: "Masthead Title", kind: "text", x: 72, y: 88, w: 650, h: 52, text: "The Studio Digest", fontSize: 42, fontWeight: "800", fill: "#ffffff", fontFamily: "Georgia, 'Times New Roman', serif", zIndex: 3 }),
+          createLayer({ name: "Lead Card", kind: "rect", x: 44, y: 188, w: 706, h: 276, fill: "#ffffff", stroke: "#d4d4d8", strokeWidth: 2, radius: 12, zIndex: 4 }),
+          createLayer({ name: "Lead Eyebrow", kind: "text", x: 72, y: 214, w: 650, h: 22, text: "FEATURE STORY", fontSize: 12, fontWeight: "700", fill: "#0f766e", letterSpacing: 1.5, zIndex: 5 }),
+          createLayer({ name: "Lead Headline", kind: "text", x: 72, y: 244, w: 650, h: 78, text: "Building Reliable Local-First\nDocument Workflows", fontSize: 30, fontWeight: "800", fill: "#09090b", lineHeight: 1.2, zIndex: 6 }),
+          createLayer({ name: "Lead Body", kind: "text", x: 72, y: 334, w: 650, h: 108, text: "Over the past quarter our team standardized reusable PDF templates, clear grid margins, and offline export tools so every department ships crisp documents without formatting surprises.", fontSize: 16, fontWeight: "400", fill: "#3f3f46", lineHeight: 1.55, zIndex: 7 }),
+          createLayer({ name: "Col 1 Card", kind: "rect", x: 44, y: 492, w: 341, h: 320, fill: "#ffffff", stroke: "#d4d4d8", strokeWidth: 2, radius: 12, zIndex: 8 }),
+          createLayer({ name: "Col 1 Title", kind: "text", x: 68, y: 520, w: 293, h: 52, text: "Upcoming Workshop\nDates", fontSize: 22, fontWeight: "700", fill: "#09090b", lineHeight: 1.22, zIndex: 9 }),
+          createLayer({ name: "Col 1 Body", kind: "text", x: 68, y: 588, w: 293, h: 196, text: "Oct 18 — Typography & Spacing\nOct 25 — Exam Blueprint Design\nNov 02 — Accessible PDF Prep\n\nReserve a seat with the training coordinator before Friday.", fontSize: 15, fontWeight: "400", fill: "#3f3f46", lineHeight: 1.6, zIndex: 10 }),
+          createLayer({ name: "Col 2 Card", kind: "rect", x: 409, y: 492, w: 341, h: 320, fill: "#ffffff", stroke: "#d4d4d8", strokeWidth: 2, radius: 12, zIndex: 11 }),
+          createLayer({ name: "Col 2 Title", kind: "text", x: 433, y: 520, w: 293, h: 52, text: "Quick Highlights &\nUpdates", fontSize: 22, fontWeight: "700", fill: "#09090b", lineHeight: 1.22, zIndex: 12 }),
+          createLayer({ name: "Col 2 Body", kind: "text", x: 433, y: 588, w: 293, h: 196, text: "• Added A4 print-ready margins\n• Global GPA preset calculator\n• Standardized report covers\n\nSend next month's notes to editors@example.org.", fontSize: 15, fontWeight: "400", fill: "#3f3f46", lineHeight: 1.6, zIndex: 13 }),
+          createLayer({ name: "Quote Strip", kind: "rect", x: 44, y: 840, w: 706, h: 168, fill: "#f4f4f5", radius: 12, zIndex: 14 }),
+          createLayer({ name: "Quote Text", kind: "text", x: 76, y: 874, w: 642, h: 98, text: "“Clarity in structure creates space for better thinking and faster collaboration.” — Editorial Team", fontSize: 22, fontWeight: "600", fill: "#18181b", textAlign: "center", fontFamily: "Georgia, 'Times New Roman', serif", lineHeight: 1.45, zIndex: 15 }),
+          createLayer({ name: "Footer Rule", kind: "line", x: 44, y: 1038, w: 706, h: 1, fill: "#d4d4d8", zIndex: 16 }),
+          createLayer({ name: "Footer Text", kind: "text", x: 44, y: 1054, w: 706, h: 28, text: "Studio Digest  ·  example.org  ·  Published Monthly", fontSize: 13, fontWeight: "500", fill: "#71717a", textAlign: "center", zIndex: 17 }),
+        ]),
+      ],
+    };
+  }
+
+  if (presetId === "pitch-slide") {
+    const fId = "frame-pitch-slide";
+    return {
+      version: "1.0",
+      name: "Executive Pitch Slide (16:9)",
+      presetId,
+      activeFrameId: fId,
+      tokens: DEFAULT_TOKENS,
+      frames: [
+        buildFrame(fId, "Pitch Slide 1280×720", 1280, 720, 64, "desktop", "#ffffff", [
+          createLayer({ name: "Slide Eyebrow", kind: "text", x: 64, y: 56, w: 600, h: 26, text: "02 · SOLUTION OVERVIEW", fontSize: 16, fontWeight: "700", fill: "#0f766e", letterSpacing: 2, zIndex: 1 }),
+          createLayer({ name: "Slide Title", kind: "text", x: 64, y: 96, w: 1152, h: 86, text: "Three pillars behind a faster workflow", fontSize: 52, fontWeight: "800", fill: "#09090b", lineHeight: 1.12, zIndex: 2 }),
+          createLayer({ name: "Subhead", kind: "text", x: 64, y: 186, w: 920, h: 48, text: "Designed for teams who need reliable print, document, and study tools without cloud lock-in.", fontSize: 22, fontWeight: "400", fill: "#52525b", lineHeight: 1.4, zIndex: 3 }),
+          createLayer({ name: "Card 1", kind: "rect", x: 64, y: 274, w: 360, h: 320, fill: "#f4f4f5", radius: 18, zIndex: 4 }),
+          createLayer({ name: "Card 1 Num", kind: "text", x: 96, y: 310, w: 296, h: 44, text: "01", fontSize: 34, fontWeight: "800", fill: "#0f766e", zIndex: 5 }),
+          createLayer({ name: "Card 1 Title", kind: "text", x: 96, y: 372, w: 296, h: 42, text: "Strict Grid Discipline", fontSize: 26, fontWeight: "700", fill: "#09090b", zIndex: 6 }),
+          createLayer({ name: "Card 1 Body", kind: "text", x: 96, y: 428, w: 296, h: 132, text: "Every element opens aligned to safe margins with automatic wrapping so zero labels clip on export.", fontSize: 18, fontWeight: "400", fill: "#3f3f46", lineHeight: 1.5, zIndex: 7 }),
+          createLayer({ name: "Card 2", kind: "rect", x: 460, y: 274, w: 360, h: 320, fill: "#f4f4f5", radius: 18, zIndex: 8 }),
+          createLayer({ name: "Card 2 Num", kind: "text", x: 492, y: 310, w: 296, h: 44, text: "02", fontSize: 34, fontWeight: "800", fill: "#0f766e", zIndex: 9 }),
+          createLayer({ name: "Card 2 Title", kind: "text", x: 492, y: 372, w: 296, h: 42, text: "100% Local Privacy", fontSize: 26, fontWeight: "700", fill: "#09090b", zIndex: 10 }),
+          createLayer({ name: "Card 2 Body", kind: "text", x: 492, y: 428, w: 296, h: 132, text: "Processing executes directly inside the browser with offline export to PDF, PNG, SVG, and JSON.", fontSize: 18, fontWeight: "400", fill: "#3f3f46", lineHeight: 1.5, zIndex: 11 }),
+          createLayer({ name: "Card 3", kind: "rect", x: 856, y: 274, w: 360, h: 320, fill: "#09090b", radius: 18, zIndex: 12 }),
+          createLayer({ name: "Card 3 Num", kind: "text", x: 888, y: 310, w: 296, h: 44, text: "03", fontSize: 34, fontWeight: "800", fill: "#5eead4", zIndex: 13 }),
+          createLayer({ name: "Card 3 Title", kind: "text", x: 888, y: 372, w: 296, h: 42, text: "Print-Ready Output", fontSize: 26, fontWeight: "700", fill: "#ffffff", zIndex: 14 }),
+          createLayer({ name: "Card 3 Body", kind: "text", x: 888, y: 428, w: 296, h: 132, text: "Matched typography and clean margins across A4 handouts, posters, resumes, and slide decks.", fontSize: 18, fontWeight: "400", fill: "#e4e4e7", lineHeight: 1.5, zIndex: 15 }),
+          createLayer({ name: "Footer Line", kind: "line", x: 64, y: 638, w: 1152, h: 1, fill: "#e4e4e7", zIndex: 16 }),
+          createLayer({ name: "Footer Left", kind: "text", x: 64, y: 656, w: 500, h: 28, text: "Organization Name · Presentation Deck", fontSize: 15, fontWeight: "500", fill: "#71717a", zIndex: 17 }),
+          createLayer({ name: "Footer Right", kind: "text", x: 960, y: 656, w: 256, h: 28, text: "2 / 10", fontSize: 15, fontWeight: "600", fill: "#52525b", textAlign: "right", zIndex: 18 }),
         ]),
       ],
     };
@@ -888,12 +1050,38 @@ export function exportFrameToSvg(frame: DesignFrame): string {
       if (l.kind === "text") {
         const anchor = l.textAlign === "center" ? "middle" : l.textAlign === "right" ? "end" : "start";
         const tx = l.textAlign === "center" ? cx : l.textAlign === "right" ? l.x + l.w : l.x;
-        const lines = (l.text || "").split(/\r?\n/);
-        const lh = (l.fontSize || 24) * (l.lineHeight || 1.2);
-        const tspans = lines
+        const fSize = l.fontSize || 24;
+        const approxCharW = Math.max(5, fSize * 0.56);
+        const maxChars = Math.max(6, Math.floor(l.w / approxCharW));
+        const wrapped: string[] = [];
+        for (const para of (l.text || "").split(/\r?\n/)) {
+          const words = para.split(/\s+/).filter(Boolean);
+          if (words.length === 0) {
+            wrapped.push("");
+            continue;
+          }
+          let line = "";
+          for (const w of words) {
+            if (!line) {
+              line = w;
+            } else if (`${line} ${w}`.length <= maxChars) {
+              line = `${line} ${w}`;
+            } else {
+              wrapped.push(line);
+              line = w;
+            }
+            while (line.length > maxChars) {
+              wrapped.push(line.slice(0, maxChars));
+              line = line.slice(maxChars);
+            }
+          }
+          if (line) wrapped.push(line);
+        }
+        const lh = fSize * (l.lineHeight || 1.25);
+        const tspans = wrapped
           .map((line, i) => `<tspan x="${tx}" dy="${i === 0 ? 0 : lh}">${esc(line)}</tspan>`)
           .join("");
-        return `<text x="${tx}" y="${l.y + (l.fontSize || 24)}" text-anchor="${anchor}" fill="${l.fill}" font-family="${esc(l.fontFamily || "sans-serif")}" font-size="${l.fontSize || 24}" font-weight="${l.fontWeight || "600"}" letter-spacing="${l.letterSpacing || 0}" ${style}${tr}>${tspans}</text>`;
+        return `<text x="${tx}" y="${l.y + fSize}" text-anchor="${anchor}" fill="${l.fill}" font-family="${esc(l.fontFamily || "'Plus Jakarta Sans', system-ui, sans-serif")}" font-size="${fSize}" font-weight="${l.fontWeight || "600"}" letter-spacing="${l.letterSpacing || 0}" ${style}${tr}>${tspans}</text>`;
       }
       return "";
     })
@@ -1041,21 +1229,67 @@ export async function renderFrameToCanvas(frame: DesignFrame, targetCanvas?: HTM
       });
     } else if (layer.kind === "text") {
       const fSize = layer.fontSize || 24;
-      ctx.font = `${layer.fontWeight || "600"} ${fSize}px ${layer.fontFamily || "Inter, system-ui, sans-serif"}`;
+      ctx.font = `${layer.fontWeight || "600"} ${fSize}px ${layer.fontFamily || "'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif"}`;
       ctx.fillStyle = layer.fill;
       ctx.textBaseline = "top";
       ctx.textAlign = layer.textAlign || "left";
-      const tx = layer.textAlign === "center" ? cx : layer.textAlign === "right" ? layer.x + layer.w : layer.x;
-      const lines = (layer.text || "").split(/\r?\n/);
-      const lh = fSize * (layer.lineHeight || 1.2);
-      lines.forEach((line, idx) => {
+      const safeW = Math.max(24, layer.w);
+      const tx = layer.textAlign === "center" ? cx : layer.textAlign === "right" ? layer.x + safeW : layer.x;
+      const lh = fSize * (layer.lineHeight || 1.25);
+
+      // Word-wrap with character-level fallback (matches overflow-wrap: anywhere)
+      const breakToken = (word: string): string[] => {
+        if (ctx.measureText(word).width <= safeW) return [word];
+        const parts: string[] = [];
+        let buf = "";
+        for (const ch of word) {
+          const next = buf + ch;
+          if (buf && ctx.measureText(next).width > safeW) {
+            parts.push(buf);
+            buf = ch;
+          } else {
+            buf = next;
+          }
+        }
+        if (buf) parts.push(buf);
+        return parts;
+      };
+
+      const wrappedLines: string[] = [];
+      for (const para of (layer.text || "").split(/\r?\n/)) {
+        const trimmed = para.trim();
+        if (!trimmed) {
+          wrappedLines.push("");
+          continue;
+        }
+        const words = trimmed.split(/\s+/).filter(Boolean).flatMap(breakToken);
+        let cur = words[0];
+        for (let i = 1; i < words.length; i++) {
+          const candidate = `${cur} ${words[i]}`;
+          if (ctx.measureText(candidate).width <= safeW) {
+            cur = candidate;
+          } else {
+            wrappedLines.push(cur);
+            cur = words[i];
+          }
+        }
+        if (cur) wrappedLines.push(cur);
+      }
+
+      // Clip softly to layer box height so text never spills over adjacent elements
+      ctx.beginPath();
+      ctx.rect(layer.x - 4, layer.y - 2, safeW + 8, Math.max(lh, layer.h + 4));
+      ctx.clip();
+
+      wrappedLines.forEach((line, idx) => {
         const ly = layer.y + idx * lh;
+        if (ly > layer.y + layer.h + lh * 0.25) return;
         if (layer.textStroke && layer.textStrokeWidth) {
           ctx.lineWidth = layer.textStrokeWidth;
           ctx.strokeStyle = layer.textStroke;
-          ctx.strokeText(line, tx, ly, layer.w);
+          ctx.strokeText(line, tx, ly);
         }
-        ctx.fillText(line, tx, ly, layer.w);
+        ctx.fillText(line, tx, ly);
       });
     }
 
