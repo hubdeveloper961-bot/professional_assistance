@@ -122,11 +122,10 @@ const themeAndDirInitScript = `
 (function(){
   try {
     var saved = localStorage.getItem('nagafile-theme');
-    var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    if (saved === 'dark' || (!saved && prefersDark)) {
-      document.documentElement.classList.add('dark');
-    } else {
+    if (saved === 'light') {
       document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
     }
     var lang = localStorage.getItem('nagafile-locale-v2') || localStorage.getItem('nagafile-lang');
     if (lang) {

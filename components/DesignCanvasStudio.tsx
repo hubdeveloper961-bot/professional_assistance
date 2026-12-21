@@ -6,6 +6,7 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  ArrowUpToLine,
   Bold,
   ChevronDown,
   ChevronRight,
@@ -14,21 +15,30 @@ import {
   Eye,
   EyeOff,
   FileJson,
+  FlipHorizontal2,
   FolderOpen,
+  Group,
   ImagePlus,
   Italic,
+  Layers,
   LayoutTemplate,
   Lock,
+  Palette,
   Printer,
   Redo2,
   RotateCcw,
   Search,
+  Shapes,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
+  Type,
   Undo2,
+  Wrench,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import { ResizableStudioFrame } from "@/src/components/shell/ResizableStudioFrame";
 import type {
   Canvas as FabricCanvas,
   FabricObject,
@@ -122,8 +132,14 @@ interface InspectorMetrics {
 
 export function DesignCanvasStudio({
   onNotify = () => {},
+  leftCollapsed = false,
+  rightCollapsed = false,
+  resetSignal = 0,
 }: {
   onNotify?: (msg: string, kind?: "info" | "success" | "error") => void;
+  leftCollapsed?: boolean;
+  rightCollapsed?: boolean;
+  resetSignal?: number;
 }) {
   const canvasHostRef = useRef<HTMLCanvasElement>(null);
   const fabricRef = useRef<FabricCanvas | null>(null);
@@ -163,6 +179,11 @@ export function DesignCanvasStudio({
   const [snapGuideX, setSnapGuideX] = useState<number | null>(null);
   const [snapGuideY, setSnapGuideY] = useState<number | null>(null);
   const [inspector, setInspector] = useState<InspectorMetrics | null>(null);
+
+  // Studio drawer tabs (Left Assets / Right Inspector vs 100 Tools)
+  const [leftTab, setLeftTab] = useState<"templates" | "elements" | "text" | "media" | "brand" | "layers">("templates");
+  const [rightTab, setRightTab] = useState<"inspector" | "tools">("inspector");
+  const [formatQuery, setFormatQuery] = useState("");
 
   // Tool Browser (100 tools searchable & collapsible)
   const [toolSearch, setToolSearch] = useState("");
@@ -1463,416 +1484,872 @@ export function DesignCanvasStudio({
     onNotify("Exported PDF.", "success");
   };
 
+  // Canvas keyboard shortcuts: Delete/Backspace, Undo/Redo, Duplicate, Esc
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const c = fabricRef.current;
+      const active = c?.getActiveObject() as (FabricObject & { isEditing?: boolean }) | undefined;
+      if (active?.isEditing) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) void handleRedo();
+        else void handleUndo();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        void handleRedo();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        void handleDuplicate();
+      } else if (e.key === "Escape") {
+        if (activeMode === "pen" && penPoints.length > 0) {
+          setPenPoints([]);
+          setActiveMode("select");
+        } else if (c) {
+          c.discardActiveObject();
+          c.renderAll();
+          refreshLayersAndSelection();
+        }
+      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedCount > 0) {
+        e.preventDefault();
+        handleDelete();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeMode, handleDelete, handleDuplicate, handleRedo, handleUndo, penPoints.length, refreshLayersAndSelection, selectedCount]);
+
   const displayW = Math.round(activeFormat.width * effectiveScale);
   const displayH = Math.round(activeFormat.height * effectiveScale);
   const rulerStepPx = activeFormat.width > 1000 ? 200 : 100;
   const xTicks = Array.from({ length: Math.floor(activeFormat.width / rulerStepPx) + 1 }, (_, i) => i * rulerStepPx);
   const yTicks = Array.from({ length: Math.floor(activeFormat.height / rulerStepPx) + 1 }, (_, i) => i * rulerStepPx);
 
+  const filteredFormats = formatQuery.trim()
+    ? FORMAT_PRESETS.filter(
+        (f) =>
+          f.label.toLowerCase().includes(formatQuery.trim().toLowerCase()) ||
+          f.note.toLowerCase().includes(formatQuery.trim().toLowerCase())
+      )
+    : FORMAT_PRESETS;
+
+  const floatingBarLeft = inspector
+    ? Math.max(12, Math.min(Math.max(12, displayW - 220), Math.round((inspector.x + inspector.w / 2) * effectiveScale - 110)))
+    : 12;
+  const floatingBarTop = inspector
+    ? Math.max(8, Math.round(inspector.y * effectiveScale) - 42)
+    : 8;
+
+  const leftDrawer = (
+    <div className="flex flex-col h-full text-xs">
+      {/* Compact Icon Tab Bar */}
+      <div className="grid grid-cols-6 border-b border-[var(--border-hairline)] bg-[var(--panel-header)] p-1 gap-0.5">
+        {(
+          [
+            { id: "templates", label: "Templates", icon: LayoutTemplate },
+            { id: "elements", label: "Elements", icon: Shapes },
+            { id: "text", label: "Text", icon: Type },
+            { id: "media", label: "Media", icon: ImagePlus },
+            { id: "brand", label: "Brand", icon: Palette },
+            { id: "layers", label: "Layers", icon: Layers },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = leftTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              title={tab.label}
+              onClick={() => setLeftTab(tab.id)}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-md py-1.5 text-[9.5px] font-medium transition-colors ${
+                active
+                  ? "bg-[var(--accent-studio)] text-[var(--accent-studio-ink)]"
+                  : "text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              <span className="truncate max-w-full">{tab.label.slice(0, 5)}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Drawer Content */}
+      <div className="p-3 space-y-2.5 flex-1 overflow-y-auto">
+        {leftTab === "templates" && (
+          <>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--ink-muted)]" />
+              <input
+                value={formatQuery}
+                onChange={(e) => setFormatQuery(e.target.value)}
+                placeholder="Search formats…"
+                className="h-8 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] pl-8 pr-2 text-[11px]"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {filteredFormats.map((f) => {
+                const isSelected = f.id === formatId;
+                const aspect = f.width / f.height;
+                const boxW = aspect >= 1 ? 38 : Math.max(18, Math.round(30 * aspect));
+                const boxH = aspect >= 1 ? Math.max(16, Math.round(38 / aspect)) : 30;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFormatId(f.id)}
+                    className={`flex flex-col items-center gap-1.5 rounded-lg border p-2 text-center transition-colors ${
+                      isSelected
+                        ? "border-[var(--accent-studio)] bg-[var(--accent-studio)]/10 text-[var(--ink)]"
+                        : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] hover:border-[var(--border-strong)]"
+                    }`}
+                  >
+                    <div className="flex h-9 items-center justify-center">
+                      <div
+                        className="rounded-xs border border-[var(--border-strong)] bg-[var(--surface)]"
+                        style={{ width: boxW, height: boxH }}
+                      />
+                    </div>
+                    <span className="text-[10.5px] font-semibold leading-tight truncate w-full">{f.label}</span>
+                    <span className="font-mono text-[9px] text-[var(--ink-muted)] tabular-nums">
+                      {f.width}×{f.height}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {leftTab === "elements" && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-[var(--ink)]">Quick Shapes & Generators</h3>
+              <input
+                type="color"
+                aria-label="Active swatch"
+                value={activeSwatch}
+                onChange={(e) => setActiveSwatch(e.target.value)}
+                className="h-5 w-6 rounded border border-[var(--border-hairline)]"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { id: "shape-rect", label: "Rectangle" },
+                { id: "shape-rounded", label: "Rounded Box" },
+                { id: "shape-circle", label: "Circle" },
+                { id: "shape-ellipse", label: "Ellipse" },
+                { id: "shape-triangle", label: "Triangle" },
+                { id: "shape-hexagon", label: "Hexagon" },
+                { id: "shape-star-5", label: "5-Pt Star" },
+                { id: "shape-star-8", label: "8-Pt Burst" },
+                { id: "gen-gear", label: "Gear" },
+                { id: "gen-callout", label: "Callout" },
+                { id: "gen-badge", label: "Seal Badge" },
+                { id: "gen-ribbon", label: "Ribbon" },
+                { id: "gen-wave", label: "Wave" },
+                { id: "gen-divider", label: "Divider" },
+                { id: "gen-grid", label: "Grid Block" },
+                { id: "gen-spiral", label: "Spiral" },
+                { id: "gen-qr", label: "QR Code" },
+                { id: "gen-barcode", label: "Barcode" },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => void executeVectorTool(item.id)}
+                  className="min-h-8 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 text-[11px] font-medium hover:border-[var(--border-strong)] hover:text-[var(--ink)] truncate"
+                >
+                  {item.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={addArrowShape}
+                className="col-span-2 min-h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-2 text-[11px] font-medium hover:bg-[var(--surface)]"
+              >
+                + Insert Vector Arrow
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRightTab("tools")}
+              className="w-full min-h-8 rounded-lg border border-[var(--border-hairline)] text-[11px] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+            >
+              Browse All {VECTOR_TOOLS_COUNT} Tools →
+            </button>
+          </div>
+        )}
+
+        {leftTab === "text" && (
+          <div className="space-y-2">
+            <h3 className="font-semibold text-[var(--ink)]">Add Typography</h3>
+            <button
+              type="button"
+              onClick={() => void executeVectorTool("txt-heading")}
+              className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] p-2.5 text-left hover:border-[var(--accent-studio)]"
+            >
+              <span className="block font-display text-base font-bold text-[var(--ink)]">Add a heading</span>
+              <span className="text-[10px] text-[var(--ink-muted)]">Bold display title layer</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void executeVectorTool("txt-subhead")}
+              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2.5 text-left hover:border-[var(--border-strong)]"
+            >
+              <span className="block text-sm font-semibold text-[var(--ink)]">Add a subheading</span>
+              <span className="text-[10px] text-[var(--ink-muted)]">Section or deck lead</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void executeVectorTool("txt-body")}
+              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2.5 text-left hover:border-[var(--border-strong)]"
+            >
+              <span className="block text-xs text-[var(--ink-secondary)]">Add body copy paragraph</span>
+              <span className="text-[10px] text-[var(--ink-muted)]">Auto-wrapped text box</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void executeVectorTool("txt-curved")}
+              className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2.5 text-left hover:border-[var(--border-strong)]"
+            >
+              <span className="block text-xs font-semibold text-[var(--ink)]">Curved / Arc Text Badge</span>
+              <span className="text-[10px] text-[var(--ink-muted)]">Editable radius & flip</span>
+            </button>
+          </div>
+        )}
+
+        {leftTab === "media" && (
+          <div className="space-y-2.5">
+            <h3 className="font-semibold text-[var(--ink)]">Uploads & Projects</h3>
+            <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)] py-7 px-3 cursor-pointer text-center hover:border-[var(--accent-studio)]">
+              <ImagePlus className="h-5 w-5 text-[var(--ink-secondary)]" />
+              <span className="text-[11px] font-semibold">Upload Image Layer</span>
+              <span className="text-[10px] text-[var(--ink-muted)]">PNG, JPG, WebP, SVG</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(e) => {
+                  handleUploadImage(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={exportProjectJson}
+                className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[11px]"
+              >
+                <FileJson className="h-3.5 w-3.5" /> Save JSON
+              </button>
+              <label className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[11px]">
+                <FolderOpen className="h-3.5 w-3.5" /> Open JSON
+                <input
+                  type="file"
+                  accept=".json"
+                  className="sr-only"
+                  onChange={(e) => {
+                    importProjectJson(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
+        {leftTab === "brand" && (
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <h3 className="font-semibold text-[var(--ink)]">Canvas Background</h3>
+              <div className="grid grid-cols-4 gap-1.5">
+                {BG_PRESETS.map((bg) => (
+                  <button
+                    key={bg.id}
+                    type="button"
+                    title={bg.label}
+                    onClick={() => applyBgPreset(bg)}
+                    className="h-8 rounded-md border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
+                    style={{
+                      background:
+                        bg.mode === "gradient"
+                          ? `linear-gradient(135deg, ${bg.c1}, ${bg.c2})`
+                          : bg.c1,
+                    }}
+                  />
+                ))}
+                <label className="flex h-8 cursor-pointer items-center justify-center rounded-md border border-[var(--border-hairline)] text-[10px] hover:border-[var(--border-strong)]">
+                  Pick
+                  <input
+                    type="color"
+                    value={bgColor}
+                    onChange={(e) => {
+                      setBgColor(e.target.value);
+                      if (fabricRef.current) {
+                        fabricRef.current.backgroundColor = e.target.value;
+                        fabricRef.current.renderAll();
+                        pushHistory();
+                      }
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-2.5">
+              <h3 className="font-semibold text-[var(--ink)]">Brand Swatch & Frame</h3>
+              <div className="flex items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2 text-[11px] cursor-pointer">
+                  <input
+                    type="color"
+                    value={activeSwatch}
+                    onChange={(e) => setActiveSwatch(e.target.value)}
+                    className="h-6 w-8 rounded border border-[var(--border-hairline)]"
+                  />
+                  <span className="font-mono text-[10px]">{activeSwatch}</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={toggleBorder}
+                  className={`min-h-7 rounded-md border px-2.5 text-[10.5px] font-medium ${
+                    showBorder
+                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                      : "border-[var(--border-hairline)] bg-[var(--surface-subtle)]"
+                  }`}
+                >
+                  {showBorder ? "Border On" : "Add Border"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {leftTab === "layers" && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-[var(--ink)]">Layers ({layers.length})</h3>
+              {selectedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void executeVectorTool("layer-group")}
+                  className="rounded border border-[var(--border-hairline)] px-1.5 py-0.5 text-[10px] hover:border-[var(--border-strong)]"
+                >
+                  Group
+                </button>
+              )}
+            </div>
+            <div className="space-y-1">
+              {[...layers].reverse().map((l) => (
+                <div
+                  key={l.index}
+                  className={`flex items-center justify-between gap-1 rounded-md border px-2 py-1.5 text-[10.5px] ${
+                    selectedIndex === l.index
+                      ? "border-[var(--accent-studio)] bg-[var(--accent-studio)] text-[var(--accent-studio-ink)]"
+                      : "border-[var(--border-hairline)] bg-[var(--surface-subtle)]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const c = fabricRef.current;
+                      const obj = c?.getObjects()[l.index];
+                      if (c && obj) {
+                        c.setActiveObject(obj);
+                        c.renderAll();
+                        refreshLayersAndSelection();
+                      }
+                    }}
+                    className="flex-1 truncate text-left"
+                  >
+                    {l.name}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Toggle visibility"
+                    onClick={() => {
+                      const c = fabricRef.current;
+                      const obj = c?.getObjects()[l.index];
+                      if (c && obj) {
+                        obj.set({ visible: obj.visible === false });
+                        c.renderAll();
+                        refreshLayersAndSelection();
+                        pushHistory();
+                      }
+                    }}
+                    className="p-0.5"
+                  >
+                    {l.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                  </button>
+                  {l.locked && <Lock className="h-3 w-3 shrink-0" />}
+                </div>
+              ))}
+              {layers.length === 0 && (
+                <p className="py-4 text-center text-[11px] text-[var(--ink-muted)]">No layers yet.</p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const rightDrawer = (
+    <div className="flex flex-col h-full text-xs">
+      {/* Segmented Inspector / Tools Tabs */}
+      <div className="grid grid-cols-2 border-b border-[var(--border-hairline)] bg-[var(--panel-header)] p-1 gap-1">
+        <button
+          type="button"
+          onClick={() => setRightTab("inspector")}
+          className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md text-[11px] font-semibold transition-colors ${
+            rightTab === "inspector"
+              ? "bg-[var(--surface)] text-[var(--ink)] border border-[var(--border-hairline)] shadow-xs"
+              : "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+          }`}
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" /> Inspector
+        </button>
+        <button
+          type="button"
+          onClick={() => setRightTab("tools")}
+          className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md text-[11px] font-semibold transition-colors ${
+            rightTab === "tools"
+              ? "bg-[var(--surface)] text-[var(--ink)] border border-[var(--border-hairline)] shadow-xs"
+              : "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+          }`}
+        >
+          <Wrench className="h-3.5 w-3.5" /> Tools ({VECTOR_TOOLS_COUNT})
+        </button>
+      </div>
+
+      <div className="p-3 space-y-3 flex-1 overflow-y-auto">
+        {rightTab === "tools" ? (
+          <>
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-[var(--ink)]">All Vector Tools</span>
+              <label className="inline-flex items-center gap-1 text-[10px] text-[var(--ink-muted)] cursor-pointer">
+                Color
+                <input
+                  type="color"
+                  value={activeSwatch}
+                  onChange={(e) => setActiveSwatch(e.target.value)}
+                  className="h-5 w-6 rounded border border-[var(--border-hairline)]"
+                />
+              </label>
+            </div>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--ink-muted)]" />
+              <input
+                value={toolSearch}
+                onChange={(e) => setToolSearch(e.target.value)}
+                placeholder="Search 100 tools (gear, qr, blur…)"
+                className="h-8 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] pl-8 pr-2 text-[11px]"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--ink-muted)]">
+              <span>Stroke / Brush ({brushWidth}px)</span>
+              <input
+                type="range"
+                min={1}
+                max={32}
+                value={brushWidth}
+                onChange={(e) => setBrushWidth(Number(e.target.value))}
+                className="w-24 accent-[var(--accent-studio)]"
+              />
+            </div>
+
+            {toolSearch.trim() ? (
+              <div className="grid grid-cols-1 gap-1 pt-1">
+                {filteredTools.map((tool) => (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={() => void executeVectorTool(tool.id)}
+                    className={`flex items-center justify-between rounded-md border px-2 py-1.5 text-left text-[11px] transition-colors ${
+                      tool.isMode && tool.id.replace("tool-", "") === activeMode
+                        ? "border-[var(--accent-studio)] bg-[var(--accent-studio)] text-[var(--accent-studio-ink)]"
+                        : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] hover:border-[var(--border-strong)]"
+                    }`}
+                  >
+                    <span className="truncate">{tool.label}</span>
+                    <span className="font-mono text-[9px] opacity-60 tabular-nums">{tool.index}</span>
+                  </button>
+                ))}
+                {filteredTools.length === 0 && (
+                  <p className="py-4 text-center text-[11px] text-[var(--ink-muted)]">No matching tools.</p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {VECTOR_TOOL_GROUPS.map((grp) => {
+                  const isOpen = expandedGroups[grp.id];
+                  const items = VECTOR_TOOLS_100.filter((t) => t.group === grp.id);
+                  return (
+                    <div key={grp.id} className="border border-[var(--border-hairline)] rounded-lg overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedGroups((prev) => ({ ...prev, [grp.id]: !prev[grp.id] }))}
+                        className="flex w-full items-center justify-between bg-[var(--surface-subtle)] px-2.5 py-2 text-left text-[11px] font-semibold text-[var(--ink)]"
+                      >
+                        <span className="truncate">{grp.label}</span>
+                        <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--ink-muted)] shrink-0">
+                          {grp.count} {isOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                        </span>
+                      </button>
+                      {isOpen && (
+                        <div className="grid grid-cols-2 gap-1 p-1.5 bg-[var(--surface)]">
+                          {items.map((tool) => {
+                            const modeMatch = tool.isMode && tool.id.replace("tool-", "") === activeMode;
+                            return (
+                              <button
+                                key={tool.id}
+                                type="button"
+                                title={`#${tool.index} ${tool.label}`}
+                                onClick={() => void executeVectorTool(tool.id)}
+                                className={`min-h-7 rounded border px-1.5 text-left text-[10px] leading-tight truncate transition-colors ${
+                                  modeMatch
+                                    ? "border-[var(--accent-studio)] bg-[var(--accent-studio)] text-[var(--accent-studio-ink)] font-medium"
+                                    : "border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
+                                }`}
+                              >
+                                {tool.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {/* Bounds & Properties Inspector */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-[var(--ink)]">Selection Properties</h3>
+                {selectedCount > 0 && (
+                  <div className="flex items-center gap-1">
+                    <button type="button" title="Duplicate (Ctrl+D)" aria-label="Duplicate" onClick={() => void handleDuplicate()} className="p-1 rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><Copy className="h-3.5 w-3.5" /></button>
+                    <button type="button" title="Delete (Del)" aria-label="Delete" onClick={handleDelete} className="p-1 rounded border border-red-500/40 text-red-500 hover:bg-red-500/10"><Trash2 className="h-3.5 w-3.5" /></button>
+                  </div>
+                )}
+              </div>
+
+              {showInspector && inspector && (
+                <div className="grid grid-cols-4 gap-1 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-hairline)] p-2 font-mono text-[10px] tabular-nums text-[var(--ink-secondary)]">
+                  <div>X {inspector.x}</div>
+                  <div>Y {inspector.y}</div>
+                  <div>W {inspector.w}</div>
+                  <div>H {inspector.h}</div>
+                  <div>∠ {inspector.angle}°</div>
+                  <div>α {inspector.opacity}%</div>
+                  <div className="col-span-2 truncate">{inspector.hasMask ? "Clipped" : inspector.type}</div>
+                </div>
+              )}
+
+              {selectedCount === 0 ? (
+                <p className="rounded-lg border border-dashed border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3 text-[11px] text-[var(--ink-muted)] leading-relaxed">
+                  Select any element on the stage to edit Transform, Fill/Stroke, Blend Mode, Shadow, Typography, or Curved Text.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <label>
+                      <span className="block text-[10px] text-[var(--ink-muted)]">Fill</span>
+                      <input type="color" value={selFill} onChange={(e) => updateActive({ fill: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)]" />
+                    </label>
+                    <label>
+                      <span className="block text-[10px] text-[var(--ink-muted)]">Stroke</span>
+                      <input type="color" value={selStroke} onChange={(e) => updateActive({ stroke: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)]" />
+                    </label>
+                    <label>
+                      <span className="block text-[10px] text-[var(--ink-muted)]">SW</span>
+                      <input type="number" min={0} max={24} value={selStrokeWidth} onChange={(e) => updateActive({ strokeWidth: Math.max(0, Number(e.target.value) || 0) })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 font-mono text-[11px]" />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <label>
+                      <span className="block text-[10px] text-[var(--ink-muted)]">Angle °</span>
+                      <input type="number" value={selAngle} onChange={(e) => updateActive({ angle: Number(e.target.value) || 0 })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 font-mono text-[11px]" />
+                    </label>
+                    <label>
+                      <span className="block text-[10px] text-[var(--ink-muted)]">Blend</span>
+                      <select value={selBlendMode} onChange={(e) => updateActive({ globalCompositeOperation: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 text-[10px]">
+                        {BLEND_MODES.map((m) => (<option key={m.value} value={m.value}>{m.label}</option>))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <label className="block">
+                    <div className="flex justify-between text-[10px]">
+                      <span className="text-[var(--ink-muted)]">Opacity</span>
+                      <span className="font-mono tabular-nums">{Math.round(selOpacity * 100)}%</span>
+                    </div>
+                    <input type="range" min={0.05} max={1} step={0.05} value={selOpacity} onChange={(e) => updateActive({ opacity: Number(e.target.value) })} className="w-full accent-[var(--accent-studio)]" />
+                  </label>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2">
+                    <label className="inline-flex items-center gap-1 text-[11px] cursor-pointer">
+                      <input type="checkbox" checked={selShadowEnabled} onChange={(e) => { void executeVectorTool("txt-shadow"); setSelShadowEnabled(e.target.checked); }} /> Drop Shadow
+                    </label>
+                    {selShadowEnabled && (
+                      <div className="flex items-center gap-1">
+                        <input type="color" value={selShadowColor} onChange={(e) => { setSelShadowColor(e.target.value); const fab = fabricModRef.current; if (fab) updateActive({ shadow: new fab.Shadow({ color: e.target.value, blur: selShadowBlur, offsetX: 3, offsetY: 3 }) }); }} className="h-5 w-6 rounded border border-[var(--border-hairline)]" />
+                        <input type="range" min={0} max={28} value={selShadowBlur} onChange={(e) => { const b = Number(e.target.value); setSelShadowBlur(b); const fab = fabricModRef.current; if (fab) updateActive({ shadow: new fab.Shadow({ color: selShadowColor, blur: b, offsetX: 3, offsetY: 3 }) }); }} className="w-14 accent-[var(--accent-studio)]" />
+                      </div>
+                    )}
+                  </div>
+
+                  {selIsCurvedText && (
+                    <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-2">
+                      <span className="font-semibold text-[11px]">Arc Text</span>
+                      <input value={curvedTextDraft.text} onChange={(e) => updateSelectedCurvedText({ text: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 text-[11px]" />
+                      <input type="range" min={60} max={420} value={curvedTextDraft.radius} onChange={(e) => updateSelectedCurvedText({ radius: Number(e.target.value) })} className="w-full accent-[var(--accent-studio)]" />
+                      <label className="inline-flex items-center gap-1 text-[10px] cursor-pointer">
+                        <input type="checkbox" checked={Boolean(curvedTextDraft.reverse)} onChange={(e) => updateSelectedCurvedText({ reverse: e.target.checked })} /> Flip Arc
+                      </label>
+                    </div>
+                  )}
+
+                  {selIsText && (
+                    <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-2">
+                      <select value={selFontFamily} onChange={(e) => updateActive({ fontFamily: e.target.value })} className="w-full min-h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 text-[10px]">
+                        {FONT_OPTIONS.map((f) => (<option key={f} value={f}>{f.split(",")[0].replace(/'/g, "")}</option>))}
+                      </select>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <input type="number" min={10} max={240} value={selFontSize} onChange={(e) => updateActive({ fontSize: Math.max(10, Number(e.target.value) || 12) })} className="w-14 h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 font-mono text-[10px]" />
+                        <select value={selFontWeight} onChange={(e) => updateActive({ fontWeight: e.target.value })} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 text-[10px]">
+                          {["400", "600", "700", "800", "900"].map((w) => (<option key={w} value={w}>{w}</option>))}
+                        </select>
+                        <button type="button" onClick={() => updateActive({ fontWeight: selFontWeight === "700" ? "400" : "700" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><Bold className="h-3 w-3" /></button>
+                        <button type="button" onClick={() => updateActive({ fontStyle: selItalic ? "normal" : "italic" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><Italic className="h-3 w-3" /></button>
+                        <button type="button" onClick={() => updateActive({ textAlign: "left" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignLeft className="h-3 w-3" /></button>
+                        <button type="button" onClick={() => updateActive({ textAlign: "center" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignCenter className="h-3 w-3" /></button>
+                        <button type="button" onClick={() => updateActive({ textAlign: "right" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignRight className="h-3 w-3" /></button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Quick Export */}
+            <div className="border-t border-[var(--border-hairline)] pt-3 space-y-2">
+              <h3 className="font-semibold text-[var(--ink)]">Export Canvas</h3>
+              <div className="grid grid-cols-3 gap-1">
+                <button type="button" onClick={() => exportRaster("png")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md bg-[var(--accent-studio)] px-1.5 text-[10px] font-semibold text-[var(--accent-studio-ink)]"><Download className="h-3 w-3" /> PNG</button>
+                <button type="button" onClick={() => exportRaster("jpeg")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-[var(--border-strong)] px-1.5 text-[10px]">JPG</button>
+                <button type="button" onClick={() => exportRaster("webp")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-[var(--border-strong)] px-1.5 text-[10px]">WebP</button>
+                <button type="button" onClick={exportSvg} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-[var(--border-strong)] px-1.5 text-[10px]">SVG</button>
+                <button type="button" onClick={exportPdf} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-[var(--border-strong)] px-1.5 text-[10px]">PDF</button>
+                <button type="button" onClick={() => window.print()} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-[var(--border-strong)] px-1.5 text-[10px]"><Printer className="h-3 w-3" /> Print</button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  const centerCanvas = (
+    <div className="flex flex-col h-full">
+      {/* Slim Studio Viewport Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--panel-header)] px-3 py-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-[var(--ink)]">{activeFormat.label}</span>
+          <span className="font-mono text-[10px] text-[var(--ink-muted)] tabular-nums">
+            {activeFormat.width}×{activeFormat.height}
+          </span>
+          <span className="text-[var(--ink-muted)]">·</span>
+          <span className="text-[var(--ink-secondary)]">Mode: {activeMode}</span>
+          {activeMode === "pen" && (
+            <>
+              <label className="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" checked={penClosed} onChange={(e) => setPenClosed(e.target.checked)} /> Close
+              </label>
+              <button type="button" onClick={commitPenPath} className="rounded bg-[var(--accent-studio)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-studio-ink)]">Finish ({penPoints.length})</button>
+              <button type="button" onClick={() => setPenPoints([])} className="rounded border border-[var(--border-hairline)] px-2 py-0.5 text-[10px]">Cancel</button>
+            </>
+          )}
+          {showGrid && (
+            <select value={gridSize} onChange={(e) => setGridSize(Number(e.target.value))} className="h-6 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1 font-mono text-[10px]">
+              <option value={20}>20px grid</option>
+              <option value={40}>40px grid</option>
+              <option value={80}>80px grid</option>
+            </select>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1">
+          <button type="button" title="Auto-Align & Recover Bounds" onClick={() => void executeVectorTool("auto-align")} className="inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-[10.5px] font-medium hover:border-[var(--accent-studio)]"><Sparkles className="h-3 w-3" /> Align</button>
+          <button type="button" title="Reset Template Layout" onClick={() => applyTemplate(activeFormat)} className="inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-[10.5px]"><RotateCcw className="h-3 w-3" /> Reset</button>
+          <button type="button" title="Undo (Ctrl+Z)" onClick={() => void handleUndo()} disabled={!canUndo} aria-label="Undo" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] disabled:opacity-40"><Undo2 className="h-3 w-3" /></button>
+          <button type="button" title="Redo (Ctrl+Y)" onClick={() => void handleRedo()} disabled={!canRedo} aria-label="Redo" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] disabled:opacity-40"><Redo2 className="h-3 w-3" /></button>
+          <span className="h-4 w-px bg-[var(--border-hairline)] mx-0.5" />
+          <button type="button" aria-label="Zoom out" onClick={() => setZoomPercent((z) => Math.max(25, z - 25))} className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--surface)]"><ZoomOut className="h-3 w-3" /></button>
+          <select aria-label="Zoom" value={zoomPercent} onChange={(e) => setZoomPercent(Number(e.target.value))} className="h-7 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-1 font-mono text-[10px] tabular-nums">
+            {[25, 50, 75, 100, 125, 150, 200, 250].map((pct) => (
+              <option key={pct} value={pct}>{pct}%</option>
+            ))}
+          </select>
+          <button type="button" aria-label="Zoom in" onClick={() => setZoomPercent((z) => Math.min(250, z + 25))} className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-hairline)] bg-[var(--surface)]"><ZoomIn className="h-3 w-3" /></button>
+          <button type="button" onClick={() => { setZoomPercent(100); fabricRef.current?.setViewportTransform([1, 0, 0, 1, 0, 0]); fabricRef.current?.renderAll(); }} className="h-7 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-[10px] font-medium">Fit</button>
+        </div>
+      </div>
+
+      {/* Stage Area */}
+      <div ref={viewportHostRef} className="flex-1 overflow-auto p-6 flex items-start justify-center min-h-[440px]">
+        <div className="inline-flex flex-col mx-auto">
+          {showRulers && (
+            <div className="flex items-end mb-1" style={{ marginLeft: 24 }}>
+              <div className="relative h-4 border-b border-[var(--border-strong)]" style={{ width: displayW }}>
+                {xTicks.map((tx) => (
+                  <div key={tx} className="absolute bottom-0 border-l border-[var(--border-strong)] text-[9px] font-mono text-[var(--ink-muted)] pl-0.5 leading-none" style={{ left: Math.round(tx * effectiveScale) }}>{tx}</div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-start">
+            {showRulers && (
+              <div className="relative w-6 shrink-0 border-r border-[var(--border-strong)] mr-1" style={{ height: displayH }}>
+                {yTicks.map((ty) => (
+                  <div key={ty} className="absolute right-0.5 border-t border-[var(--border-strong)] text-[8px] font-mono text-[var(--ink-muted)] leading-none pt-0.5" style={{ top: Math.round(ty * effectiveScale) }}>{ty}</div>
+                ))}
+              </div>
+            )}
+
+            <div className="relative shadow-2xl shrink-0 bg-white overflow-visible ring-1 ring-black/15" style={{ width: displayW, height: displayH }}>
+              {/* Floating Contextual Quick-Action Bar above selected element */}
+              {selectedCount > 0 && inspector && (
+                <div
+                  role="toolbar"
+                  aria-label="Selected element quick actions"
+                  style={{ left: floatingBarLeft, top: floatingBarTop }}
+                  className="surface-glass absolute z-20 flex items-center gap-0.5 rounded-lg border border-[var(--border-strong)] px-1 py-0.5 shadow-lg"
+                >
+                  <button type="button" title="Duplicate (Ctrl+D)" onClick={() => void handleDuplicate()} className="inline-flex h-6 w-6 items-center justify-center rounded hover:bg-[var(--surface-subtle)]"><Copy className="h-3 w-3" /></button>
+                  <button type="button" title="Group Layers" onClick={() => void executeVectorTool("layer-group")} className="inline-flex h-6 w-6 items-center justify-center rounded hover:bg-[var(--surface-subtle)]"><Group className="h-3 w-3" /></button>
+                  <button type="button" title="Bring to Front" onClick={() => void executeVectorTool("z-front")} className="inline-flex h-6 w-6 items-center justify-center rounded hover:bg-[var(--surface-subtle)]"><ArrowUpToLine className="h-3 w-3" /></button>
+                  <button type="button" title="Flip Horizontal" onClick={() => void executeVectorTool("flip-h")} className="inline-flex h-6 w-6 items-center justify-center rounded hover:bg-[var(--surface-subtle)]"><FlipHorizontal2 className="h-3 w-3" /></button>
+                  <button type="button" title="Lock / Unlock" onClick={() => void executeVectorTool("layer-lock")} className="inline-flex h-6 w-6 items-center justify-center rounded hover:bg-[var(--surface-subtle)]"><Lock className="h-3 w-3" /></button>
+                  <span className="h-3.5 w-px bg-[var(--border-hairline)] mx-0.5" />
+                  <button type="button" title="Delete (Del)" onClick={handleDelete} className="inline-flex h-6 w-6 items-center justify-center rounded text-red-500 hover:bg-red-500/10"><Trash2 className="h-3 w-3" /></button>
+                </div>
+              )}
+
+              <div className="overflow-hidden w-full h-full">
+                <div style={{ transform: `scale(${effectiveScale})`, transformOrigin: "top left", width: activeFormat.width, height: activeFormat.height }}>
+                  <canvas ref={canvasHostRef} />
+                </div>
+              </div>
+
+              {showGrid && (
+                <svg className="pointer-events-none absolute inset-0 w-full h-full opacity-35" viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`} preserveAspectRatio="none">
+                  <defs>
+                    <pattern id="nf-vc-grid" width={gridSize} height={gridSize} patternUnits="userSpaceOnUse">
+                      <path d={`M ${gridSize} 0 L 0 0 0 ${gridSize}`} fill="none" stroke="#0284c7" strokeWidth="1" />
+                    </pattern>
+                  </defs>
+                  <rect width="100%" height="100%" fill="url(#nf-vc-grid)" />
+                </svg>
+              )}
+
+              {showSafeArea && (
+                <div className="pointer-events-none absolute inset-[5%] border border-dashed border-amber-500/80" />
+              )}
+
+              {showCenterGuides && (
+                <>
+                  <div className="pointer-events-none absolute top-0 bottom-0 left-1/2 w-px bg-sky-500/60" />
+                  <div className="pointer-events-none absolute left-0 right-0 top-1/2 h-px bg-sky-500/60" />
+                </>
+              )}
+
+              {activeMode === "node-select" && nodeHandles.length > 0 && (
+                <svg className="pointer-events-none absolute inset-0 w-full h-full" viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`} preserveAspectRatio="none">
+                  {nodeHandles.map((pt, i) => (
+                    <circle key={i} cx={pt.x} cy={pt.y} r={7} fill="#ffffff" stroke="#0284c7" strokeWidth={2.5} />
+                  ))}
+                </svg>
+              )}
+
+              {activeMode === "pen" && penPoints.length > 0 && (
+                <svg className="pointer-events-none absolute inset-0 w-full h-full" viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`} preserveAspectRatio="none">
+                  <path d={buildSmoothBezierPath(penPoints, penClosed)} fill="none" stroke={activeSwatch} strokeWidth={Math.max(2, brushWidth)} strokeDasharray="6 4" />
+                  {penPoints.map((p, idx) => (
+                    <circle key={idx} cx={p.x} cy={p.y} r={5} fill="#0284c7" stroke="#ffffff" strokeWidth={1.5} />
+                  ))}
+                </svg>
+              )}
+
+              {snapGuideX !== null && <div className="pointer-events-none absolute top-0 bottom-0 w-px bg-sky-500" style={{ left: `${snapGuideX}%` }} />}
+              {snapGuideY !== null && <div className="pointer-events-none absolute left-0 right-0 h-px bg-sky-500" style={{ top: `${snapGuideY}%` }} />}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const bottomFormatDock = (
+    <div className="flex items-center gap-2 px-3 py-2 overflow-x-auto no-scrollbar text-[10.5px]">
+      <span className="font-mono uppercase tracking-wider text-[var(--ink-muted)] shrink-0">Artboards</span>
+      <div className="flex items-center gap-1.5 flex-1">
+        {FORMAT_PRESETS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            onClick={() => setFormatId(f.id)}
+            className={`shrink-0 rounded-md border px-2.5 py-1 font-medium whitespace-nowrap transition-colors ${
+              f.id === formatId
+                ? "border-[var(--accent-studio)] bg-[var(--accent-studio)] text-[var(--accent-studio-ink)]"
+                : "border-[var(--border-hairline)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {errorBanner && (
         <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
           {errorBanner}
         </div>
       )}
 
-      {/* Top Format + Recovery Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-2.5">
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <LayoutTemplate className="h-4 w-4 text-[var(--ink-secondary)] shrink-0" />
-          <select
-            aria-label="Template Format"
-            value={formatId}
-            onChange={(e) => setFormatId(e.target.value as DesignCategoryId)}
-            className="min-h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-2.5 text-xs font-medium text-[var(--ink)]"
-          >
-            {FORMAT_PRESETS.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.label} ({f.width}×{f.height})
-              </option>
-            ))}
-          </select>
-          <span className="hidden lg:inline text-[11px] text-[var(--ink-muted)]">
-            {VECTOR_TOOLS_COUNT} wired tools · {activeFormat.note}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px] font-medium hover:bg-[var(--surface-subtle)]">
-            <ImagePlus className="h-3.5 w-3.5" /> Image
-            <input type="file" accept="image/*" className="sr-only" onChange={(e) => { handleUploadImage(e.target.files?.[0]); e.target.value = ""; }} />
-          </label>
-          <button type="button" onClick={addArrowShape} className="min-h-8 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px] hover:bg-[var(--surface-subtle)]">Arrow</button>
-          <button type="button" onClick={toggleBorder} className={`min-h-8 rounded-lg border px-2 text-[11px] ${showBorder ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)]"}`}>Border</button>
-          <button type="button" onClick={() => void executeVectorTool("auto-align")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-subtle)]"><Sparkles className="h-3.5 w-3.5" /> Auto-Align</button>
-          <button type="button" onClick={() => applyTemplate(activeFormat)} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]"><RotateCcw className="h-3.5 w-3.5" /> Reset</button>
-          <button type="button" onClick={() => void handleUndo()} disabled={!canUndo} aria-label="Undo" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] disabled:opacity-40"><Undo2 className="h-3.5 w-3.5" /></button>
-          <button type="button" onClick={() => void handleRedo()} disabled={!canRedo} aria-label="Redo" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] disabled:opacity-40"><Redo2 className="h-3.5 w-3.5" /></button>
-        </div>
-      </div>
-
-      {/* 3-Column Creator Studio: Left 100-Tool Drawer | Center Viewport | Right Inspector */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* Left: Searchable, Collapsible 100-Tool Registry */}
-        <aside className="xl:col-span-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2.5 max-h-[760px] overflow-y-auto text-xs">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-[var(--ink)]">Vector Tools ({VECTOR_TOOLS_COUNT})</h3>
-            <label className="inline-flex items-center gap-1 text-[10px] text-[var(--ink-muted)] cursor-pointer">
-              Swatch
-              <input type="color" value={activeSwatch} onChange={(e) => setActiveSwatch(e.target.value)} className="h-5 w-6 rounded border border-[var(--border-hairline)]" />
-            </label>
-          </div>
-
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--ink-muted)]" />
-            <input
-              value={toolSearch}
-              onChange={(e) => setToolSearch(e.target.value)}
-              placeholder="Search 100 tools (gear, qr, blur…)"
-              className="h-8 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] pl-8 pr-2 text-[11px]"
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--ink-muted)]">
-            <span>Stroke / Brush ({brushWidth}px)</span>
-            <input type="range" min={1} max={32} value={brushWidth} onChange={(e) => setBrushWidth(Number(e.target.value))} className="w-24 accent-[var(--ink)]" />
-          </div>
-
-          {toolSearch.trim() ? (
-            <div className="grid grid-cols-1 gap-1 pt-1">
-              {filteredTools.map((tool) => (
-                <button
-                  key={tool.id}
-                  type="button"
-                  onClick={() => void executeVectorTool(tool.id)}
-                  className={`flex items-center justify-between rounded-md border px-2 py-1.5 text-left text-[11px] transition-colors ${
-                    tool.isMode && tool.id.replace("tool-", "") === activeMode
-                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
-                      : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] hover:border-[var(--border-strong)]"
-                  }`}
-                >
-                  <span className="truncate">{tool.label}</span>
-                  <span className="font-mono text-[9px] opacity-60 tabular-nums">{tool.index}</span>
-                </button>
-              ))}
-              {filteredTools.length === 0 && (
-                <p className="py-4 text-center text-[11px] text-[var(--ink-muted)]">No matching tools.</p>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              {VECTOR_TOOL_GROUPS.map((grp) => {
-                const isOpen = expandedGroups[grp.id];
-                const items = VECTOR_TOOLS_100.filter((t) => t.group === grp.id);
-                return (
-                  <div key={grp.id} className="border border-[var(--border-hairline)] rounded-lg overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={() => setExpandedGroups((prev) => ({ ...prev, [grp.id]: !prev[grp.id] }))}
-                      className="flex w-full items-center justify-between bg-[var(--surface-subtle)] px-2.5 py-2 text-left text-[11px] font-semibold text-[var(--ink)]"
-                    >
-                      <span className="truncate">{grp.label}</span>
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--ink-muted)] shrink-0">
-                        {grp.count} {isOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-                      </span>
-                    </button>
-                    {isOpen && (
-                      <div className="grid grid-cols-2 gap-1 p-1.5 bg-[var(--surface)]">
-                        {items.map((tool) => {
-                          const modeMatch = tool.isMode && tool.id.replace("tool-", "") === activeMode;
-                          return (
-                            <button
-                              key={tool.id}
-                              type="button"
-                              title={`#${tool.index} ${tool.label}`}
-                              onClick={() => void executeVectorTool(tool.id)}
-                              className={`min-h-7 rounded border px-1.5 text-left text-[10px] leading-tight truncate transition-colors ${
-                                modeMatch
-                                  ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)] font-medium"
-                                  : "border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
-                              }`}
-                            >
-                              {tool.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </aside>
-
-        {/* Center: Viewport + Rulers + Safe Area + Node Overlay + Pen Preview */}
-        <div className="xl:col-span-6 space-y-2.5">
-          {/* Active Mode & Zoom Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-1.5 text-[11px]">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-medium text-[var(--ink)]">Mode: {activeMode}</span>
-              {activeMode === "pen" && (
-                <>
-                  <label className="inline-flex items-center gap-1 cursor-pointer">
-                    <input type="checkbox" checked={penClosed} onChange={(e) => setPenClosed(e.target.checked)} /> Close
-                  </label>
-                  <button type="button" onClick={commitPenPath} className="rounded bg-[var(--ink)] px-2 py-0.5 text-[10px] font-semibold text-[var(--canvas)]">Finish ({penPoints.length})</button>
-                  <button type="button" onClick={() => setPenPoints([])} className="rounded border border-[var(--border-hairline)] px-2 py-0.5 text-[10px]">Cancel</button>
-                </>
-              )}
-              {showGrid && (
-                <select value={gridSize} onChange={(e) => setGridSize(Number(e.target.value))} className="h-6 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1 font-mono text-[10px]">
-                  <option value={20}>20px grid</option>
-                  <option value={40}>40px grid</option>
-                  <option value={80}>80px grid</option>
-                </select>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1">
-              <button type="button" aria-label="Zoom out" onClick={() => setZoomPercent((z) => Math.max(25, z - 25))} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--surface)]"><ZoomOut className="h-3 w-3" /></button>
-              <select aria-label="Zoom" value={zoomPercent} onChange={(e) => setZoomPercent(Number(e.target.value))} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1 font-mono text-[10px] tabular-nums">
-                {[25, 50, 75, 100, 125, 150, 200, 250].map((pct) => (
-                  <option key={pct} value={pct}>{pct}%</option>
-                ))}
-              </select>
-              <button type="button" aria-label="Zoom in" onClick={() => setZoomPercent((z) => Math.min(250, z + 25))} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--surface)]"><ZoomIn className="h-3 w-3" /></button>
-              <button type="button" onClick={() => { setZoomPercent(100); fabricRef.current?.setViewportTransform([1, 0, 0, 1, 0, 0]); fabricRef.current?.renderAll(); }} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-[10px] font-medium">Fit</button>
-            </div>
-          </div>
-
-          <div ref={viewportHostRef} className="overflow-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-4 min-h-[380px]">
-            <div className="inline-flex flex-col mx-auto">
-              {showRulers && (
-                <div className="flex items-end mb-1" style={{ marginLeft: 24 }}>
-                  <div className="relative h-4 border-b border-[var(--border-strong)]" style={{ width: displayW }}>
-                    {xTicks.map((tx) => (
-                      <div key={tx} className="absolute bottom-0 border-l border-[var(--border-strong)] text-[9px] font-mono text-[var(--ink-muted)] pl-0.5 leading-none" style={{ left: Math.round(tx * effectiveScale) }}>{tx}</div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-start">
-                {showRulers && (
-                  <div className="relative w-6 shrink-0 border-r border-[var(--border-strong)] mr-1" style={{ height: displayH }}>
-                    {yTicks.map((ty) => (
-                      <div key={ty} className="absolute right-0.5 border-t border-[var(--border-strong)] text-[8px] font-mono text-[var(--ink-muted)] leading-none pt-0.5" style={{ top: Math.round(ty * effectiveScale) }}>{ty}</div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="relative shadow-lg shrink-0 bg-white overflow-hidden" style={{ width: displayW, height: displayH }}>
-                  <div style={{ transform: `scale(${effectiveScale})`, transformOrigin: "top left", width: activeFormat.width, height: activeFormat.height }}>
-                    <canvas ref={canvasHostRef} />
-                  </div>
-
-                  {showGrid && (
-                    <svg className="pointer-events-none absolute inset-0 w-full h-full opacity-35" viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`} preserveAspectRatio="none">
-                      <defs>
-                        <pattern id="nf-vc-grid" width={gridSize} height={gridSize} patternUnits="userSpaceOnUse">
-                          <path d={`M ${gridSize} 0 L 0 0 0 ${gridSize}`} fill="none" stroke="#0284c7" strokeWidth="1" />
-                        </pattern>
-                      </defs>
-                      <rect width="100%" height="100%" fill="url(#nf-vc-grid)" />
-                    </svg>
-                  )}
-
-                  {showSafeArea && (
-                    <div className="pointer-events-none absolute inset-[5%] border border-dashed border-amber-500/80" />
-                  )}
-
-                  {showCenterGuides && (
-                    <>
-                      <div className="pointer-events-none absolute top-0 bottom-0 left-1/2 w-px bg-sky-500/60" />
-                      <div className="pointer-events-none absolute left-0 right-0 top-1/2 h-px bg-sky-500/60" />
-                    </>
-                  )}
-
-                  {activeMode === "node-select" && nodeHandles.length > 0 && (
-                    <svg className="pointer-events-none absolute inset-0 w-full h-full" viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`} preserveAspectRatio="none">
-                      {nodeHandles.map((pt, i) => (
-                        <circle key={i} cx={pt.x} cy={pt.y} r={7} fill="#ffffff" stroke="#0284c7" strokeWidth={2.5} />
-                      ))}
-                    </svg>
-                  )}
-
-                  {activeMode === "pen" && penPoints.length > 0 && (
-                    <svg className="pointer-events-none absolute inset-0 w-full h-full" viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`} preserveAspectRatio="none">
-                      <path d={buildSmoothBezierPath(penPoints, penClosed)} fill="none" stroke={activeSwatch} strokeWidth={Math.max(2, brushWidth)} strokeDasharray="6 4" />
-                      {penPoints.map((p, idx) => (
-                        <circle key={idx} cx={p.x} cy={p.y} r={5} fill="#0284c7" stroke="#ffffff" strokeWidth={1.5} />
-                      ))}
-                    </svg>
-                  )}
-
-                  {snapGuideX !== null && <div className="pointer-events-none absolute top-0 bottom-0 w-px bg-sky-500" style={{ left: `${snapGuideX}%` }} />}
-                  {snapGuideY !== null && <div className="pointer-events-none absolute left-0 right-0 h-px bg-sky-500" style={{ top: `${snapGuideY}%` }} />}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Background, Inspector, Layers, Export */}
-        <div className="xl:col-span-3 space-y-3 text-xs">
-          {/* Background */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2">
-            <h3 className="font-semibold text-[var(--ink)]">Canvas Background</h3>
-            <div className="grid grid-cols-4 gap-1.5">
-              {BG_PRESETS.map((bg) => (
-                <button key={bg.id} type="button" title={bg.label} onClick={() => applyBgPreset(bg)} className="h-7 rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]" style={{ background: bg.mode === "gradient" ? `linear-gradient(135deg, ${bg.c1}, ${bg.c2})` : bg.c1 }} />
-              ))}
-              <label className="flex h-7 cursor-pointer items-center justify-center rounded border border-[var(--border-hairline)] text-[10px]">
-                Pick
-                <input type="color" value={bgColor} onChange={(e) => { setBgColor(e.target.value); if (fabricRef.current) { fabricRef.current.backgroundColor = e.target.value; fabricRef.current.renderAll(); pushHistory(); } }} className="sr-only" />
-              </label>
-            </div>
-          </div>
-
-          {/* Bounds & Spacing Inspector + Selection Properties */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-[var(--ink)]">Inspector & Style</h3>
-              {selectedCount > 0 && (
-                <div className="flex items-center gap-1">
-                  <button type="button" aria-label="Duplicate" onClick={() => void handleDuplicate()} className="p-1 rounded border border-[var(--border-hairline)]"><Copy className="h-3.5 w-3.5" /></button>
-                  <button type="button" aria-label="Delete" onClick={handleDelete} className="p-1 rounded border border-red-500/40 text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
-                </div>
-              )}
-            </div>
-
-            {showInspector && inspector && (
-              <div className="grid grid-cols-4 gap-1 rounded-lg bg-[var(--surface-subtle)] p-2 font-mono text-[10px] tabular-nums text-[var(--ink-secondary)]">
-                <div>X {inspector.x}</div>
-                <div>Y {inspector.y}</div>
-                <div>W {inspector.w}</div>
-                <div>H {inspector.h}</div>
-                <div>∠ {inspector.angle}°</div>
-                <div>α {inspector.opacity}%</div>
-                <div className="col-span-2 truncate">{inspector.hasMask ? "Clipped" : inspector.type}</div>
-              </div>
-            )}
-
-            {selectedCount === 0 ? (
-              <p className="text-[11px] text-[var(--ink-muted)]">Select any layer to inspect bounds, blend modes, typography, or curved text.</p>
-            ) : (
-              <div className="space-y-2">
-                <div className="grid grid-cols-3 gap-1.5">
-                  <label>
-                    <span className="block text-[10px] text-[var(--ink-muted)]">Fill</span>
-                    <input type="color" value={selFill} onChange={(e) => updateActive({ fill: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)]" />
-                  </label>
-                  <label>
-                    <span className="block text-[10px] text-[var(--ink-muted)]">Stroke</span>
-                    <input type="color" value={selStroke} onChange={(e) => updateActive({ stroke: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)]" />
-                  </label>
-                  <label>
-                    <span className="block text-[10px] text-[var(--ink-muted)]">SW</span>
-                    <input type="number" min={0} max={24} value={selStrokeWidth} onChange={(e) => updateActive({ strokeWidth: Math.max(0, Number(e.target.value) || 0) })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 font-mono text-[11px]" />
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  <label>
-                    <span className="block text-[10px] text-[var(--ink-muted)]">Angle °</span>
-                    <input type="number" value={selAngle} onChange={(e) => updateActive({ angle: Number(e.target.value) || 0 })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 font-mono text-[11px]" />
-                  </label>
-                  <label>
-                    <span className="block text-[10px] text-[var(--ink-muted)]">Blend</span>
-                    <select value={selBlendMode} onChange={(e) => updateActive({ globalCompositeOperation: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 text-[10px]">
-                      {BLEND_MODES.map((m) => (<option key={m.value} value={m.value}>{m.label}</option>))}
-                    </select>
-                  </label>
-                </div>
-
-                <label className="block">
-                  <div className="flex justify-between text-[10px]">
-                    <span className="text-[var(--ink-muted)]">Opacity</span>
-                    <span className="font-mono tabular-nums">{Math.round(selOpacity * 100)}%</span>
-                  </div>
-                  <input type="range" min={0.05} max={1} step={0.05} value={selOpacity} onChange={(e) => updateActive({ opacity: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
-                </label>
-
-                <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2">
-                  <label className="inline-flex items-center gap-1 text-[11px] cursor-pointer">
-                    <input type="checkbox" checked={selShadowEnabled} onChange={(e) => { void executeVectorTool("txt-shadow"); setSelShadowEnabled(e.target.checked); }} /> Shadow
-                  </label>
-                  {selShadowEnabled && (
-                    <div className="flex items-center gap-1">
-                      <input type="color" value={selShadowColor} onChange={(e) => { setSelShadowColor(e.target.value); const fab = fabricModRef.current; if (fab) updateActive({ shadow: new fab.Shadow({ color: e.target.value, blur: selShadowBlur, offsetX: 3, offsetY: 3 }) }); }} className="h-5 w-6 rounded border border-[var(--border-hairline)]" />
-                      <input type="range" min={0} max={28} value={selShadowBlur} onChange={(e) => { const b = Number(e.target.value); setSelShadowBlur(b); const fab = fabricModRef.current; if (fab) updateActive({ shadow: new fab.Shadow({ color: selShadowColor, blur: b, offsetX: 3, offsetY: 3 }) }); }} className="w-14 accent-[var(--ink)]" />
-                    </div>
-                  )}
-                </div>
-
-                {selIsCurvedText && (
-                  <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-2">
-                    <span className="font-semibold text-[11px]">Arc Text</span>
-                    <input value={curvedTextDraft.text} onChange={(e) => updateSelectedCurvedText({ text: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 text-[11px]" />
-                    <input type="range" min={60} max={420} value={curvedTextDraft.radius} onChange={(e) => updateSelectedCurvedText({ radius: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
-                    <label className="inline-flex items-center gap-1 text-[10px] cursor-pointer">
-                      <input type="checkbox" checked={Boolean(curvedTextDraft.reverse)} onChange={(e) => updateSelectedCurvedText({ reverse: e.target.checked })} /> Flip Arc
-                    </label>
-                  </div>
-                )}
-
-                {selIsText && (
-                  <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-2">
-                    <select value={selFontFamily} onChange={(e) => updateActive({ fontFamily: e.target.value })} className="w-full min-h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 text-[10px]">
-                      {FONT_OPTIONS.map((f) => (<option key={f} value={f}>{f.split(",")[0].replace(/'/g, "")}</option>))}
-                    </select>
-                    <div className="flex flex-wrap items-center gap-1">
-                      <input type="number" min={10} max={240} value={selFontSize} onChange={(e) => updateActive({ fontSize: Math.max(10, Number(e.target.value) || 12) })} className="w-14 h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 font-mono text-[10px]" />
-                      <select value={selFontWeight} onChange={(e) => updateActive({ fontWeight: e.target.value })} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 text-[10px]">
-                        {["400", "600", "700", "800", "900"].map((w) => (<option key={w} value={w}>{w}</option>))}
-                      </select>
-                      <button type="button" onClick={() => updateActive({ fontWeight: selFontWeight === "700" ? "400" : "700" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><Bold className="h-3 w-3" /></button>
-                      <button type="button" onClick={() => updateActive({ fontStyle: selItalic ? "normal" : "italic" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><Italic className="h-3 w-3" /></button>
-                      <button type="button" onClick={() => updateActive({ textAlign: "left" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignLeft className="h-3 w-3" /></button>
-                      <button type="button" onClick={() => updateActive({ textAlign: "center" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignCenter className="h-3 w-3" /></button>
-                      <button type="button" onClick={() => updateActive({ textAlign: "right" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignRight className="h-3 w-3" /></button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Layers */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-1.5">
-            <h3 className="font-semibold text-[var(--ink)]">Layers ({layers.length})</h3>
-            <div className="max-h-36 overflow-y-auto space-y-1">
-              {[...layers].reverse().map((l) => (
-                <div key={l.index} className={`flex items-center justify-between gap-1 rounded border px-2 py-1 text-[10px] ${selectedIndex === l.index ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)] bg-[var(--surface-subtle)]"}`}>
-                  <button type="button" onClick={() => { const c = fabricRef.current; const obj = c?.getObjects()[l.index]; if (c && obj) { c.setActiveObject(obj); c.renderAll(); refreshLayersAndSelection(); } }} className="flex-1 truncate text-left">{l.name}</button>
-                  <button type="button" aria-label="Toggle visibility" onClick={() => { const c = fabricRef.current; const obj = c?.getObjects()[l.index]; if (c && obj) { obj.set({ visible: obj.visible === false }); c.renderAll(); refreshLayersAndSelection(); pushHistory(); } }} className="p-0.5">{l.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}</button>
-                  {l.locked && <Lock className="h-3 w-3 shrink-0" />}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Export */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-1.5">
-            <h3 className="font-semibold text-[var(--ink)]">Export & Project</h3>
-            <div className="grid grid-cols-3 gap-1">
-              <button type="button" onClick={() => exportRaster("png")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded bg-[var(--ink)] px-1.5 text-[10px] font-semibold text-[var(--canvas)]"><Download className="h-3 w-3" /> PNG</button>
-              <button type="button" onClick={() => exportRaster("jpeg")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded border border-[var(--border-strong)] px-1.5 text-[10px]">JPG</button>
-              <button type="button" onClick={() => exportRaster("webp")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded border border-[var(--border-strong)] px-1.5 text-[10px]">WebP</button>
-              <button type="button" onClick={exportSvg} className="inline-flex min-h-8 items-center justify-center gap-1 rounded border border-[var(--border-strong)] px-1.5 text-[10px]">SVG</button>
-              <button type="button" onClick={exportPdf} className="inline-flex min-h-8 items-center justify-center gap-1 rounded border border-[var(--border-strong)] px-1.5 text-[10px]">PDF</button>
-              <button type="button" onClick={() => window.print()} className="inline-flex min-h-8 items-center justify-center gap-1 rounded border border-[var(--border-strong)] px-1.5 text-[10px]"><Printer className="h-3 w-3" /> Print</button>
-              <button type="button" onClick={exportProjectJson} className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1 rounded border border-[var(--border-hairline)] px-1.5 text-[10px]"><FileJson className="h-3 w-3" /> Save JSON</button>
-              <label className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded border border-[var(--border-hairline)] px-1.5 text-[10px]">
-                <FolderOpen className="h-3 w-3" /> Open
-                <input type="file" accept=".json" className="sr-only" onChange={(e) => { importProjectJson(e.target.files?.[0]); e.target.value = ""; }} />
-              </label>
-            </div>
-          </div>
-        </div>
-      </div>
+      <ResizableStudioFrame
+        leftPanel={leftDrawer}
+        centerStage={centerCanvas}
+        rightPanel={rightDrawer}
+        bottomDock={bottomFormatDock}
+        leftCollapsed={leftCollapsed}
+        rightCollapsed={rightCollapsed}
+        resetSignal={resetSignal}
+      />
     </div>
   );
 }

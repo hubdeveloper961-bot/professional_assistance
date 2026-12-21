@@ -46,6 +46,7 @@ import type { IdPhotoToolId } from "@/lib/idPhotoSuiteCatalog";
 import { isValidIdPhotoToolId } from "@/lib/idPhotoSuiteCatalog";
 import type { OfficeToolId } from "@/lib/officeSuiteCatalog";
 import { isValidOfficeToolId } from "@/lib/officeSuiteCatalog";
+import { ProStudioBar, type StudioWorkspaceKey } from "@/src/components/shell/ProStudioShell";
 
 function CameraDocScanner() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -203,6 +204,18 @@ export function StudioRouter({
   const [activeToolRegistryId, setActiveToolRegistryId] = useState<string | undefined>(undefined);
   const [toolResetKey, setToolResetKey] = useState<number>(0);
   const [notice, setNotice] = useState<{ text: string; kind: "info" | "success" | "error" } | null>(null);
+  // Shared Pro Studio Shell layout state
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
+
+  const handleResetStudioLayout = useCallback(() => {
+    setLeftCollapsed(false);
+    setRightCollapsed(false);
+    setPreviewMode(false);
+    setResetSignal((s) => s + 1);
+  }, []);
 
   const applyRouteStateForSlug = useCallback((rawHash: string, rawQuery = "") => {
     const hash = rawHash.replace(/^#/, "").trim().toLowerCase();
@@ -418,6 +431,30 @@ export function StudioRouter({
   const localized = t.studios[slug];
   const note = slug === "passport" ? t.common.passportNote : undefined;
 
+  const showProStudioBar =
+    slug === "design" ||
+    slug === "media" ||
+    slug === "docs" ||
+    slug === "education" ||
+    slug === "pdf" ||
+    slug === "image" ||
+    slug === "diagrams";
+
+  const activeStudioKey: StudioWorkspaceKey =
+    slug === "design" && designTab === "canvas"
+      ? "vector"
+      : slug === "media"
+      ? "media"
+      : slug === "docs" || slug === "pdf" || slug === "image"
+      ? "slides"
+      : slug === "education"
+      ? "exams"
+      : "design";
+
+  const hasSplitPanes =
+    (slug === "design" && designTab === "canvas") ||
+    (slug === "docs" && docsTab === "publishing");
+
   return (
     <ToolLayout
       toolId={`studio-${slug}`}
@@ -428,6 +465,20 @@ export function StudioRouter({
       note={note}
       onSelectRelated={handleSelectRelated}
     >
+      {showProStudioBar && (
+        <ProStudioBar
+          activeWorkspace={activeStudioKey}
+          defaultProjectTitle={localized.title}
+          previewMode={previewMode}
+          onTogglePreview={() => setPreviewMode((p) => !p)}
+          leftCollapsed={previewMode || leftCollapsed}
+          onToggleLeft={hasSplitPanes ? () => { setPreviewMode(false); setLeftCollapsed((v) => !v); } : undefined}
+          rightCollapsed={previewMode || rightCollapsed}
+          onToggleRight={hasSplitPanes ? () => { setPreviewMode(false); setRightCollapsed((v) => !v); } : undefined}
+          onResetLayout={hasSplitPanes ? handleResetStudioLayout : undefined}
+        />
+      )}
+
       {notice && (
         <div
           role={notice.kind === "error" ? "alert" : "status"}
@@ -562,7 +613,13 @@ export function StudioRouter({
           </div>
 
           {docsTab === "publishing" && (
-            <PublishingSuiteWorkspace key={`docs-pub-${toolResetKey}`} onNotify={handleNotify} />
+            <PublishingSuiteWorkspace
+              key={`docs-pub-${toolResetKey}`}
+              onNotify={handleNotify}
+              leftCollapsed={previewMode || leftCollapsed}
+              rightCollapsed={previewMode || rightCollapsed}
+              resetSignal={resetSignal}
+            />
           )}
           {docsTab === "career" && (
             <CareerDocsBuilder
@@ -626,7 +683,12 @@ export function StudioRouter({
               initialWorkspace={designWorkspaceOverride ?? initialDesignWorkspace}
             />
           ) : designTab === "canvas" ? (
-            <DesignCanvasStudio onNotify={handleNotify} />
+            <DesignCanvasStudio
+              onNotify={handleNotify}
+              leftCollapsed={previewMode || leftCollapsed}
+              rightCollapsed={previewMode || rightCollapsed}
+              resetSignal={resetSignal}
+            />
           ) : (
             <CreativeStudio
               locale={legacyLocale}
