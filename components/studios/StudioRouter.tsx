@@ -34,6 +34,7 @@ import {
 import { CitationStudio } from "@/src/components/citations/CitationStudio";
 import { ExamBuilder } from "@/src/components/exams/ExamBuilder";
 import { BookStudio } from "@/src/components/books/BookStudio";
+import { PublishingSuiteWorkspace } from "@/src/components/publishing/PublishingSuiteWorkspace";
 import type { DocumentCategory } from "@/data/documentsTemplates";
 import type { DiagramTypeId } from "@/src/lib/diagrams/diagramSchemas";
 import type { Locale } from "@/lib/i18n";
@@ -169,8 +170,9 @@ export function StudioRouter({
   const [imageTool, setImageTool] = useState<ImageSuiteToolId>("image-converter");
   const [idTool, setIdTool] = useState<IdPhotoToolId>("passport-photo-maker");
   const [officeTool, setOfficeTool] = useState<OfficeToolId>("word-editor");
-  const [docsTab, setDocsTab] = useState<"career" | "letters" | "office" | "ocr" | "scanner" | "exams" | "books" | "citations">(() => {
+  const [docsTab, setDocsTab] = useState<"career" | "letters" | "office" | "ocr" | "scanner" | "exams" | "books" | "citations" | "publishing">(() => {
     const tKey = (tabParam ?? "").toLowerCase();
+    if (tKey === "publishing" || tKey === "slides" || tKey === "decks" || tKey === "pptx" || tKey === "dtp") return "publishing";
     if (tKey === "letters" || tKey === "letter") return "letters";
     if (tKey === "ocr") return "ocr";
     if (tKey === "scanner") return "scanner";
@@ -239,7 +241,8 @@ export function StudioRouter({
       if (valid.includes(candidate)) setMediaTab(candidate);
     } else if (slug === "docs") {
       const token = activeTab || hash;
-      if (token === "ocr") setDocsTab("ocr");
+      if (token === "publishing" || token === "slides" || token === "decks" || token === "pptx" || token === "dtp") setDocsTab("publishing");
+      else if (token === "ocr") setDocsTab("ocr");
       else if (token === "scanner") setDocsTab("scanner");
       else if (token === "letter" || token === "letters") setDocsTab("letters");
       else if (token === "exams" || token === "exam") setDocsTab("exams");
@@ -529,6 +532,7 @@ export function StudioRouter({
         <div className="space-y-5">
           <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-3 print:hidden">
             {[
+              { id: "publishing", label: "Publishing & Decks (108)" },
               { id: "career", label: "CV & Resume Builder (22)" },
               { id: "letters", label: "Official Letters Engine (14)" },
               { id: "exams", label: "Exam Builder" },
@@ -543,7 +547,7 @@ export function StudioRouter({
                 type="button"
                 onClick={() =>
                   setDocsTab(
-                    item.id as "career" | "letters" | "office" | "ocr" | "scanner" | "exams" | "books" | "citations"
+                    item.id as "career" | "letters" | "office" | "ocr" | "scanner" | "exams" | "books" | "citations" | "publishing"
                   )
                 }
                 className={`min-h-9 rounded-lg border px-3 text-xs font-medium whitespace-nowrap shrink-0 ${
@@ -557,6 +561,9 @@ export function StudioRouter({
             ))}
           </div>
 
+          {docsTab === "publishing" && (
+            <PublishingSuiteWorkspace key={`docs-pub-${toolResetKey}`} onNotify={handleNotify} />
+          )}
           {docsTab === "career" && (
             <CareerDocsBuilder
               key={`career-${careerCategory}-${toolResetKey}`}

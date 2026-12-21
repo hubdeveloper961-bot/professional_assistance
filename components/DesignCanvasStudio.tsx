@@ -1,58 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { jsPDF } from "jspdf";
 import {
   AlignCenter,
-  AlignCenterHorizontal,
-  AlignCenterVertical,
-  AlignEndHorizontal,
-  AlignEndVertical,
   AlignLeft,
   AlignRight,
-  AlignStartHorizontal,
-  AlignStartVertical,
-  ArrowDown,
-  ArrowRight,
-  ArrowUp,
   Bold,
-  ChevronsDown,
-  ChevronsUp,
-  Circle as CircleIcon,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Download,
-  Eraser,
   Eye,
   EyeOff,
   FileJson,
-  FlipHorizontal2,
-  FlipVertical2,
   FolderOpen,
-  Grid3x3,
-  Group as GroupIcon,
-  Hand,
-  Hexagon,
   ImagePlus,
   Italic,
   LayoutTemplate,
   Lock,
-  Minus,
-  MousePointer2,
-  PenTool,
-  Pencil,
   Printer,
   Redo2,
   RotateCcw,
-  RotateCw,
-  Ruler,
+  Search,
   Sparkles,
-  Square,
-  Star,
   Trash2,
-  Type,
   Undo2,
-  Ungroup,
-  Unlock,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -79,8 +52,41 @@ import {
   type DesignCategoryId,
   type FormatPreset,
 } from "@/src/lib/design/canvasGeometry";
+import {
+  VECTOR_TOOLS_100,
+  VECTOR_TOOLS_COUNT,
+  VECTOR_TOOL_GROUPS,
+  type VectorToolGroup,
+} from "@/src/lib/design/vectorToolsRegistry";
+import {
+  createBadgePoints,
+  createCalloutPath,
+  createConicPatternElement,
+  createDividerPath,
+  createGearPoints,
+  createHatchPatternElement,
+  createRibbonPath,
+  createSpiralPath,
+  createWavePath,
+  generateBarcodeDataUrl,
+  generateQrDataUrl,
+  performBooleanOp,
+  togglePathSmoothness,
+} from "@/src/lib/design/vectorOps";
 
-type ActiveTool = "select" | "pen" | "brush" | "eraser" | "pan";
+type ActiveMode =
+  | "select"
+  | "node-select"
+  | "pen"
+  | "brush"
+  | "pencil"
+  | "calligraphy"
+  | "airbrush"
+  | "marker"
+  | "eraser"
+  | "eyedropper"
+  | "bucket"
+  | "pan";
 
 interface LayerInfo {
   index: number;
@@ -97,6 +103,21 @@ interface TaggedObject extends FabricObject {
     layerLabel?: string;
     isBorder?: boolean;
   };
+}
+
+interface InspectorMetrics {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  angle: number;
+  opacity: number;
+  type: string;
+  hasMask: boolean;
+  padLeft: number;
+  padTop: number;
+  padRight: number;
+  padBottom: number;
 }
 
 export function DesignCanvasStudio({
@@ -119,35 +140,48 @@ export function DesignCanvasStudio({
 
   const [formatId, setFormatId] = useState<DesignCategoryId>("poster");
   const [ready, setReady] = useState(false);
-  const [activeTool, setActiveTool] = useState<ActiveTool>("select");
+  const [activeMode, setActiveMode] = useState<ActiveMode>("select");
+  const [activeSwatch, setActiveSwatch] = useState("#0284c7");
   const [showBorder, setShowBorder] = useState(false);
   const [bgColor, setBgColor] = useState("#faf6ef");
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [showGrid, setShowGrid] = useState(false);
   const [gridSize, setGridSize] = useState(40);
   const [showRulers, setShowRulers] = useState(true);
-  const [zoomPercent, setZoomPercent] = useState<number>(100);
-  const [fitScale, setFitScale] = useState<number>(0.55);
+  const [showSafeArea, setShowSafeArea] = useState(false);
+  const [showCenterGuides, setShowCenterGuides] = useState(false);
+  const [showInspector, setShowInspector] = useState(true);
+  const [zoomPercent, setZoomPercent] = useState(100);
+  const [fitScale, setFitScale] = useState(0.55);
   const [layers, setLayers] = useState<LayerInfo[]>([]);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [selectedCount, setSelectedCount] = useState<number>(0);
-  const [selIsGroup, setSelIsGroup] = useState(false);
+  const [selectedCount, setSelectedCount] = useState(0);
   const [selIsCurvedText, setSelIsCurvedText] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [errorBanner, setErrorBanner] = useState("");
   const [snapGuideX, setSnapGuideX] = useState<number | null>(null);
   const [snapGuideY, setSnapGuideY] = useState<number | null>(null);
+  const [inspector, setInspector] = useState<InspectorMetrics | null>(null);
 
-  // Brush / Pen / Eraser settings
-  const [brushColor, setBrushColor] = useState("#0f172a");
-  const [brushWidth, setBrushWidth] = useState(4);
+  // Tool Browser (100 tools searchable & collapsible)
+  const [toolSearch, setToolSearch] = useState("");
+  const [expandedGroups, setExpandedGroups] = useState<Record<VectorToolGroup, boolean>>({
+    "select-path": true,
+    "align-arrange": false,
+    "shapes-gen": true,
+    "brush-paint": false,
+    typography: false,
+    "layers-export": false,
+  });
+
+  // Brush / Pen / QR settings
+  const [brushWidth, setBrushWidth] = useState(5);
   const [penPoints, setPenPoints] = useState<Array<{ x: number; y: number }>>([]);
-  const [penStrokeColor, setPenStrokeColor] = useState("#0f172a");
-  const [penFillColor, setPenFillColor] = useState("transparent");
   const [penClosed, setPenClosed] = useState(false);
+  const [nodeHandles, setNodeHandles] = useState<Array<{ x: number; y: number }>>([]);
 
-  // Selected object style state
+  // Selected style state
   const [selIsText, setSelIsText] = useState(false);
   const [selFill, setSelFill] = useState("#0f172a");
   const [selStroke, setSelStroke] = useState("#0f172a");
@@ -155,9 +189,6 @@ export function DesignCanvasStudio({
   const [selOpacity, setSelOpacity] = useState(1);
   const [selAngle, setSelAngle] = useState(0);
   const [selBlendMode, setSelBlendMode] = useState<GlobalCompositeOperation>("source-over");
-  const [selLocked, setSelLocked] = useState(false);
-
-  // Text & Curved Text state
   const [selFontFamily, setSelFontFamily] = useState(FONT_OPTIONS[0]);
   const [selFontSize, setSelFontSize] = useState(44);
   const [selFontWeight, setSelFontWeight] = useState("700");
@@ -168,11 +199,10 @@ export function DesignCanvasStudio({
   const [selShadowColor, setSelShadowColor] = useState("#000000");
   const [selShadowBlur, setSelShadowBlur] = useState(8);
 
-  // Curved text config when selected or creating
   const [curvedTextDraft, setCurvedTextDraft] = useState<CurvedTextConfig>({
     text: "CURVED BADGE TEXT",
     radius: 170,
-    fontSize: 32,
+    fontSize: 30,
     fontFamily: FONT_OPTIONS[0],
     fontWeight: "800",
     fill: "#0f172a",
@@ -185,7 +215,18 @@ export function DesignCanvasStudio({
   const activeFormat: FormatPreset =
     FORMAT_PRESETS.find((f) => f.id === formatId) ?? FORMAT_PRESETS[0];
 
-  const effectiveScale = Math.max(0.12, Math.min(2.5, fitScale * (zoomPercent / 100)));
+  const effectiveScale = Math.max(0.14, Math.min(2.4, fitScale * (zoomPercent / 100)));
+
+  const filteredTools = useMemo(() => {
+    const q = toolSearch.trim().toLowerCase();
+    if (!q) return VECTOR_TOOLS_100;
+    return VECTOR_TOOLS_100.filter(
+      (t) =>
+        t.label.toLowerCase().includes(q) ||
+        t.keywords.toLowerCase().includes(q) ||
+        String(t.index) === q
+    );
+  }, [toolSearch]);
 
   const syncHistoryFlags = useCallback(() => {
     setCanUndo(historyRef.current.length > 1);
@@ -239,24 +280,90 @@ export function DesignCanvasStudio({
     if (!active) {
       setSelectedIndex(null);
       setSelIsText(false);
-      setSelIsGroup(false);
       setSelIsCurvedText(false);
+      setInspector(null);
+      setNodeHandles([]);
       return;
     }
 
     const idx = objs.indexOf(active);
     setSelectedIndex(idx >= 0 ? idx : null);
-    setSelIsGroup(active.type === "group");
+    active.setCoords();
+    const r = active.getBoundingRect();
+    setInspector({
+      x: Math.round(r.left),
+      y: Math.round(r.top),
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+      angle: Math.round(active.angle ?? 0),
+      opacity: Math.round(Number(active.opacity ?? 1) * 100),
+      type: active.type ?? "object",
+      hasMask: Boolean(active.clipPath),
+      padLeft: Math.round(r.left),
+      padTop: Math.round(r.top),
+      padRight: Math.round(c.getWidth() - (r.left + r.width)),
+      padBottom: Math.round(c.getHeight() - (r.top + r.height)),
+    });
+
+    // Extract node anchor overlay points if Path / Polygon
+    if (active.type === "polygon") {
+      const poly = active as unknown as {
+        points?: Array<{ x: number; y: number }>;
+        calcTransformMatrix: () => [number, number, number, number, number, number];
+        pathOffset?: { x: number; y: number };
+      };
+      const m = poly.calcTransformMatrix();
+      const ox = poly.pathOffset?.x ?? 0;
+      const oy = poly.pathOffset?.y ?? 0;
+      setNodeHandles(
+        (poly.points ?? []).slice(0, 24).map((p) => ({
+          x: m[0] * (p.x - ox) + m[2] * (p.y - oy) + m[4],
+          y: m[1] * (p.x - ox) + m[3] * (p.y - oy) + m[5],
+        }))
+      );
+    } else if (active.type === "path") {
+      const pObj = active as unknown as {
+        path?: Array<Array<string | number>>;
+        calcTransformMatrix: () => [number, number, number, number, number, number];
+        pathOffset?: { x: number; y: number };
+      };
+      const m = pObj.calcTransformMatrix();
+      const ox = pObj.pathOffset?.x ?? 0;
+      const oy = pObj.pathOffset?.y ?? 0;
+      const pts: Array<{ x: number; y: number }> = [];
+      for (const cmd of pObj.path ?? []) {
+        const t = String(cmd[0]);
+        let px: number | null = null;
+        let py: number | null = null;
+        if (t === "M" || t === "L") {
+          px = Number(cmd[1]);
+          py = Number(cmd[2]);
+        } else if (t === "Q") {
+          px = Number(cmd[3]);
+          py = Number(cmd[4]);
+        } else if (t === "C") {
+          px = Number(cmd[5]);
+          py = Number(cmd[6]);
+        }
+        if (px !== null && py !== null) {
+          pts.push({
+            x: m[0] * (px - ox) + m[2] * (py - oy) + m[4],
+            y: m[1] * (px - ox) + m[3] * (py - oy) + m[5],
+          });
+        }
+      }
+      setNodeHandles(pts.slice(0, 32));
+    } else {
+      setNodeHandles([]);
+    }
+
     const isCurved = Boolean(active.data?.isCurvedText && active.data?.curvedConfig);
     setSelIsCurvedText(isCurved);
     if (isCurved && active.data?.curvedConfig) {
       setCurvedTextDraft({ ...active.data.curvedConfig });
     }
 
-    const isTxt =
-      active.type === "textbox" ||
-      active.type === "text" ||
-      active.type === "i-text";
+    const isTxt = active.type === "textbox" || active.type === "text" || active.type === "i-text";
     setSelIsText(isTxt);
 
     if (typeof active.fill === "string" && /^#[0-9a-f]{6}$/i.test(active.fill)) {
@@ -269,7 +376,6 @@ export function DesignCanvasStudio({
     setSelOpacity(Number(active.opacity ?? 1));
     setSelAngle(Math.round(Number(active.angle ?? 0)));
     setSelBlendMode((active.globalCompositeOperation || "source-over") as GlobalCompositeOperation);
-    setSelLocked(Boolean(active.lockMovementX && active.lockMovementY));
     setSelShadowEnabled(Boolean(active.shadow));
 
     if (isTxt) {
@@ -291,7 +397,7 @@ export function DesignCanvasStudio({
   }, []);
 
   const applyTemplate = useCallback(
-    (fmt: FormatPreset, preserveHistory = false) => {
+    (fmt: FormatPreset) => {
       const c = fabricRef.current;
       const fab = fabricModRef.current;
       if (!c || !fab) return;
@@ -302,23 +408,21 @@ export function DesignCanvasStudio({
       const bg = populateDeterministicTemplate(fab, c, fmt);
       setBgColor(bg);
       restoringRef.current = false;
-      if (!preserveHistory) {
-        historyRef.current = [];
-        redoRef.current = [];
-      }
+      historyRef.current = [];
+      redoRef.current = [];
       pushHistory();
       refreshLayersAndSelection();
     },
     [pushHistory, refreshLayersAndSelection]
   );
 
-  // Measure container and compute deterministic Fit scale
+  // Measure viewport container
   useEffect(() => {
     const host = viewportHostRef.current;
     if (!host) return;
     const updateScale = () => {
       const availW = Math.max(240, host.clientWidth - (showRulers ? 56 : 32));
-      const availH = Math.max(260, Math.min(620, window.innerHeight * 0.64));
+      const availH = Math.max(280, Math.min(620, window.innerHeight * 0.65));
       const s = Math.min(availW / activeFormat.width, availH / activeFormat.height, 1);
       setFitScale(Math.max(0.18, s));
     };
@@ -355,37 +459,28 @@ export function DesignCanvasStudio({
           pushHistory();
           refreshLayersAndSelection();
         };
-
         c.on("selection:created", refreshLayersAndSelection);
         c.on("selection:updated", refreshLayersAndSelection);
         c.on("selection:cleared", refreshLayersAndSelection);
         c.on("object:modified", onModify);
         c.on("object:added", () => {
-          if (!restoringRef.current) {
-            refreshLayersAndSelection();
-          }
+          if (!restoringRef.current) refreshLayersAndSelection();
         });
         c.on("object:removed", () => {
-          if (!restoringRef.current) {
-            refreshLayersAndSelection();
-          }
+          if (!restoringRef.current) refreshLayersAndSelection();
         });
         c.on("path:created", (e) => {
           if (e.path) {
-            (e.path as TaggedObject).data = { layerLabel: "Brush Stroke" };
+            (e.path as TaggedObject).data = { layerLabel: "Vector Stroke" };
             pushHistory();
             refreshLayersAndSelection();
           }
         });
-
         setReady(true);
       } catch (err) {
-        setErrorBanner(
-          err instanceof Error ? err.message : "Could not initialize vector canvas."
-        );
+        setErrorBanner(err instanceof Error ? err.message : "Could not initialize vector canvas.");
       }
     })();
-
     return () => {
       disposed = true;
       fabricRef.current?.dispose();
@@ -393,19 +488,18 @@ export function DesignCanvasStudio({
     };
   }, [pushHistory, refreshLayersAndSelection]);
 
-  // Sync Snap-to-Grid & Alignment Guides on drag
+  // Snap guides on drag
   useEffect(() => {
     const c = fabricRef.current;
     if (!c) return;
     const handleMoving = (e: { target?: FabricObject }) => {
       const t = e.target;
-      if (!t || activeTool !== "select") return;
+      if (!t || activeMode !== "select") return;
       const cw = c.getWidth();
       const ch = c.getHeight();
       const center = t.getCenterPoint();
       let gx: number | null = null;
       let gy: number | null = null;
-
       if (snapEnabled) {
         if (Math.abs(center.x - cw / 2) < 12) {
           t.set({ left: (t.left ?? 0) + (cw / 2 - center.x) });
@@ -413,7 +507,6 @@ export function DesignCanvasStudio({
         } else if (showGrid) {
           t.set({ left: snapValue(t.left ?? 0, gridSize) });
         }
-
         if (Math.abs(center.y - ch / 2) < 12) {
           t.set({ top: (t.top ?? 0) + (ch / 2 - center.y) });
           gy = 50;
@@ -435,47 +528,77 @@ export function DesignCanvasStudio({
       c.off("object:moving", handleMoving);
       c.off("mouse:up", handleUp);
     };
-  }, [snapEnabled, showGrid, gridSize, activeTool, ready]);
+  }, [snapEnabled, showGrid, gridSize, activeMode, ready]);
 
-  // Populate initial & format-switch deterministic templates
+  // Populate initial & format-switch templates
   useEffect(() => {
     if (!ready) return;
     applyTemplate(activeFormat);
   }, [ready, activeFormat, applyTemplate]);
 
-  // Sync active tool mode (Select / Brush / Pen / Eraser / Pan)
+  // Sync interactive drawing / brush / eyedropper / bucket / pan modes
   useEffect(() => {
     const c = fabricRef.current;
     const fab = fabricModRef.current;
     if (!c || !fab) return;
 
-    c.isDrawingMode = activeTool === "brush";
-    c.selection = activeTool === "select";
-    c.skipTargetFind = activeTool === "pen" || activeTool === "pan";
+    const isDraw =
+      activeMode === "brush" ||
+      activeMode === "pencil" ||
+      activeMode === "calligraphy" ||
+      activeMode === "airbrush" ||
+      activeMode === "marker";
+    c.isDrawingMode = isDraw;
+    c.selection = activeMode === "select" || activeMode === "node-select";
+    c.skipTargetFind = activeMode === "pen" || activeMode === "pan";
     c.defaultCursor =
-      activeTool === "pan"
+      activeMode === "pan"
         ? "grab"
-        : activeTool === "pen"
+        : activeMode === "pen" || activeMode === "eyedropper"
           ? "crosshair"
-          : activeTool === "eraser"
+          : activeMode === "eraser" || activeMode === "bucket"
             ? "cell"
             : "default";
 
-    if (activeTool === "brush") {
-      const brush = new fab.PencilBrush(c);
-      brush.color = brushColor;
-      brush.width = brushWidth;
-      c.freeDrawingBrush = brush;
+    if (isDraw) {
+      if (activeMode === "airbrush" && fab.SprayBrush) {
+        const spray = new fab.SprayBrush(c);
+        spray.color = activeSwatch;
+        spray.width = Math.max(18, brushWidth * 4);
+        spray.density = 24;
+        spray.dotWidth = 2;
+        c.freeDrawingBrush = spray;
+      } else {
+        const brush = new fab.PencilBrush(c);
+        if (activeMode === "pencil") {
+          brush.color = activeSwatch;
+          brush.width = Math.max(1.5, brushWidth * 0.4);
+        } else if (activeMode === "calligraphy") {
+          brush.color = activeSwatch;
+          brush.width = Math.max(10, brushWidth * 2);
+        } else if (activeMode === "marker") {
+          const hex = activeSwatch.replace("#", "");
+          const r = parseInt(hex.slice(0, 2) || "02", 16);
+          const g = parseInt(hex.slice(2, 4) || "84", 16);
+          const b = parseInt(hex.slice(4, 6) || "c7", 16);
+          brush.color = `rgba(${r},${g},${b},0.38)`;
+          brush.width = Math.max(16, brushWidth * 3);
+        } else {
+          brush.color = activeSwatch;
+          brush.width = brushWidth;
+        }
+        c.freeDrawingBrush = brush;
+      }
     }
 
     const onDown = (opt: { e: MouseEvent | TouchEvent; target?: FabricObject }) => {
-      if (activeTool === "pan") {
+      if (activeMode === "pan") {
         const ev = "touches" in opt.e ? opt.e.touches[0] : opt.e;
         if (!ev) return;
         panStateRef.current = { active: true, lastX: ev.clientX, lastY: ev.clientY };
         return;
       }
-      if (activeTool === "eraser" && opt.target) {
+      if (activeMode === "eraser" && opt.target) {
         c.remove(opt.target);
         c.discardActiveObject();
         c.renderAll();
@@ -483,14 +606,40 @@ export function DesignCanvasStudio({
         refreshLayersAndSelection();
         return;
       }
-      if (activeTool === "pen") {
+      if (activeMode === "eyedropper") {
+        if (opt.target && typeof opt.target.fill === "string" && opt.target.fill.startsWith("#")) {
+          setActiveSwatch(opt.target.fill);
+          onNotify(`Sampled color ${opt.target.fill}`, "info");
+        } else if (typeof c.backgroundColor === "string") {
+          setActiveSwatch(c.backgroundColor);
+          onNotify(`Sampled background ${c.backgroundColor}`, "info");
+        }
+        setActiveMode("select");
+        return;
+      }
+      if (activeMode === "bucket") {
+        if (opt.target) {
+          opt.target.set({ fill: activeSwatch });
+          c.renderAll();
+          pushHistory();
+          refreshLayersAndSelection();
+        } else {
+          c.backgroundColor = activeSwatch;
+          setBgColor(activeSwatch);
+          c.renderAll();
+          pushHistory();
+        }
+        onNotify(`Applied bucket fill ${activeSwatch}`, "success");
+        return;
+      }
+      if (activeMode === "pen") {
         const pt = c.getScenePoint(opt.e);
         setPenPoints((prev) => [...prev, { x: pt.x, y: pt.y }]);
       }
     };
 
     const onMove = (opt: { e: MouseEvent | TouchEvent }) => {
-      if (activeTool === "pan" && panStateRef.current.active) {
+      if (activeMode === "pan" && panStateRef.current.active) {
         const ev = "touches" in opt.e ? opt.e.touches[0] : opt.e;
         if (!ev) return;
         const vt = c.viewportTransform ?? [1, 0, 0, 1, 0, 0];
@@ -515,9 +664,9 @@ export function DesignCanvasStudio({
       c.off("mouse:move", onMove);
       c.off("mouse:up", onUp);
     };
-  }, [activeTool, brushColor, brushWidth, effectiveScale, pushHistory, refreshLayersAndSelection, ready]);
+  }, [activeMode, activeSwatch, brushWidth, effectiveScale, pushHistory, refreshLayersAndSelection, onNotify, ready]);
 
-  // Undo / Redo helpers
+  // History restore
   const restoreJson = useCallback(
     async (json: string) => {
       const c = fabricRef.current;
@@ -536,10 +685,9 @@ export function DesignCanvasStudio({
 
   const handleUndo = useCallback(async () => {
     if (historyRef.current.length <= 1) return;
-    const current = historyRef.current.pop()!;
-    redoRef.current.push(current);
-    const prev = historyRef.current[historyRef.current.length - 1];
-    await restoreJson(prev);
+    const cur = historyRef.current.pop()!;
+    redoRef.current.push(cur);
+    await restoreJson(historyRef.current[historyRef.current.length - 1]);
   }, [restoreJson]);
 
   const handleRedo = useCallback(async () => {
@@ -549,7 +697,6 @@ export function DesignCanvasStudio({
     await restoreJson(next);
   }, [restoreJson]);
 
-  // Duplicate / Delete
   const handleDuplicate = useCallback(async () => {
     const c = fabricRef.current;
     const active = c?.getActiveObject();
@@ -575,47 +722,45 @@ export function DesignCanvasStudio({
     refreshLayersAndSelection();
   }, [pushHistory, refreshLayersAndSelection]);
 
-  // Keyboard shortcuts
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const inInput =
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable);
-      if (inInput) return;
+  // Exports
+  const exportRaster = useCallback((format: "png" | "jpeg" | "webp") => {
+    const c = fabricRef.current;
+    if (!c) return;
+    c.discardActiveObject();
+    c.renderAll();
+    const a = document.createElement("a");
+    a.href = c.toDataURL({ format, quality: format === "png" ? 1 : 0.94, multiplier: 2 });
+    a.download = `nagafile-${activeFormat.id}.${format === "jpeg" ? "jpg" : format}`;
+    a.click();
+    onNotify(`Exported ${format.toUpperCase()} (${activeFormat.width * 2}×${activeFormat.height * 2}px).`, "success");
+  }, [activeFormat, onNotify]);
 
-      const c = fabricRef.current;
-      const active = c?.getActiveObject() as { isEditing?: boolean } | undefined;
-      if (active?.isEditing) return;
+  const exportSvg = useCallback(() => {
+    const c = fabricRef.current;
+    if (!c) return;
+    c.discardActiveObject();
+    c.renderAll();
+    const blob = new Blob([c.toSVG()], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nagafile-${activeFormat.id}.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify("Exported vector SVG.", "success");
+  }, [activeFormat, onNotify]);
 
-      if (e.key === "Escape") {
-        setPenPoints([]);
-        setActiveTool("select");
-      } else if (e.key === "Delete" || e.key === "Backspace") {
-        if (c?.getActiveObjects().length) {
-          e.preventDefault();
-          handleDelete();
-        }
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        if (e.shiftKey) void handleRedo();
-        else void handleUndo();
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
-        e.preventDefault();
-        void handleRedo();
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") {
-        e.preventDefault();
-        void handleDuplicate();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [handleDelete, handleDuplicate, handleRedo, handleUndo]);
+  const updateActive = useCallback((props: Record<string, unknown>) => {
+    const c = fabricRef.current;
+    const active = c?.getActiveObject();
+    if (!c || !active) return;
+    active.set(props);
+    active.setCoords();
+    c.renderAll();
+    refreshLayersAndSelection();
+    pushHistory();
+  }, [pushHistory, refreshLayersAndSelection]);
 
-  // Commit Pen / Bezier path
   const commitPenPath = () => {
     const c = fabricRef.current;
     const fab = fabricModRef.current;
@@ -623,148 +768,574 @@ export function DesignCanvasStudio({
       setPenPoints([]);
       return;
     }
-    const d = buildSmoothBezierPath(penPoints, penClosed);
-    const pathObj = new fab.Path(d, {
+    const p = new fab.Path(buildSmoothBezierPath(penPoints, penClosed), {
       originX: "left",
       originY: "top",
-      fill: penClosed && penFillColor !== "transparent" ? penFillColor : "transparent",
-      stroke: penStrokeColor,
+      fill: penClosed ? activeSwatch : "transparent",
+      stroke: penClosed ? "#0f172a" : activeSwatch,
       strokeWidth: Math.max(2, brushWidth),
       strokeLineCap: "round",
       strokeLineJoin: "round",
     });
-    (pathObj as TaggedObject).data = { layerLabel: "Bezier Path" };
-    c.add(pathObj);
-    c.setActiveObject(pathObj);
+    (p as TaggedObject).data = { layerLabel: "Bezier Path" };
+    c.add(p);
+    c.setActiveObject(p);
     c.renderAll();
     setPenPoints([]);
-    setActiveTool("select");
+    setActiveMode("select");
     pushHistory();
     refreshLayersAndSelection();
     onNotify("Committed smooth bezier path.", "success");
   };
 
-  // Add Text / Curved Text / Image / Shapes
-  const addTextNode = (kind: "heading" | "body") => {
+  // Master 100-Tool Dispatcher (every single ID maps to a real working action)
+  const executeVectorTool = useCallback(
+    async (toolId: string) => {
+      const c = fabricRef.current;
+      const fab = fabricModRef.current;
+      if (!c || !fab) return;
+      const active = c.getActiveObject() as TaggedObject | undefined;
+      const objs = c.getActiveObjects();
+      const cw = c.getWidth();
+      const ch = c.getHeight();
+      const cx = Math.round(cw / 2);
+      const cy = Math.round(ch / 2);
+
+      const addGenerated = (obj: FabricObject, label: string) => {
+        (obj as TaggedObject).data = { layerLabel: label };
+        c.add(obj);
+        normalizeObjectToCanvas(obj, cw, ch, { margin: 20 });
+        c.setActiveObject(obj);
+        c.renderAll();
+        setActiveMode("select");
+        pushHistory();
+        refreshLayersAndSelection();
+      };
+
+      switch (toolId) {
+        // 1. Select, Transform & Path Ops (1–20)
+        case "select": setActiveMode("select"); break;
+        case "node-select":
+          setActiveMode("node-select");
+          onNotify("Node Edit active: select any Polygon or Path to inspect anchors.", "info");
+          break;
+        case "select-all": {
+          const all = c.getObjects().filter((o) => o.selectable !== false);
+          if (all.length) {
+            const sel = new fab.ActiveSelection(all, { canvas: c });
+            c.setActiveObject(sel);
+            c.renderAll();
+            refreshLayersAndSelection();
+          }
+          break;
+        }
+        case "deselect": c.discardActiveObject(); c.renderAll(); refreshLayersAndSelection(); break;
+        case "invert-select": {
+          const cur = new Set(objs);
+          const inv = c.getObjects().filter((o) => o.selectable !== false && !cur.has(o));
+          c.discardActiveObject();
+          if (inv.length) c.setActiveObject(new fab.ActiveSelection(inv, { canvas: c }));
+          c.renderAll();
+          refreshLayersAndSelection();
+          break;
+        }
+        case "scale-up":
+          if (active) updateActive({ scaleX: (active.scaleX ?? 1) * 1.1, scaleY: (active.scaleY ?? 1) * 1.1 });
+          break;
+        case "scale-down":
+          if (active) updateActive({ scaleX: (active.scaleX ?? 1) * 0.9, scaleY: (active.scaleY ?? 1) * 0.9 });
+          break;
+        case "scale-reset":
+          if (active) updateActive({ scaleX: 1, scaleY: 1, skewX: 0, skewY: 0, angle: 0 });
+          break;
+        case "rotate-ccw":
+          if (active) updateActive({ angle: Math.round(((active.angle ?? 0) - 90) % 360) });
+          break;
+        case "rotate-cw":
+          if (active) updateActive({ angle: Math.round(((active.angle ?? 0) + 90) % 360) });
+          break;
+        case "flip-h":
+          if (active) updateActive({ flipX: !active.flipX });
+          break;
+        case "flip-v":
+          if (active) updateActive({ flipY: !active.flipY });
+          break;
+        case "skew-x":
+          if (active) updateActive({ skewX: ((active.skewX ?? 0) + 10) % 45 });
+          break;
+        case "skew-y":
+          if (active) updateActive({ skewY: ((active.skewY ?? 0) + 10) % 45 });
+          break;
+        case "bool-union":
+        case "bool-subtract":
+        case "bool-intersect":
+        case "bool-exclude":
+        case "bool-divide": {
+          const op = toolId.replace("bool-", "") as "union" | "subtract" | "intersect" | "exclude" | "divide";
+          const ok = await performBooleanOp(fab, c, op);
+          if (ok) {
+            pushHistory();
+            refreshLayersAndSelection();
+            onNotify(`Applied Boolean ${op}.`, "success");
+          } else {
+            onNotify("Select 2+ overlapping shapes to run Boolean ops.", "info");
+          }
+          break;
+        }
+        case "node-smooth": {
+          if (!active) {
+            onNotify("Select a vector Path to toggle smooth/corner nodes.", "info");
+            break;
+          }
+          const res = togglePathSmoothness(fab, c, active);
+          if (res) {
+            pushHistory();
+            refreshLayersAndSelection();
+            onNotify(`Converted path anchors to ${res} points.`, "success");
+          } else {
+            onNotify("Select a multi-point Bezier/Pen path first.", "info");
+          }
+          break;
+        }
+
+        // 2. Align, Distribute & Arrange (21–35)
+        case "align-left":
+        case "align-center":
+        case "align-right":
+        case "align-top":
+        case "align-middle":
+        case "align-bottom": {
+          if (!active) break;
+          const r = active.getBoundingRect();
+          let dx = 0;
+          let dy = 0;
+          if (toolId === "align-left") dx = 24 - r.left;
+          else if (toolId === "align-center") dx = cw / 2 - (r.left + r.width / 2);
+          else if (toolId === "align-right") dx = cw - 24 - (r.left + r.width);
+          else if (toolId === "align-top") dy = 24 - r.top;
+          else if (toolId === "align-middle") dy = ch / 2 - (r.top + r.height / 2);
+          else if (toolId === "align-bottom") dy = ch - 24 - (r.top + r.height);
+          updateActive({ left: (active.left ?? 0) + dx, top: (active.top ?? 0) + dy });
+          break;
+        }
+        case "dist-h":
+        case "dist-v": {
+          if (objs.length < 3) {
+            onNotify("Select 3+ objects to distribute evenly.", "info");
+            break;
+          }
+          const horiz = toolId === "dist-h";
+          const sorted = [...objs].sort((a, b) =>
+            horiz
+              ? a.getBoundingRect().left - b.getBoundingRect().left
+              : a.getBoundingRect().top - b.getBoundingRect().top
+          );
+          const first = sorted[0].getBoundingRect();
+          const last = sorted[sorted.length - 1].getBoundingRect();
+          if (horiz) {
+            const gap = (last.left + last.width - first.left - sorted.reduce((s, o) => s + o.getBoundingRect().width, 0)) / (sorted.length - 1);
+            let cur = first.left + first.width + gap;
+            for (let i = 1; i < sorted.length - 1; i++) {
+              const b = sorted[i].getBoundingRect();
+              sorted[i].set({ left: (sorted[i].left ?? 0) + (cur - b.left) });
+              sorted[i].setCoords();
+              cur += b.width + gap;
+            }
+          } else {
+            const gap = (last.top + last.height - first.top - sorted.reduce((s, o) => s + o.getBoundingRect().height, 0)) / (sorted.length - 1);
+            let cur = first.top + first.height + gap;
+            for (let i = 1; i < sorted.length - 1; i++) {
+              const b = sorted[i].getBoundingRect();
+              sorted[i].set({ top: (sorted[i].top ?? 0) + (cur - b.top) });
+              sorted[i].setCoords();
+              cur += b.height + gap;
+            }
+          }
+          c.renderAll();
+          pushHistory();
+          refreshLayersAndSelection();
+          break;
+        }
+        case "match-width":
+          if (objs.length >= 2) {
+            const targetW = objs[0].getBoundingRect().width;
+            objs.slice(1).forEach((o) => {
+              const curW = o.getBoundingRect().width || 1;
+              o.set({ scaleX: (o.scaleX ?? 1) * (targetW / curW) });
+              o.setCoords();
+            });
+            c.renderAll();
+            pushHistory();
+          } else onNotify("Select 2+ objects to match width.", "info");
+          break;
+        case "match-height":
+          if (objs.length >= 2) {
+            const targetH = objs[0].getBoundingRect().height;
+            objs.slice(1).forEach((o) => {
+              const curH = o.getBoundingRect().height || 1;
+              o.set({ scaleY: (o.scaleY ?? 1) * (targetH / curH) });
+              o.setCoords();
+            });
+            c.renderAll();
+            pushHistory();
+          } else onNotify("Select 2+ objects to match height.", "info");
+          break;
+        case "z-front": if (active) { c.bringObjectToFront(active); c.renderAll(); pushHistory(); refreshLayersAndSelection(); } break;
+        case "z-forward": if (active) { c.bringObjectForward(active); c.renderAll(); pushHistory(); refreshLayersAndSelection(); } break;
+        case "z-backward": if (active) { c.sendObjectBackwards(active); c.renderAll(); pushHistory(); refreshLayersAndSelection(); } break;
+        case "z-back": if (active) { c.sendObjectToBack(active); c.renderAll(); pushHistory(); refreshLayersAndSelection(); } break;
+        case "auto-align":
+          c.setViewportTransform([1, 0, 0, 1, 0, 0]);
+          for (const o of c.getObjects()) {
+            if ((o as TaggedObject).data?.isBorder) continue;
+            normalizeObjectToCanvas(o, cw, ch, { margin: 16, snapStep: showGrid ? gridSize : 8 });
+          }
+          c.renderAll();
+          pushHistory();
+          refreshLayersAndSelection();
+          onNotify("Auto-aligned all layers inside safe bounds.", "success");
+          break;
+
+        // 3. Shapes & Procedural Generators (36–55)
+        case "shape-rect": addGenerated(new fab.Rect({ originX: "left", originY: "top", left: cx - 100, top: cy - 65, width: 200, height: 130, fill: activeSwatch }), "Rectangle"); break;
+        case "shape-rounded": addGenerated(new fab.Rect({ originX: "left", originY: "top", left: cx - 105, top: cy - 65, width: 210, height: 130, rx: 24, ry: 24, fill: activeSwatch }), "Rounded Rect"); break;
+        case "shape-circle": addGenerated(new fab.Circle({ originX: "left", originY: "top", left: cx - 75, top: cy - 75, radius: 75, fill: activeSwatch }), "Circle"); break;
+        case "shape-ellipse": addGenerated(new fab.Ellipse({ originX: "left", originY: "top", left: cx - 105, top: cy - 60, rx: 105, ry: 60, fill: activeSwatch }), "Ellipse"); break;
+        case "shape-triangle": addGenerated(new fab.Triangle({ originX: "left", originY: "top", left: cx - 80, top: cy - 75, width: 160, height: 150, fill: activeSwatch }), "Triangle"); break;
+        case "shape-pentagon": addGenerated(new fab.Polygon(createPolygonPoints(78, 5), { originX: "left", originY: "top", left: cx - 78, top: cy - 78, fill: activeSwatch }), "Pentagon"); break;
+        case "shape-hexagon": addGenerated(new fab.Polygon(createPolygonPoints(78, 6), { originX: "left", originY: "top", left: cx - 78, top: cy - 78, fill: activeSwatch }), "Hexagon"); break;
+        case "shape-octagon": addGenerated(new fab.Polygon(createPolygonPoints(78, 8), { originX: "left", originY: "top", left: cx - 78, top: cy - 78, fill: activeSwatch }), "Octagon"); break;
+        case "shape-star-5": addGenerated(new fab.Polygon(createStarPoints(88, 38, 5), { originX: "left", originY: "top", left: cx - 88, top: cy - 88, fill: "#f59e0b" }), "5-Point Star"); break;
+        case "shape-star-8": addGenerated(new fab.Polygon(createStarPoints(88, 48, 8), { originX: "left", originY: "top", left: cx - 88, top: cy - 88, fill: "#f59e0b" }), "8-Point Burst"); break;
+        case "gen-gear": addGenerated(new fab.Polygon(createGearPoints(84, 64, 10), { originX: "left", originY: "top", left: cx - 84, top: cy - 84, fill: activeSwatch }), "Gear"); break;
+        case "gen-callout": addGenerated(new fab.Path(createCalloutPath(230, 134), { originX: "left", originY: "top", left: cx - 115, top: cy - 67, fill: "#ffffff", stroke: "#0f172a", strokeWidth: 3 }), "Callout"); break;
+        case "gen-badge": addGenerated(new fab.Polygon(createBadgePoints(84, 72, 16), { originX: "left", originY: "top", left: cx - 84, top: cy - 84, fill: "#0f172a", stroke: "#f59e0b", strokeWidth: 4 }), "Seal Badge"); break;
+        case "gen-ribbon": addGenerated(new fab.Path(createRibbonPath(280, 72), { originX: "left", originY: "top", left: cx - 140, top: cy - 36, fill: activeSwatch }), "Banner Ribbon"); break;
+        case "gen-grid": {
+          const cells: FabricObject[] = [];
+          for (let r = 0; r < 2; r++) {
+            for (let col = 0; col < 3; col++) {
+              cells.push(new fab.Rect({ originX: "left", originY: "top", left: col * 88, top: r * 72, width: 78, height: 62, rx: 6, ry: 6, fill: "#f1f5f9", stroke: "#94a3b8", strokeWidth: 2 }));
+            }
+          }
+          addGenerated(new fab.Group(cells, { originX: "left", originY: "top", left: cx - 130, top: cy - 70 }), "Grid Block");
+          break;
+        }
+        case "gen-spiral": addGenerated(new fab.Path(createSpiralPath(3.5, 80), { originX: "left", originY: "top", left: cx - 80, top: cy - 80, fill: "transparent", stroke: activeSwatch, strokeWidth: 4 }), "Spiral"); break;
+        case "gen-wave": addGenerated(new fab.Path(createWavePath(340, 68, 3), { originX: "left", originY: "top", left: cx - 170, top: cy - 34, fill: "transparent", stroke: activeSwatch, strokeWidth: 6, strokeLineCap: "round" }), "Wave Divider"); break;
+        case "gen-divider": addGenerated(new fab.Path(createDividerPath(320), { originX: "left", originY: "top", left: cx - 160, top: cy - 12, fill: activeSwatch, stroke: activeSwatch, strokeWidth: 3 }), "Divider"); break;
+        case "gen-qr": {
+          const url = await generateQrDataUrl("https://nagafile.app");
+          const img = await fab.FabricImage.fromURL(url);
+          img.set({ originX: "left", originY: "top", left: cx - 90, top: cy - 90, scaleX: 180 / (img.width || 320), scaleY: 180 / (img.height || 320) });
+          addGenerated(img, "QR Code");
+          break;
+        }
+        case "gen-barcode": {
+          const url = await generateBarcodeDataUrl("NAGA2026001");
+          const img = await fab.FabricImage.fromURL(url);
+          img.set({ originX: "left", originY: "top", left: cx - 130, top: cy - 50, scaleX: 260 / (img.width || 300), scaleY: 100 / (img.height || 100) });
+          addGenerated(img, "Barcode");
+          break;
+        }
+
+        // 4. Brushes, Paint, Filters & Fills (56–72)
+        case "tool-pen": setActiveMode("pen"); break;
+        case "tool-brush": setActiveMode("brush"); break;
+        case "tool-pencil": setActiveMode("pencil"); break;
+        case "tool-calligraphy": setActiveMode("calligraphy"); break;
+        case "tool-airbrush": setActiveMode("airbrush"); break;
+        case "tool-marker": setActiveMode("marker"); break;
+        case "tool-eraser": setActiveMode("eraser"); break;
+        case "tool-eyedropper": setActiveMode("eyedropper"); break;
+        case "tool-bucket": setActiveMode("bucket"); break;
+        case "tool-smudge":
+          if (active) updateActive({ opacity: Math.max(0.35, Number(active.opacity ?? 1) - 0.15), shadow: new fab.Shadow({ color: selFill, blur: 10, offsetX: 0, offsetY: 0 }) });
+          break;
+        case "fx-blur":
+          if (active && active.type === "image") {
+            const img = active as unknown as { filters?: unknown[]; applyFilters: () => void };
+            img.filters = [new fab.filters.Blur({ blur: 0.25 })];
+            img.applyFilters();
+            c.renderAll();
+            pushHistory();
+          } else if (active) {
+            updateActive({ shadow: new fab.Shadow({ color: "rgba(15,23,42,0.4)", blur: 18, offsetX: 0, offsetY: 0 }) });
+          }
+          break;
+        case "fx-sharpen":
+          if (active && active.type === "image") {
+            const img = active as unknown as { filters?: unknown[]; applyFilters: () => void };
+            img.filters = [new fab.filters.Contrast({ contrast: 0.28 })];
+            img.applyFilters();
+            c.renderAll();
+            pushHistory();
+          } else if (active) {
+            updateActive({ shadow: null, opacity: 1 });
+          }
+          break;
+        case "tool-clone": await handleDuplicate(); break;
+        case "fill-linear":
+          if (active) {
+            active.set({
+              fill: new fab.Gradient({
+                type: "linear",
+                coords: { x1: 0, y1: 0, x2: active.width || 160, y2: active.height || 160 },
+                colorStops: [{ offset: 0, color: "#0f172a" }, { offset: 1, color: activeSwatch }],
+              }),
+            });
+            c.renderAll();
+            pushHistory();
+          }
+          break;
+        case "fill-radial":
+          if (active) {
+            const rad = Math.max(40, Math.min(active.width || 120, active.height || 120) * 0.65);
+            active.set({
+              fill: new fab.Gradient({
+                type: "radial",
+                coords: { x1: (active.width || 120) / 2, y1: (active.height || 120) / 2, r1: 0, x2: (active.width || 120) / 2, y2: (active.height || 120) / 2, r2: rad },
+                colorStops: [{ offset: 0, color: "#f8fafc" }, { offset: 1, color: activeSwatch }],
+              }),
+            });
+            c.renderAll();
+            pushHistory();
+          }
+          break;
+        case "fill-conic":
+          if (active) {
+            active.set({
+              fill: new fab.Pattern({ source: createConicPatternElement("#0f172a", activeSwatch, "#f59e0b"), repeat: "no-repeat" }),
+            });
+            c.renderAll();
+            pushHistory();
+          }
+          break;
+        case "fill-pattern":
+          if (active) {
+            active.set({
+              fill: new fab.Pattern({ source: createHatchPatternElement(activeSwatch, "#f8fafc"), repeat: "repeat" }),
+            });
+            c.renderAll();
+            pushHistory();
+          }
+          break;
+
+        // 5. Typography & Effects (73–84)
+        case "txt-heading":
+        case "txt-subhead":
+        case "txt-body": {
+          const size = toolId === "txt-heading" ? 56 : toolId === "txt-subhead" ? 34 : 22;
+          const weight = toolId === "txt-heading" ? "800" : toolId === "txt-subhead" ? "600" : "400";
+          const txt = toolId === "txt-heading" ? "Headline Text" : toolId === "txt-subhead" ? "Supporting Subheading" : "Editable body paragraph with clean safe wrapping.";
+          addGenerated(
+            new fab.Textbox(txt, {
+              originX: "left",
+              originY: "top",
+              splitByGrapheme: true,
+              left: Math.round(cw * 0.1),
+              top: Math.round(ch * 0.35),
+              width: Math.round(cw * 0.8),
+              fontSize: size,
+              fontWeight: weight,
+              fontFamily: FONT_OPTIONS[0],
+              fill: bgColor === "#0f172a" ? "#ffffff" : "#0f172a",
+              lineHeight: 1.2,
+            }),
+            txt.slice(0, 16)
+          );
+          break;
+        }
+        case "txt-curved": {
+          const cfg: CurvedTextConfig = { ...curvedTextDraft, fill: bgColor === "#0f172a" ? "#ffffff" : "#0f172a" };
+          addGenerated(buildCurvedTextGroup(fab, cfg, cx - cfg.radius, cy - cfg.radius / 2), "Curved Text");
+          break;
+        }
+        case "txt-outline":
+          if (active) updateActive({ stroke: activeSwatch, strokeWidth: (active.strokeWidth ?? 0) > 0 ? 0 : 2.5 });
+          break;
+        case "txt-shadow":
+          if (active) updateActive({ shadow: active.shadow ? null : new fab.Shadow({ color: "rgba(15,23,42,0.45)", blur: 10, offsetX: 3, offsetY: 4 }) });
+          break;
+        case "txt-case":
+          if (selIsText && active) {
+            const tb = active as unknown as { text?: string; set: (p: Record<string, unknown>) => void };
+            const cur = tb.text ?? "";
+            const next = cur === cur.toUpperCase() ? cur.toLowerCase() : cur === cur.toLowerCase() ? cur.replace(/\b\w/g, (m) => m.toUpperCase()) : cur.toUpperCase();
+            updateActive({ text: next });
+          }
+          break;
+        case "txt-track-up": if (selIsText) updateActive({ charSpacing: Math.min(400, selCharSpacing + 40) }); break;
+        case "txt-track-down": if (selIsText) updateActive({ charSpacing: Math.max(-50, selCharSpacing - 20) }); break;
+        case "txt-lead-up": if (selIsText) updateActive({ lineHeight: Math.min(2.6, Number((selLineHeight + 0.15).toFixed(2))) }); break;
+        case "txt-rtl":
+          if (selIsText && active) {
+            const tb = active as unknown as { direction?: string; textAlign?: string };
+            const isRtl = tb.direction === "rtl";
+            updateActive({ direction: isRtl ? "ltr" : "rtl", textAlign: isRtl ? "left" : "right" });
+          }
+          break;
+        case "txt-autofit":
+          if (selIsText && active) {
+            normalizeObjectToCanvas(active, cw, ch, { margin: 24 });
+            c.renderAll();
+            pushHistory();
+            refreshLayersAndSelection();
+          }
+          break;
+
+        // 6. Layers, Masks, View & Export (85–100)
+        case "layer-group":
+          if (objs.length >= 2) {
+            c.discardActiveObject();
+            objs.forEach((o) => c.remove(o));
+            const grp = new fab.Group(objs);
+            (grp as TaggedObject).data = { layerLabel: `Group (${objs.length})` };
+            c.add(grp);
+            c.setActiveObject(grp);
+            c.renderAll();
+            pushHistory();
+            refreshLayersAndSelection();
+          } else onNotify("Select 2+ objects to group.", "info");
+          break;
+        case "layer-ungroup":
+          if (active && active.type === "group") {
+            const children = (active as FabricGroup).removeAll();
+            c.remove(active);
+            children.forEach((chItem) => {
+              chItem.setCoords();
+              c.add(chItem);
+            });
+            c.discardActiveObject();
+            c.renderAll();
+            pushHistory();
+            refreshLayersAndSelection();
+          }
+          break;
+        case "layer-mask-circle":
+          if (active) {
+            const rad = Math.min(active.width || 120, active.height || 120) / 2;
+            active.set({ clipPath: new fab.Circle({ radius: rad, originX: "center", originY: "center" }) });
+            c.renderAll();
+            pushHistory();
+            refreshLayersAndSelection();
+          }
+          break;
+        case "layer-mask-clear":
+          if (active) {
+            active.set({ clipPath: undefined });
+            c.renderAll();
+            pushHistory();
+            refreshLayersAndSelection();
+          }
+          break;
+        case "layer-lock":
+          if (active) {
+            const next = !(active.lockMovementX && active.lockMovementY);
+            active.set({ lockMovementX: next, lockMovementY: next, lockScalingX: next, lockScalingY: next, lockRotation: next });
+            c.renderAll();
+            pushHistory();
+            refreshLayersAndSelection();
+          }
+          break;
+        case "layer-visibility":
+          if (active) {
+            active.set({ visible: active.visible === false });
+            c.discardActiveObject();
+            c.renderAll();
+            pushHistory();
+            refreshLayersAndSelection();
+          }
+          break;
+        case "view-grid": setShowGrid((g) => !g); break;
+        case "view-snap": setSnapEnabled((s) => !s); break;
+        case "view-rulers": setShowRulers((r) => !r); break;
+        case "view-safe-area": setShowSafeArea((s) => !s); break;
+        case "view-guides": setShowCenterGuides((g) => !g); break;
+        case "tool-pan": setActiveMode("pan"); break;
+        case "exp-svg": exportSvg(); break;
+        case "exp-png": exportRaster("png"); break;
+        case "exp-copy-code": {
+          const svgCode = c.toSVG();
+          await navigator.clipboard?.writeText(svgCode);
+          onNotify("Copied SVG markup to clipboard.", "success");
+          break;
+        }
+        case "view-inspector": setShowInspector((v) => !v); break;
+        default: break;
+      }
+    },
+    [
+      activeSwatch,
+      bgColor,
+      curvedTextDraft,
+      exportRaster,
+      exportSvg,
+      gridSize,
+      handleDuplicate,
+      onNotify,
+      pushHistory,
+      refreshLayersAndSelection,
+      selCharSpacing,
+      selFill,
+      selIsText,
+      selLineHeight,
+      showGrid,
+      updateActive,
+    ]
+  );
+
+  // Additional quick utilities
+  const addArrowShape = () => {
     const c = fabricRef.current;
     const fab = fabricModRef.current;
     if (!c || !fab) return;
-    const isHeading = kind === "heading";
-    const tb = new fab.Textbox(isHeading ? "Headline Text" : "Double-click to edit paragraph copy", {
+    const arrow = new fab.Path(buildArrowPath(220, 26), {
       originX: "left",
       originY: "top",
-      splitByGrapheme: true,
-      left: Math.round(activeFormat.width * 0.1),
-      top: Math.round(activeFormat.height * (isHeading ? 0.25 : 0.42)),
-      width: Math.round(activeFormat.width * 0.8),
-      fontSize: isHeading ? 58 : 28,
-      fontWeight: isHeading ? "800" : "400",
-      fontFamily: FONT_OPTIONS[0],
-      fill: bgColor === "#0f172a" ? "#ffffff" : "#0f172a",
-      lineHeight: 1.18,
+      left: Math.round(activeFormat.width / 2 - 110),
+      top: Math.round(activeFormat.height / 2 - 14),
+      fill: "transparent",
+      stroke: activeSwatch,
+      strokeWidth: 6,
+      strokeLineCap: "round",
+      strokeLineJoin: "round",
     });
-    c.add(tb);
-    c.setActiveObject(tb);
+    (arrow as TaggedObject).data = { layerLabel: "Arrow" };
+    c.add(arrow);
+    c.setActiveObject(arrow);
     c.renderAll();
-    setActiveTool("select");
     pushHistory();
     refreshLayersAndSelection();
   };
 
-  const addCurvedText = () => {
+  const toggleBorder = () => {
     const c = fabricRef.current;
     const fab = fabricModRef.current;
     if (!c || !fab) return;
-    const color = bgColor === "#0f172a" ? "#ffffff" : "#0f172a";
-    const cfg: CurvedTextConfig = { ...curvedTextDraft, fill: color };
-    const grp = buildCurvedTextGroup(
-      fab,
-      cfg,
-      Math.round(activeFormat.width / 2 - cfg.radius),
-      Math.round(activeFormat.height / 2 - cfg.radius / 2)
-    );
-    normalizeObjectToCanvas(grp, activeFormat.width, activeFormat.height, { margin: 20 });
-    c.add(grp);
-    c.setActiveObject(grp);
-    c.renderAll();
-    setActiveTool("select");
-    pushHistory();
-    refreshLayersAndSelection();
-    onNotify("Added editable curved/arc text.", "success");
-  };
-
-  const updateSelectedCurvedText = (patch: Partial<CurvedTextConfig>) => {
-    const c = fabricRef.current;
-    const fab = fabricModRef.current;
-    const active = c?.getActiveObject() as TaggedObject | undefined;
-    if (!c || !fab || !active?.data?.isCurvedText) return;
-    const nextCfg: CurvedTextConfig = { ...curvedTextDraft, ...patch };
-    setCurvedTextDraft(nextCfg);
-    const left = active.left ?? activeFormat.width / 2 - nextCfg.radius;
-    const top = active.top ?? activeFormat.height / 2 - nextCfg.radius / 2;
-    const angle = active.angle ?? 0;
-    const idx = c.getObjects().indexOf(active);
-    const replacement = buildCurvedTextGroup(fab, nextCfg, left, top);
-    replacement.set({ angle });
-    c.remove(active);
-    c.insertAt(Math.max(0, idx), replacement);
-    c.setActiveObject(replacement);
-    c.renderAll();
-    pushHistory();
-    refreshLayersAndSelection();
-  };
-
-  const addShape = (
-    shape: "rect" | "rounded-rect" | "circle" | "ellipse" | "triangle" | "polygon" | "star" | "line" | "arrow"
-  ) => {
-    const c = fabricRef.current;
-    const fab = fabricModRef.current;
-    if (!c || !fab) return;
-    const cx = Math.round(activeFormat.width / 2);
-    const cy = Math.round(activeFormat.height / 2);
-    const fill = "#0284c7";
-    let obj: FabricObject;
-
-    if (shape === "rect") {
-      obj = new fab.Rect({ originX: "left", originY: "top", left: cx - 100, top: cy - 65, width: 200, height: 130, fill });
-    } else if (shape === "rounded-rect") {
-      obj = new fab.Rect({ originX: "left", originY: "top", left: cx - 105, top: cy - 65, width: 210, height: 130, rx: 24, ry: 24, fill });
-    } else if (shape === "circle") {
-      obj = new fab.Circle({ originX: "left", originY: "top", left: cx - 75, top: cy - 75, radius: 75, fill });
-    } else if (shape === "ellipse") {
-      obj = new fab.Ellipse({ originX: "left", originY: "top", left: cx - 105, top: cy - 60, rx: 105, ry: 60, fill });
-    } else if (shape === "triangle") {
-      obj = new fab.Triangle({ originX: "left", originY: "top", left: cx - 80, top: cy - 75, width: 160, height: 150, fill });
-    } else if (shape === "polygon") {
-      obj = new fab.Polygon(createPolygonPoints(80, 6), { originX: "left", originY: "top", left: cx - 80, top: cy - 80, fill });
-    } else if (shape === "star") {
-      obj = new fab.Polygon(createStarPoints(88, 38, 5), { originX: "left", originY: "top", left: cx - 88, top: cy - 88, fill: "#f59e0b" });
-    } else if (shape === "arrow") {
-      obj = new fab.Path(buildArrowPath(220, 26), {
-        originX: "left",
-        originY: "top",
-        left: cx - 110,
-        top: cy - 14,
-        fill: "transparent",
-        stroke: bgColor === "#0f172a" ? "#ffffff" : "#0f172a",
-        strokeWidth: 6,
-        strokeLineCap: "round",
-        strokeLineJoin: "round",
-      });
+    const existing = c.getObjects().find((o) => (o as TaggedObject).data?.isBorder);
+    if (existing) {
+      c.remove(existing);
+      setShowBorder(false);
     } else {
-      obj = new fab.Line([cx - 120, cy, cx + 120, cy], {
+      const rect = new fab.Rect({
         originX: "left",
         originY: "top",
-        stroke: bgColor === "#0f172a" ? "#ffffff" : "#0f172a",
-        strokeWidth: 5,
+        left: 20,
+        top: 20,
+        width: activeFormat.width - 40,
+        height: activeFormat.height - 40,
+        fill: "transparent",
+        stroke: activeSwatch,
+        strokeWidth: 8,
+        selectable: false,
+        evented: false,
       });
+      (rect as TaggedObject).data = { isBorder: true, layerLabel: "Canvas Border" };
+      c.add(rect);
+      setShowBorder(true);
     }
-
-    (obj as TaggedObject).data = { layerLabel: shape.replace("-", " ") };
-    c.add(obj);
-    c.setActiveObject(obj);
     c.renderAll();
-    setActiveTool("select");
     pushHistory();
     refreshLayersAndSelection();
   };
@@ -802,339 +1373,55 @@ export function DesignCanvasStudio({
     reader.readAsDataURL(file);
   };
 
-  const toggleBorder = () => {
-    const c = fabricRef.current;
-    const fab = fabricModRef.current;
-    if (!c || !fab) return;
-    const existing = c.getObjects().find((o) => (o as TaggedObject).data?.isBorder);
-    if (existing) {
-      c.remove(existing);
-      setShowBorder(false);
-    } else {
-      const rect = new fab.Rect({
-        originX: "left",
-        originY: "top",
-        left: 20,
-        top: 20,
-        width: activeFormat.width - 40,
-        height: activeFormat.height - 40,
-        fill: "transparent",
-        stroke: bgColor === "#0f172a" ? "#38bdf8" : "#0f172a",
-        strokeWidth: 8,
-        selectable: false,
-        evented: false,
-      });
-      (rect as TaggedObject).data = { isBorder: true, layerLabel: "Canvas Border" };
-      c.add(rect);
-      setShowBorder(true);
-    }
-    c.renderAll();
-    pushHistory();
-    refreshLayersAndSelection();
-  };
-
-  // Recovery: Auto-Align / Snap to Grid & Bounds Clamp
-  const autoAlignAndSnapAll = () => {
-    const c = fabricRef.current;
-    if (!c) return;
-    c.setViewportTransform([1, 0, 0, 1, 0, 0]);
-    const cw = c.getWidth();
-    const ch = c.getHeight();
-    for (const obj of c.getObjects()) {
-      if ((obj as TaggedObject).data?.isBorder) continue;
-      normalizeObjectToCanvas(obj, cw, ch, {
-        margin: 16,
-        snapStep: showGrid ? gridSize : 8,
-      });
-    }
-    c.renderAll();
-    pushHistory();
-    refreshLayersAndSelection();
-    onNotify("Auto-aligned all layers inside safe bounds & snapped to grid.", "success");
-  };
-
-  // Background helpers
   const applyBgPreset = (preset: BgPreset) => {
     const c = fabricRef.current;
     const fab = fabricModRef.current;
     if (!c || !fab) return;
-    if (preset.mode === "solid") {
-      c.backgroundColor = preset.c1;
-    } else {
-      c.backgroundColor = new fab.Gradient({
-        type: "linear",
-        coords: { x1: 0, y1: 0, x2: activeFormat.width, y2: activeFormat.height },
-        colorStops: [
-          { offset: 0, color: preset.c1 },
-          { offset: 1, color: preset.c2 },
-        ],
-      });
-    }
+    c.backgroundColor =
+      preset.mode === "solid"
+        ? preset.c1
+        : new fab.Gradient({
+            type: "linear",
+            coords: { x1: 0, y1: 0, x2: activeFormat.width, y2: activeFormat.height },
+            colorStops: [{ offset: 0, color: preset.c1 }, { offset: 1, color: preset.c2 }],
+          });
     setBgColor(preset.c1);
     c.renderAll();
     pushHistory();
   };
 
-  const handleCustomBg = (hex: string) => {
-    const c = fabricRef.current;
-    if (!c) return;
-    setBgColor(hex);
-    c.backgroundColor = hex;
-    c.renderAll();
-    pushHistory();
-  };
-
-  // Object mutations
-  const updateActive = (props: Record<string, unknown>) => {
-    const c = fabricRef.current;
-    const active = c?.getActiveObject();
-    if (!c || !active) return;
-    active.set(props);
-    active.setCoords();
-    c.renderAll();
-    refreshLayersAndSelection();
-    pushHistory();
-  };
-
-  const toggleShadow = async (enabled: boolean, color = selShadowColor, blur = selShadowBlur) => {
+  const updateSelectedCurvedText = (patch: Partial<CurvedTextConfig>) => {
     const c = fabricRef.current;
     const fab = fabricModRef.current;
-    const active = c?.getActiveObject();
-    if (!c || !fab || !active) return;
-    active.set({
-      shadow: enabled
-        ? new fab.Shadow({ color, blur, offsetX: 3, offsetY: 3 })
-        : null,
-    });
-    setSelShadowEnabled(enabled);
-    setSelShadowColor(color);
-    setSelShadowBlur(blur);
-    c.renderAll();
-    pushHistory();
-  };
-
-  const flipActive = (axis: "x" | "y") => {
-    const c = fabricRef.current;
-    const active = c?.getActiveObject();
-    if (!c || !active) return;
-    if (axis === "x") active.set({ flipX: !active.flipX });
-    else active.set({ flipY: !active.flipY });
-    active.setCoords();
-    c.renderAll();
-    pushHistory();
-  };
-
-  const rotateBy = (delta: number) => {
-    const c = fabricRef.current;
-    const active = c?.getActiveObject();
-    if (!c || !active) return;
-    const next = Math.round(((active.angle ?? 0) + delta) % 360);
-    active.set({ angle: next });
-    active.setCoords();
-    setSelAngle(next);
-    c.renderAll();
-    pushHistory();
-  };
-
-  const toggleLock = () => {
-    const c = fabricRef.current;
-    const active = c?.getActiveObject();
-    if (!c || !active) return;
-    const next = !(active.lockMovementX && active.lockMovementY);
-    active.set({
-      lockMovementX: next,
-      lockMovementY: next,
-      lockScalingX: next,
-      lockScalingY: next,
-      lockRotation: next,
-    });
-    setSelLocked(next);
-    c.renderAll();
-    refreshLayersAndSelection();
-    pushHistory();
-  };
-
-  const toggleLayerVisibility = (index: number) => {
-    const c = fabricRef.current;
-    const obj = c?.getObjects()[index];
-    if (!c || !obj) return;
-    obj.set({ visible: obj.visible === false });
-    if (obj.visible === false && c.getActiveObject() === obj) c.discardActiveObject();
-    c.renderAll();
-    refreshLayersAndSelection();
-    pushHistory();
-  };
-
-  const handleGroup = () => {
-    const c = fabricRef.current;
-    const fab = fabricModRef.current;
-    if (!c || !fab) return;
-    const objs = c.getActiveObjects();
-    if (objs.length < 2) {
-      onNotify("Select 2+ objects (Shift+click or drag marquee) to group.", "info");
-      return;
-    }
-    c.discardActiveObject();
-    objs.forEach((o) => c.remove(o));
-    const grp = new fab.Group(objs);
-    (grp as TaggedObject).data = { layerLabel: `Group (${objs.length})` };
-    c.add(grp);
-    c.setActiveObject(grp);
-    c.renderAll();
-    pushHistory();
-    refreshLayersAndSelection();
-    onNotify("Grouped selected objects.", "success");
-  };
-
-  const handleUngroup = () => {
-    const c = fabricRef.current;
-    const active = c?.getActiveObject() as FabricGroup | undefined;
-    if (!c || !active || active.type !== "group") return;
-    const children = active.removeAll();
+    const active = c?.getActiveObject() as TaggedObject | undefined;
+    if (!c || !fab || !active?.data?.isCurvedText) return;
+    const nextCfg: CurvedTextConfig = { ...curvedTextDraft, ...patch };
+    setCurvedTextDraft(nextCfg);
+    const idx = c.getObjects().indexOf(active);
+    const rep = buildCurvedTextGroup(fab, nextCfg, active.left ?? 100, active.top ?? 100);
+    rep.set({ angle: active.angle ?? 0 });
     c.remove(active);
-    children.forEach((ch) => {
-      ch.setCoords();
-      c.add(ch);
-    });
-    c.discardActiveObject();
+    c.insertAt(Math.max(0, idx), rep);
+    c.setActiveObject(rep);
     c.renderAll();
     pushHistory();
     refreshLayersAndSelection();
-    onNotify("Ungrouped items onto canvas.", "success");
-  };
-
-  const handleZOrder = (op: "front" | "forward" | "backward" | "back") => {
-    const c = fabricRef.current;
-    const active = c?.getActiveObject();
-    if (!c || !active) return;
-    if (op === "front") c.bringObjectToFront(active);
-    else if (op === "forward") c.bringObjectForward(active);
-    else if (op === "backward") c.sendObjectBackwards(active);
-    else c.sendObjectToBack(active);
-    c.renderAll();
-    pushHistory();
-    refreshLayersAndSelection();
-  };
-
-  const alignObjects = (mode: "left" | "center" | "right" | "top" | "middle" | "bottom") => {
-    const c = fabricRef.current;
-    const active = c?.getActiveObject();
-    if (!c || !active) return;
-    const cw = c.getWidth();
-    const ch = c.getHeight();
-    const rect = active.getBoundingRect();
-    let dx = 0;
-    let dy = 0;
-    if (mode === "left") dx = 24 - rect.left;
-    else if (mode === "center") dx = cw / 2 - (rect.left + rect.width / 2);
-    else if (mode === "right") dx = cw - 24 - (rect.left + rect.width);
-    else if (mode === "top") dy = 24 - rect.top;
-    else if (mode === "middle") dy = ch / 2 - (rect.top + rect.height / 2);
-    else if (mode === "bottom") dy = ch - 24 - (rect.top + rect.height);
-    active.set({ left: (active.left ?? 0) + dx, top: (active.top ?? 0) + dy });
-    active.setCoords();
-    c.renderAll();
-    pushHistory();
-    refreshLayersAndSelection();
-  };
-
-  const distributeObjects = (axis: "h" | "v") => {
-    const c = fabricRef.current;
-    if (!c) return;
-    const objs = c.getActiveObjects();
-    if (objs.length < 3) {
-      onNotify("Select 3+ objects to distribute evenly.", "info");
-      return;
-    }
-    const sorted = [...objs].sort((a, b) =>
-      axis === "h"
-        ? a.getBoundingRect().left - b.getBoundingRect().left
-        : a.getBoundingRect().top - b.getBoundingRect().top
-    );
-    const first = sorted[0].getBoundingRect();
-    const last = sorted[sorted.length - 1].getBoundingRect();
-    if (axis === "h") {
-      const totalSpan = last.left + last.width - first.left;
-      const sumW = sorted.reduce((acc, o) => acc + o.getBoundingRect().width, 0);
-      const gap = (totalSpan - sumW) / (sorted.length - 1);
-      let cursor = first.left + first.width + gap;
-      for (let i = 1; i < sorted.length - 1; i++) {
-        const r = sorted[i].getBoundingRect();
-        sorted[i].set({ left: (sorted[i].left ?? 0) + (cursor - r.left) });
-        sorted[i].setCoords();
-        cursor += r.width + gap;
-      }
-    } else {
-      const totalSpan = last.top + last.height - first.top;
-      const sumH = sorted.reduce((acc, o) => acc + o.getBoundingRect().height, 0);
-      const gap = (totalSpan - sumH) / (sorted.length - 1);
-      let cursor = first.top + first.height + gap;
-      for (let i = 1; i < sorted.length - 1; i++) {
-        const r = sorted[i].getBoundingRect();
-        sorted[i].set({ top: (sorted[i].top ?? 0) + (cursor - r.top) });
-        sorted[i].setCoords();
-        cursor += r.height + gap;
-      }
-    }
-    c.renderAll();
-    pushHistory();
-    refreshLayersAndSelection();
-    onNotify(`Distributed ${objs.length} items ${axis === "h" ? "horizontally" : "vertically"}.`, "success");
-  };
-
-  // Exports & JSON Import
-  const exportRaster = (format: "png" | "jpeg" | "webp") => {
-    const c = fabricRef.current;
-    if (!c) return;
-    c.discardActiveObject();
-    c.renderAll();
-    const dataUrl = c.toDataURL({
-      format,
-      quality: format === "png" ? 1 : 0.94,
-      multiplier: 2,
-    });
-    const a = document.createElement("a");
-    a.href = dataUrl;
-    a.download = `nagafile-${activeFormat.id}.${format === "jpeg" ? "jpg" : format}`;
-    a.click();
-    onNotify(`Exported ${format.toUpperCase()} (${activeFormat.width * 2}×${activeFormat.height * 2}px).`, "success");
-  };
-
-  const exportSvg = () => {
-    const c = fabricRef.current;
-    if (!c) return;
-    c.discardActiveObject();
-    c.renderAll();
-    const svg = c.toSVG();
-    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `nagafile-${activeFormat.id}.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
-    onNotify("Exported vector SVG.", "success");
   };
 
   const exportProjectJson = () => {
     const c = fabricRef.current;
     if (!c) return;
-    const payload = {
-      version: 2,
-      formatId: activeFormat.id,
-      width: activeFormat.width,
-      height: activeFormat.height,
-      bgColor,
-      canvas: c.toObject(["data", "selectable", "evented"]),
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const blob = new Blob(
+      [JSON.stringify({ version: 3, formatId: activeFormat.id, width: activeFormat.width, height: activeFormat.height, bgColor, canvas: c.toObject(["data", "selectable", "evented"]) }, null, 2)],
+      { type: "application/json" }
+    );
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = `nagafile-${activeFormat.id}.canvas.json`;
     a.click();
     URL.revokeObjectURL(url);
-    onNotify("Saved JSON project state.", "success");
+    onNotify("Saved JSON project.", "success");
   };
 
   const importProjectJson = (file: File | undefined) => {
@@ -1144,32 +1431,19 @@ export function DesignCanvasStudio({
       const c = fabricRef.current;
       if (!c) return;
       try {
-        const parsed = JSON.parse(String(reader.result)) as {
-          formatId?: DesignCategoryId;
-          width?: number;
-          height?: number;
-          bgColor?: string;
-          canvas?: Record<string, unknown>;
-        };
-        const targetJson = parsed.canvas ?? parsed;
-        if (parsed.formatId && FORMAT_PRESETS.some((f) => f.id === parsed.formatId)) {
-          setFormatId(parsed.formatId);
-        }
+        const parsed = JSON.parse(String(reader.result)) as { formatId?: DesignCategoryId; width?: number; height?: number; bgColor?: string; canvas?: Record<string, unknown> };
+        if (parsed.formatId && FORMAT_PRESETS.some((f) => f.id === parsed.formatId)) setFormatId(parsed.formatId);
         restoringRef.current = true;
-        if (parsed.width && parsed.height) {
-          c.setDimensions({ width: parsed.width, height: parsed.height });
-        }
-        await c.loadFromJSON(targetJson);
+        if (parsed.width && parsed.height) c.setDimensions({ width: parsed.width, height: parsed.height });
+        await c.loadFromJSON(parsed.canvas ?? parsed);
         c.setViewportTransform([1, 0, 0, 1, 0, 0]);
-        for (const obj of c.getObjects()) {
-          obj.setCoords();
-        }
+        for (const o of c.getObjects()) o.setCoords();
         if (parsed.bgColor) setBgColor(parsed.bgColor);
         c.renderAll();
         restoringRef.current = false;
         pushHistory();
         refreshLayersAndSelection();
-        onNotify("Imported JSON canvas project.", "success");
+        onNotify("Imported JSON project.", "success");
       } catch {
         restoringRef.current = false;
         onNotify("Invalid JSON project file.", "error");
@@ -1183,67 +1457,17 @@ export function DesignCanvasStudio({
     if (!c) return;
     c.discardActiveObject();
     c.renderAll();
-    const img = c.toDataURL({ format: "png", multiplier: 2 });
-    const landscape = activeFormat.width > activeFormat.height;
-    const doc = new jsPDF({
-      orientation: landscape ? "landscape" : "portrait",
-      unit: "pt",
-      format: [activeFormat.width, activeFormat.height],
-    });
-    doc.addImage(img, "PNG", 0, 0, activeFormat.width, activeFormat.height);
+    const doc = new jsPDF({ orientation: activeFormat.width > activeFormat.height ? "landscape" : "portrait", unit: "pt", format: [activeFormat.width, activeFormat.height] });
+    doc.addImage(c.toDataURL({ format: "png", multiplier: 2 }), "PNG", 0, 0, activeFormat.width, activeFormat.height);
     doc.save(`nagafile-${activeFormat.id}.pdf`);
-    onNotify("Exported print-ready PDF.", "success");
-  };
-
-  const exportPrintSheet = () => {
-    const c = fabricRef.current;
-    if (!c) return;
-    c.discardActiveObject();
-    c.renderAll();
-    const img = c.toDataURL({ format: "png", multiplier: 2 });
-    const cols = activeFormat.printSheetCols ?? 2;
-    const rows = activeFormat.printSheetRows ?? 2;
-    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    const pageW = 210;
-    const pageH = 297;
-    const margin = 12;
-    const gap = 6;
-    const slotW = (pageW - margin * 2 - gap * (cols - 1)) / cols;
-    const slotH = (pageH - margin * 2 - gap * (rows - 1)) / rows;
-    const ratio = activeFormat.width / activeFormat.height;
-    const drawW = Math.min(slotW, slotH * ratio);
-    const drawH = drawW / ratio;
-    for (let r = 0; r < rows; r++) {
-      for (let col = 0; col < cols; col++) {
-        const x = margin + col * (slotW + gap) + (slotW - drawW) / 2;
-        const y = margin + r * (slotH + gap) + (slotH - drawH) / 2;
-        doc.addImage(img, "PNG", x, y, drawW, drawH);
-      }
-    }
-    doc.save(`nagafile-${activeFormat.id}-print-sheet.pdf`);
-    onNotify("Exported A4 tiled print sheet PDF.", "success");
-  };
-
-  const resetZoomAndPan = () => {
-    setZoomPercent(100);
-    const c = fabricRef.current;
-    if (c) {
-      c.setViewportTransform([1, 0, 0, 1, 0, 0]);
-      c.renderAll();
-    }
+    onNotify("Exported PDF.", "success");
   };
 
   const displayW = Math.round(activeFormat.width * effectiveScale);
   const displayH = Math.round(activeFormat.height * effectiveScale);
   const rulerStepPx = activeFormat.width > 1000 ? 200 : 100;
-  const xTicks = Array.from(
-    { length: Math.floor(activeFormat.width / rulerStepPx) + 1 },
-    (_, i) => i * rulerStepPx
-  );
-  const yTicks = Array.from(
-    { length: Math.floor(activeFormat.height / rulerStepPx) + 1 },
-    (_, i) => i * rulerStepPx
-  );
+  const xTicks = Array.from({ length: Math.floor(activeFormat.width / rulerStepPx) + 1 }, (_, i) => i * rulerStepPx);
+  const yTicks = Array.from({ length: Math.floor(activeFormat.height / rulerStepPx) + 1 }, (_, i) => i * rulerStepPx);
 
   return (
     <div className="space-y-4">
@@ -1269,496 +1493,346 @@ export function DesignCanvasStudio({
               </option>
             ))}
           </select>
-          <span className="hidden md:inline text-[11px] text-[var(--ink-muted)]">
-            {activeFormat.note}
+          <span className="hidden lg:inline text-[11px] text-[var(--ink-muted)]">
+            {VECTOR_TOOLS_COUNT} wired tools · {activeFormat.note}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={autoAlignAndSnapAll}
-            title="Snap all layers inside safe bounds"
-            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-subtle)] whitespace-nowrap"
-          >
-            <Sparkles className="h-3.5 w-3.5" /> Auto-Align
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              applyTemplate(activeFormat);
-              onNotify("Reset template to clean deterministic layout.", "info");
-            }}
-            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-subtle)] whitespace-nowrap"
-          >
-            <RotateCcw className="h-3.5 w-3.5" /> Reset Layout
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleUndo()}
-            disabled={!canUndo}
-            aria-label="Undo"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] disabled:opacity-40"
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleRedo()}
-            disabled={!canRedo}
-            aria-label="Redo"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] disabled:opacity-40"
-          >
-            <Redo2 className="h-3.5 w-3.5" />
-          </button>
+          <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px] font-medium hover:bg-[var(--surface-subtle)]">
+            <ImagePlus className="h-3.5 w-3.5" /> Image
+            <input type="file" accept="image/*" className="sr-only" onChange={(e) => { handleUploadImage(e.target.files?.[0]); e.target.value = ""; }} />
+          </label>
+          <button type="button" onClick={addArrowShape} className="min-h-8 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px] hover:bg-[var(--surface-subtle)]">Arrow</button>
+          <button type="button" onClick={toggleBorder} className={`min-h-8 rounded-lg border px-2 text-[11px] ${showBorder ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)]"}`}>Border</button>
+          <button type="button" onClick={() => void executeVectorTool("auto-align")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-subtle)]"><Sparkles className="h-3.5 w-3.5" /> Auto-Align</button>
+          <button type="button" onClick={() => applyTemplate(activeFormat)} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]"><RotateCcw className="h-3.5 w-3.5" /> Reset</button>
+          <button type="button" onClick={() => void handleUndo()} disabled={!canUndo} aria-label="Undo" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] disabled:opacity-40"><Undo2 className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => void handleRedo()} disabled={!canRedo} aria-label="Redo" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] disabled:opacity-40"><Redo2 className="h-3.5 w-3.5" /></button>
         </div>
       </div>
 
-      {/* Main Workspace Grid */}
+      {/* 3-Column Creator Studio: Left 100-Tool Drawer | Center Viewport | Right Inspector */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* Left/Center Toolbars + Canvas Viewport */}
-        <div className="xl:col-span-8 space-y-2.5">
-          {/* Primary Vector, Shape, Drawing & Text Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] px-2.5 py-2">
-            {/* Mode Tools */}
-            <div className="flex flex-wrap items-center gap-1">
-              {(
-                [
-                  { id: "select", label: "Select & Multi-select", icon: MousePointer2 },
-                  { id: "pan", label: "Pan Canvas", icon: Hand },
-                  { id: "pen", label: "Pen / Bezier Path", icon: PenTool },
-                  { id: "brush", label: "Freehand Brush", icon: Pencil },
-                  { id: "eraser", label: "Object Eraser", icon: Eraser },
-                ] as Array<{ id: ActiveTool; label: string; icon: typeof MousePointer2 }>
-              ).map((t) => {
-                const Icon = t.icon;
-                const isAct = activeTool === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    title={t.label}
-                    aria-label={t.label}
-                    onClick={() => setActiveTool(t.id)}
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
-                      isAct
-                        ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
-                        : "border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                  </button>
-                );
-              })}
-
-              <span className="mx-1 h-5 w-px bg-[var(--border-hairline)]" />
-
-              {/* Shapes */}
-              <button type="button" title="Rectangle" aria-label="Add rectangle" onClick={() => addShape("rect")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><Square className="h-3.5 w-3.5" /></button>
-              <button type="button" title="Rounded Rectangle" aria-label="Add rounded rectangle" onClick={() => addShape("rounded-rect")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[10px] font-bold">Rx</button>
-              <button type="button" title="Circle" aria-label="Add circle" onClick={() => addShape("circle")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><CircleIcon className="h-3.5 w-3.5" /></button>
-              <button type="button" title="Ellipse" aria-label="Add ellipse" onClick={() => addShape("ellipse")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[10px] font-bold">El</button>
-              <button type="button" title="Line" aria-label="Add line" onClick={() => addShape("line")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><Minus className="h-3.5 w-3.5" /></button>
-              <button type="button" title="Arrow" aria-label="Add arrow" onClick={() => addShape("arrow")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><ArrowRight className="h-3.5 w-3.5" /></button>
-              <button type="button" title="Hexagon Polygon" aria-label="Add polygon" onClick={() => addShape("polygon")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><Hexagon className="h-3.5 w-3.5" /></button>
-              <button type="button" title="Star" aria-label="Add star" onClick={() => addShape("star")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><Star className="h-3.5 w-3.5" /></button>
-
-              <span className="mx-1 h-5 w-px bg-[var(--border-hairline)]" />
-
-              {/* Text & Media */}
-              <button type="button" onClick={() => addTextNode("heading")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 text-[11px] font-semibold hover:bg-[var(--surface-subtle)]"><Type className="h-3.5 w-3.5" /> Heading</button>
-              <button type="button" onClick={() => addTextNode("body")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px] hover:bg-[var(--surface-subtle)]">Body</button>
-              <button type="button" onClick={addCurvedText} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px] hover:bg-[var(--surface-subtle)]">Arc Text</button>
-              <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px] font-medium hover:bg-[var(--surface-subtle)]">
-                <ImagePlus className="h-3.5 w-3.5" /> Image
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  onChange={(e) => {
-                    handleUploadImage(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-              <button type="button" onClick={toggleBorder} className={`min-h-8 rounded-lg border px-2 text-[11px] font-medium ${showBorder ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)]"}`}>Border</button>
-            </div>
+        {/* Left: Searchable, Collapsible 100-Tool Registry */}
+        <aside className="xl:col-span-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2.5 max-h-[760px] overflow-y-auto text-xs">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-[var(--ink)]">Vector Tools ({VECTOR_TOOLS_COUNT})</h3>
+            <label className="inline-flex items-center gap-1 text-[10px] text-[var(--ink-muted)] cursor-pointer">
+              Swatch
+              <input type="color" value={activeSwatch} onChange={(e) => setActiveSwatch(e.target.value)} className="h-5 w-6 rounded border border-[var(--border-hairline)]" />
+            </label>
           </div>
 
-          {/* Contextual Bar: Pen / Brush / Zoom / Guides */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-1.5 text-[11px]">
-            <div className="flex flex-wrap items-center gap-2">
-              {activeTool === "brush" && (
-                <>
-                  <span className="font-medium text-[var(--ink-secondary)]">Brush:</span>
-                  <input type="color" value={brushColor} onChange={(e) => setBrushColor(e.target.value)} className="h-6 w-7 rounded border border-[var(--border-hairline)]" />
-                  <input type="range" min={1} max={32} value={brushWidth} onChange={(e) => setBrushWidth(Number(e.target.value))} className="w-20 accent-[var(--ink)]" />
-                  <span className="font-mono tabular-nums">{brushWidth}px</span>
-                </>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--ink-muted)]" />
+            <input
+              value={toolSearch}
+              onChange={(e) => setToolSearch(e.target.value)}
+              placeholder="Search 100 tools (gear, qr, blur…)"
+              className="h-8 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] pl-8 pr-2 text-[11px]"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--ink-muted)]">
+            <span>Stroke / Brush ({brushWidth}px)</span>
+            <input type="range" min={1} max={32} value={brushWidth} onChange={(e) => setBrushWidth(Number(e.target.value))} className="w-24 accent-[var(--ink)]" />
+          </div>
+
+          {toolSearch.trim() ? (
+            <div className="grid grid-cols-1 gap-1 pt-1">
+              {filteredTools.map((tool) => (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => void executeVectorTool(tool.id)}
+                  className={`flex items-center justify-between rounded-md border px-2 py-1.5 text-left text-[11px] transition-colors ${
+                    tool.isMode && tool.id.replace("tool-", "") === activeMode
+                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                      : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] hover:border-[var(--border-strong)]"
+                  }`}
+                >
+                  <span className="truncate">{tool.label}</span>
+                  <span className="font-mono text-[9px] opacity-60 tabular-nums">{tool.index}</span>
+                </button>
+              ))}
+              {filteredTools.length === 0 && (
+                <p className="py-4 text-center text-[11px] text-[var(--ink-muted)]">No matching tools.</p>
               )}
-              {activeTool === "pen" && (
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {VECTOR_TOOL_GROUPS.map((grp) => {
+                const isOpen = expandedGroups[grp.id];
+                const items = VECTOR_TOOLS_100.filter((t) => t.group === grp.id);
+                return (
+                  <div key={grp.id} className="border border-[var(--border-hairline)] rounded-lg overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedGroups((prev) => ({ ...prev, [grp.id]: !prev[grp.id] }))}
+                      className="flex w-full items-center justify-between bg-[var(--surface-subtle)] px-2.5 py-2 text-left text-[11px] font-semibold text-[var(--ink)]"
+                    >
+                      <span className="truncate">{grp.label}</span>
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--ink-muted)] shrink-0">
+                        {grp.count} {isOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                      </span>
+                    </button>
+                    {isOpen && (
+                      <div className="grid grid-cols-2 gap-1 p-1.5 bg-[var(--surface)]">
+                        {items.map((tool) => {
+                          const modeMatch = tool.isMode && tool.id.replace("tool-", "") === activeMode;
+                          return (
+                            <button
+                              key={tool.id}
+                              type="button"
+                              title={`#${tool.index} ${tool.label}`}
+                              onClick={() => void executeVectorTool(tool.id)}
+                              className={`min-h-7 rounded border px-1.5 text-left text-[10px] leading-tight truncate transition-colors ${
+                                modeMatch
+                                  ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)] font-medium"
+                                  : "border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
+                              }`}
+                            >
+                              {tool.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </aside>
+
+        {/* Center: Viewport + Rulers + Safe Area + Node Overlay + Pen Preview */}
+        <div className="xl:col-span-6 space-y-2.5">
+          {/* Active Mode & Zoom Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-medium text-[var(--ink)]">Mode: {activeMode}</span>
+              {activeMode === "pen" && (
                 <>
-                  <span className="font-medium text-[var(--ink-secondary)]">
-                    Pen ({penPoints.length} pts): click canvas
-                  </span>
-                  <input type="color" value={penStrokeColor} onChange={(e) => setPenStrokeColor(e.target.value)} title="Stroke" className="h-6 w-7 rounded border border-[var(--border-hairline)]" />
-                  <select
-                    value={penFillColor}
-                    onChange={(e) => setPenFillColor(e.target.value)}
-                    className="h-6 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1 text-[10px]"
-                  >
-                    <option value="transparent">No Fill</option>
-                    <option value="#0284c7">Sky Fill</option>
-                    <option value="#0f172a">Ink Fill</option>
-                    <option value="#f59e0b">Amber Fill</option>
-                  </select>
                   <label className="inline-flex items-center gap-1 cursor-pointer">
                     <input type="checkbox" checked={penClosed} onChange={(e) => setPenClosed(e.target.checked)} /> Close
                   </label>
-                  <button type="button" onClick={commitPenPath} className="rounded bg-[var(--ink)] px-2 py-0.5 text-[10px] font-semibold text-[var(--canvas)]">Finish</button>
+                  <button type="button" onClick={commitPenPath} className="rounded bg-[var(--ink)] px-2 py-0.5 text-[10px] font-semibold text-[var(--canvas)]">Finish ({penPoints.length})</button>
                   <button type="button" onClick={() => setPenPoints([])} className="rounded border border-[var(--border-hairline)] px-2 py-0.5 text-[10px]">Cancel</button>
                 </>
               )}
-              {activeTool === "eraser" && (
-                <span className="text-[var(--ink-secondary)]">Click any object or brush stroke on canvas to erase it.</span>
-              )}
-              {activeTool === "pan" && (
-                <span className="text-[var(--ink-secondary)]">Drag canvas to pan viewport. Click Fit to re-center.</span>
-              )}
-              {activeTool === "select" && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onClick={() => setShowGrid((g) => !g)} className={`inline-flex h-7 items-center gap-1 rounded border px-2 ${showGrid ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)] bg-[var(--surface)]"}`}><Grid3x3 className="h-3 w-3" /> Grid</button>
-                  {showGrid && (
-                    <select value={gridSize} onChange={(e) => setGridSize(Number(e.target.value))} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1 font-mono text-[10px]">
-                      <option value={20}>20px</option>
-                      <option value={40}>40px</option>
-                      <option value={80}>80px</option>
-                    </select>
-                  )}
-                  <button type="button" onClick={() => setSnapEnabled((s) => !s)} className={`h-7 rounded border px-2 ${snapEnabled ? "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)]" : "border-[var(--border-hairline)] text-[var(--ink-muted)]"}`}>Snap {snapEnabled ? "On" : "Off"}</button>
-                  <button type="button" onClick={() => setShowRulers((r) => !r)} className={`inline-flex h-7 items-center gap-1 rounded border px-2 ${showRulers ? "border-[var(--border-strong)] bg-[var(--surface)]" : "border-[var(--border-hairline)] text-[var(--ink-muted)]"}`}><Ruler className="h-3 w-3" /> Rulers</button>
-                </div>
+              {showGrid && (
+                <select value={gridSize} onChange={(e) => setGridSize(Number(e.target.value))} className="h-6 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1 font-mono text-[10px]">
+                  <option value={20}>20px grid</option>
+                  <option value={40}>40px grid</option>
+                  <option value={80}>80px grid</option>
+                </select>
               )}
             </div>
 
-            {/* Zoom Controls */}
             <div className="flex items-center gap-1">
               <button type="button" aria-label="Zoom out" onClick={() => setZoomPercent((z) => Math.max(25, z - 25))} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--surface)]"><ZoomOut className="h-3 w-3" /></button>
-              <select
-                aria-label="Zoom percentage"
-                value={zoomPercent}
-                onChange={(e) => setZoomPercent(Number(e.target.value))}
-                className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1 font-mono text-[10px] tabular-nums"
-              >
+              <select aria-label="Zoom" value={zoomPercent} onChange={(e) => setZoomPercent(Number(e.target.value))} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1 font-mono text-[10px] tabular-nums">
                 {[25, 50, 75, 100, 125, 150, 200, 250].map((pct) => (
                   <option key={pct} value={pct}>{pct}%</option>
                 ))}
               </select>
               <button type="button" aria-label="Zoom in" onClick={() => setZoomPercent((z) => Math.min(250, z + 25))} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--surface)]"><ZoomIn className="h-3 w-3" /></button>
-              <button type="button" onClick={resetZoomAndPan} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-[10px] font-medium">Fit</button>
+              <button type="button" onClick={() => { setZoomPercent(100); fabricRef.current?.setViewportTransform([1, 0, 0, 1, 0, 0]); fabricRef.current?.renderAll(); }} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-[10px] font-medium">Fit</button>
             </div>
           </div>
 
-          {/* Scaled Interactive Fabric Viewport + Rulers + Grid + Bezier Preview */}
-          <div
-            ref={viewportHostRef}
-            className="overflow-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-4 min-h-[340px]"
-          >
+          <div ref={viewportHostRef} className="overflow-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-4 min-h-[380px]">
             <div className="inline-flex flex-col mx-auto">
-              {/* Top X Ruler */}
               {showRulers && (
                 <div className="flex items-end mb-1" style={{ marginLeft: 24 }}>
                   <div className="relative h-4 border-b border-[var(--border-strong)]" style={{ width: displayW }}>
                     {xTicks.map((tx) => (
-                      <div
-                        key={tx}
-                        className="absolute bottom-0 border-l border-[var(--border-strong)] text-[9px] font-mono text-[var(--ink-muted)] pl-0.5 leading-none"
-                        style={{ left: Math.round(tx * effectiveScale) }}
-                      >
-                        {tx}
-                      </div>
+                      <div key={tx} className="absolute bottom-0 border-l border-[var(--border-strong)] text-[9px] font-mono text-[var(--ink-muted)] pl-0.5 leading-none" style={{ left: Math.round(tx * effectiveScale) }}>{tx}</div>
                     ))}
                   </div>
                 </div>
               )}
 
               <div className="flex items-start">
-                {/* Left Y Ruler */}
                 {showRulers && (
                   <div className="relative w-6 shrink-0 border-r border-[var(--border-strong)] mr-1" style={{ height: displayH }}>
                     {yTicks.map((ty) => (
-                      <div
-                        key={ty}
-                        className="absolute right-0.5 border-t border-[var(--border-strong)] text-[8px] font-mono text-[var(--ink-muted)] leading-none pt-0.5"
-                        style={{ top: Math.round(ty * effectiveScale) }}
-                      >
-                        {ty}
-                      </div>
+                      <div key={ty} className="absolute right-0.5 border-t border-[var(--border-strong)] text-[8px] font-mono text-[var(--ink-muted)] leading-none pt-0.5" style={{ top: Math.round(ty * effectiveScale) }}>{ty}</div>
                     ))}
                   </div>
                 )}
 
-                {/* Canvas Frame */}
-                <div
-                  className="relative shadow-lg shrink-0 bg-white overflow-hidden"
-                  style={{ width: displayW, height: displayH }}
-                >
-                  <div
-                    style={{
-                      transform: `scale(${effectiveScale})`,
-                      transformOrigin: "top left",
-                      width: activeFormat.width,
-                      height: activeFormat.height,
-                    }}
-                  >
+                <div className="relative shadow-lg shrink-0 bg-white overflow-hidden" style={{ width: displayW, height: displayH }}>
+                  <div style={{ transform: `scale(${effectiveScale})`, transformOrigin: "top left", width: activeFormat.width, height: activeFormat.height }}>
                     <canvas ref={canvasHostRef} />
                   </div>
 
-                  {/* Grid Overlay */}
                   {showGrid && (
-                    <svg
-                      className="pointer-events-none absolute inset-0 w-full h-full opacity-35"
-                      viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`}
-                      preserveAspectRatio="none"
-                    >
+                    <svg className="pointer-events-none absolute inset-0 w-full h-full opacity-35" viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`} preserveAspectRatio="none">
                       <defs>
-                        <pattern
-                          id="nf-canvas-grid"
-                          width={gridSize}
-                          height={gridSize}
-                          patternUnits="userSpaceOnUse"
-                        >
-                          <path
-                            d={`M ${gridSize} 0 L 0 0 0 ${gridSize}`}
-                            fill="none"
-                            stroke="#0284c7"
-                            strokeWidth="1"
-                          />
+                        <pattern id="nf-vc-grid" width={gridSize} height={gridSize} patternUnits="userSpaceOnUse">
+                          <path d={`M ${gridSize} 0 L 0 0 0 ${gridSize}`} fill="none" stroke="#0284c7" strokeWidth="1" />
                         </pattern>
                       </defs>
-                      <rect width="100%" height="100%" fill="url(#nf-canvas-grid)" />
+                      <rect width="100%" height="100%" fill="url(#nf-vc-grid)" />
                     </svg>
                   )}
 
-                  {/* Active Pen / Bezier Live Preview */}
-                  {activeTool === "pen" && penPoints.length > 0 && (
-                    <svg
-                      className="pointer-events-none absolute inset-0 w-full h-full"
-                      viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`}
-                      preserveAspectRatio="none"
-                    >
-                      <path
-                        d={buildSmoothBezierPath(penPoints, penClosed)}
-                        fill={penClosed && penFillColor !== "transparent" ? penFillColor : "none"}
-                        fillOpacity={0.25}
-                        stroke={penStrokeColor}
-                        strokeWidth={Math.max(2, brushWidth)}
-                        strokeDasharray="6 4"
-                      />
+                  {showSafeArea && (
+                    <div className="pointer-events-none absolute inset-[5%] border border-dashed border-amber-500/80" />
+                  )}
+
+                  {showCenterGuides && (
+                    <>
+                      <div className="pointer-events-none absolute top-0 bottom-0 left-1/2 w-px bg-sky-500/60" />
+                      <div className="pointer-events-none absolute left-0 right-0 top-1/2 h-px bg-sky-500/60" />
+                    </>
+                  )}
+
+                  {activeMode === "node-select" && nodeHandles.length > 0 && (
+                    <svg className="pointer-events-none absolute inset-0 w-full h-full" viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`} preserveAspectRatio="none">
+                      {nodeHandles.map((pt, i) => (
+                        <circle key={i} cx={pt.x} cy={pt.y} r={7} fill="#ffffff" stroke="#0284c7" strokeWidth={2.5} />
+                      ))}
+                    </svg>
+                  )}
+
+                  {activeMode === "pen" && penPoints.length > 0 && (
+                    <svg className="pointer-events-none absolute inset-0 w-full h-full" viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`} preserveAspectRatio="none">
+                      <path d={buildSmoothBezierPath(penPoints, penClosed)} fill="none" stroke={activeSwatch} strokeWidth={Math.max(2, brushWidth)} strokeDasharray="6 4" />
                       {penPoints.map((p, idx) => (
                         <circle key={idx} cx={p.x} cy={p.y} r={5} fill="#0284c7" stroke="#ffffff" strokeWidth={1.5} />
                       ))}
                     </svg>
                   )}
 
-                  {/* Snap Center Guides */}
-                  {snapGuideX !== null && (
-                    <div className="pointer-events-none absolute top-0 bottom-0 w-px bg-sky-500" style={{ left: `${snapGuideX}%` }} />
-                  )}
-                  {snapGuideY !== null && (
-                    <div className="pointer-events-none absolute left-0 right-0 h-px bg-sky-500" style={{ top: `${snapGuideY}%` }} />
-                  )}
+                  {snapGuideX !== null && <div className="pointer-events-none absolute top-0 bottom-0 w-px bg-sky-500" style={{ left: `${snapGuideX}%` }} />}
+                  {snapGuideY !== null && <div className="pointer-events-none absolute left-0 right-0 h-px bg-sky-500" style={{ top: `${snapGuideY}%` }} />}
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Right Panel: Background, Properties, Curved Text, Align/Group, Layers, Export */}
-        <div className="xl:col-span-4 space-y-3 text-xs">
+        {/* Right: Background, Inspector, Layers, Export */}
+        <div className="xl:col-span-3 space-y-3 text-xs">
           {/* Background */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-2">
-            <h3 className="font-semibold text-[var(--ink)]">Background & Gradients</h3>
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2">
+            <h3 className="font-semibold text-[var(--ink)]">Canvas Background</h3>
             <div className="grid grid-cols-4 gap-1.5">
               {BG_PRESETS.map((bg) => (
-                <button
-                  key={bg.id}
-                  type="button"
-                  title={bg.label}
-                  onClick={() => applyBgPreset(bg)}
-                  className="h-7 rounded-md border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
-                  style={{
-                    background: bg.mode === "gradient" ? `linear-gradient(135deg, ${bg.c1}, ${bg.c2})` : bg.c1,
-                  }}
-                />
+                <button key={bg.id} type="button" title={bg.label} onClick={() => applyBgPreset(bg)} className="h-7 rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]" style={{ background: bg.mode === "gradient" ? `linear-gradient(135deg, ${bg.c1}, ${bg.c2})` : bg.c1 }} />
               ))}
-              <label className="flex h-7 cursor-pointer items-center justify-center rounded-md border border-[var(--border-hairline)] text-[10px] font-medium">
+              <label className="flex h-7 cursor-pointer items-center justify-center rounded border border-[var(--border-hairline)] text-[10px]">
                 Pick
-                <input type="color" value={bgColor} onChange={(e) => handleCustomBg(e.target.value)} className="sr-only" />
+                <input type="color" value={bgColor} onChange={(e) => { setBgColor(e.target.value); if (fabricRef.current) { fabricRef.current.backgroundColor = e.target.value; fabricRef.current.renderAll(); pushHistory(); } }} className="sr-only" />
               </label>
             </div>
           </div>
 
-          {/* Selection Transform / Align / Distribute / Group */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-semibold text-[var(--ink)]">Transform & Properties</h3>
+          {/* Bounds & Spacing Inspector + Selection Properties */}
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-[var(--ink)]">Inspector & Style</h3>
               {selectedCount > 0 && (
                 <div className="flex items-center gap-1">
-                  <button type="button" title="Duplicate" aria-label="Duplicate" onClick={() => void handleDuplicate()} className="p-1 rounded border border-[var(--border-hairline)]"><Copy className="h-3.5 w-3.5" /></button>
-                  <button type="button" title="Lock/Unlock" aria-label="Lock or unlock" onClick={toggleLock} className="p-1 rounded border border-[var(--border-hairline)]">{selLocked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}</button>
-                  <button type="button" title="Delete" aria-label="Delete" onClick={handleDelete} className="p-1 rounded border border-red-500/40 text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                  <button type="button" aria-label="Duplicate" onClick={() => void handleDuplicate()} className="p-1 rounded border border-[var(--border-hairline)]"><Copy className="h-3.5 w-3.5" /></button>
+                  <button type="button" aria-label="Delete" onClick={handleDelete} className="p-1 rounded border border-red-500/40 text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
               )}
             </div>
 
+            {showInspector && inspector && (
+              <div className="grid grid-cols-4 gap-1 rounded-lg bg-[var(--surface-subtle)] p-2 font-mono text-[10px] tabular-nums text-[var(--ink-secondary)]">
+                <div>X {inspector.x}</div>
+                <div>Y {inspector.y}</div>
+                <div>W {inspector.w}</div>
+                <div>H {inspector.h}</div>
+                <div>∠ {inspector.angle}°</div>
+                <div>α {inspector.opacity}%</div>
+                <div className="col-span-2 truncate">{inspector.hasMask ? "Clipped" : inspector.type}</div>
+              </div>
+            )}
+
             {selectedCount === 0 ? (
-              <p className="text-[11px] text-[var(--ink-muted)]">
-                Select any object (or drag a marquee box to multi-select) to transform, group, align, blend, or edit typography.
-              </p>
+              <p className="text-[11px] text-[var(--ink-muted)]">Select any layer to inspect bounds, blend modes, typography, or curved text.</p>
             ) : (
-              <div className="space-y-2.5">
-                {/* Align & Distribute */}
-                <div className="space-y-1">
-                  <span className="text-[10px] text-[var(--ink-muted)]">Align & Distribute</span>
-                  <div className="grid grid-cols-6 gap-1">
-                    <button type="button" title="Align Left" onClick={() => alignObjects("left")} className="flex h-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><AlignStartVertical className="h-3.5 w-3.5" /></button>
-                    <button type="button" title="Align Center X" onClick={() => alignObjects("center")} className="flex h-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><AlignCenterHorizontal className="h-3.5 w-3.5" /></button>
-                    <button type="button" title="Align Right" onClick={() => alignObjects("right")} className="flex h-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><AlignEndVertical className="h-3.5 w-3.5" /></button>
-                    <button type="button" title="Align Top" onClick={() => alignObjects("top")} className="flex h-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><AlignStartHorizontal className="h-3.5 w-3.5" /></button>
-                    <button type="button" title="Align Middle Y" onClick={() => alignObjects("middle")} className="flex h-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><AlignCenterVertical className="h-3.5 w-3.5" /></button>
-                    <button type="button" title="Align Bottom" onClick={() => alignObjects("bottom")} className="flex h-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><AlignEndHorizontal className="h-3.5 w-3.5" /></button>
-                  </div>
-                  <div className="grid grid-cols-4 gap-1 pt-1">
-                    <button type="button" onClick={handleGroup} disabled={selectedCount < 2} className="inline-flex h-7 items-center justify-center gap-1 rounded border border-[var(--border-hairline)] text-[10px] disabled:opacity-40"><GroupIcon className="h-3 w-3" /> Group</button>
-                    <button type="button" onClick={handleUngroup} disabled={!selIsGroup} className="inline-flex h-7 items-center justify-center gap-1 rounded border border-[var(--border-hairline)] text-[10px] disabled:opacity-40"><Ungroup className="h-3 w-3" /> Ungroup</button>
-                    <button type="button" onClick={() => distributeObjects("h")} disabled={selectedCount < 3} className="h-7 rounded border border-[var(--border-hairline)] text-[10px] disabled:opacity-40">Dist H</button>
-                    <button type="button" onClick={() => distributeObjects("v")} disabled={selectedCount < 3} className="h-7 rounded border border-[var(--border-hairline)] text-[10px] disabled:opacity-40">Dist V</button>
-                  </div>
-                </div>
-
-                {/* Flip, Rotate, Z-Order */}
-                <div className="grid grid-cols-4 gap-1">
-                  <button type="button" title="Flip Horizontal" onClick={() => flipActive("x")} className="inline-flex h-7 items-center justify-center gap-1 rounded border border-[var(--border-hairline)] text-[10px]"><FlipHorizontal2 className="h-3 w-3" /> H</button>
-                  <button type="button" title="Flip Vertical" onClick={() => flipActive("y")} className="inline-flex h-7 items-center justify-center gap-1 rounded border border-[var(--border-hairline)] text-[10px]"><FlipVertical2 className="h-3 w-3" /> V</button>
-                  <button type="button" title="Rotate -90°" onClick={() => rotateBy(-90)} className="inline-flex h-7 items-center justify-center rounded border border-[var(--border-hairline)]"><RotateCcw className="h-3 w-3" /></button>
-                  <button type="button" title="Rotate +90°" onClick={() => rotateBy(90)} className="inline-flex h-7 items-center justify-center rounded border border-[var(--border-hairline)]"><RotateCw className="h-3 w-3" /></button>
-                </div>
-
-                <div className="grid grid-cols-4 gap-1">
-                  <button type="button" title="Bring to Front" onClick={() => handleZOrder("front")} className="inline-flex h-7 items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] text-[10px]"><ChevronsUp className="h-3 w-3" /> Front</button>
-                  <button type="button" title="Bring Forward" onClick={() => handleZOrder("forward")} className="inline-flex h-7 items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] text-[10px]"><ArrowUp className="h-3 w-3" /> Fwd</button>
-                  <button type="button" title="Send Backward" onClick={() => handleZOrder("backward")} className="inline-flex h-7 items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] text-[10px]"><ArrowDown className="h-3 w-3" /> Back</button>
-                  <button type="button" title="Send to Back" onClick={() => handleZOrder("back")} className="inline-flex h-7 items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] text-[10px]"><ChevronsDown className="h-3 w-3" /> End</button>
-                </div>
-
-                {/* Fill, Stroke, Width, Angle */}
+              <div className="space-y-2">
                 <div className="grid grid-cols-3 gap-1.5">
                   <label>
-                    <span className="block mb-0.5 text-[10px] text-[var(--ink-muted)]">Fill</span>
+                    <span className="block text-[10px] text-[var(--ink-muted)]">Fill</span>
                     <input type="color" value={selFill} onChange={(e) => updateActive({ fill: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)]" />
                   </label>
                   <label>
-                    <span className="block mb-0.5 text-[10px] text-[var(--ink-muted)]">Stroke</span>
+                    <span className="block text-[10px] text-[var(--ink-muted)]">Stroke</span>
                     <input type="color" value={selStroke} onChange={(e) => updateActive({ stroke: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)]" />
                   </label>
                   <label>
-                    <span className="block mb-0.5 text-[10px] text-[var(--ink-muted)]">Stroke W</span>
-                    <input type="number" min={0} max={24} value={selStrokeWidth} onChange={(e) => updateActive({ strokeWidth: Math.max(0, Number(e.target.value) || 0) })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 font-mono text-[11px]" />
+                    <span className="block text-[10px] text-[var(--ink-muted)]">SW</span>
+                    <input type="number" min={0} max={24} value={selStrokeWidth} onChange={(e) => updateActive({ strokeWidth: Math.max(0, Number(e.target.value) || 0) })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 font-mono text-[11px]" />
                   </label>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-1.5">
                   <label>
-                    <span className="block mb-0.5 text-[10px] text-[var(--ink-muted)]">Angle (°)</span>
+                    <span className="block text-[10px] text-[var(--ink-muted)]">Angle °</span>
                     <input type="number" value={selAngle} onChange={(e) => updateActive({ angle: Number(e.target.value) || 0 })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 font-mono text-[11px]" />
                   </label>
                   <label>
-                    <span className="block mb-0.5 text-[10px] text-[var(--ink-muted)]">Blend Mode</span>
-                    <select value={selBlendMode} onChange={(e) => updateActive({ globalCompositeOperation: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 text-[11px]">
-                      {BLEND_MODES.map((m) => (
-                        <option key={m.value} value={m.value}>{m.label}</option>
-                      ))}
+                    <span className="block text-[10px] text-[var(--ink-muted)]">Blend</span>
+                    <select value={selBlendMode} onChange={(e) => updateActive({ globalCompositeOperation: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 text-[10px]">
+                      {BLEND_MODES.map((m) => (<option key={m.value} value={m.value}>{m.label}</option>))}
                     </select>
                   </label>
                 </div>
 
                 <label className="block">
-                  <div className="flex justify-between mb-0.5 text-[10px]">
+                  <div className="flex justify-between text-[10px]">
                     <span className="text-[var(--ink-muted)]">Opacity</span>
                     <span className="font-mono tabular-nums">{Math.round(selOpacity * 100)}%</span>
                   </div>
                   <input type="range" min={0.05} max={1} step={0.05} value={selOpacity} onChange={(e) => updateActive({ opacity: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
                 </label>
 
-                {/* Shadow */}
                 <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2">
-                  <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
-                    <input type="checkbox" checked={selShadowEnabled} onChange={(e) => void toggleShadow(e.target.checked)} />
-                    Shadow
+                  <label className="inline-flex items-center gap-1 text-[11px] cursor-pointer">
+                    <input type="checkbox" checked={selShadowEnabled} onChange={(e) => { void executeVectorTool("txt-shadow"); setSelShadowEnabled(e.target.checked); }} /> Shadow
                   </label>
                   {selShadowEnabled && (
-                    <div className="flex items-center gap-1.5">
-                      <input type="color" value={selShadowColor} onChange={(e) => void toggleShadow(true, e.target.value, selShadowBlur)} className="h-6 w-7 rounded border border-[var(--border-hairline)]" />
-                      <input type="range" min={0} max={32} value={selShadowBlur} onChange={(e) => void toggleShadow(true, selShadowColor, Number(e.target.value))} className="w-16 accent-[var(--ink)]" />
+                    <div className="flex items-center gap-1">
+                      <input type="color" value={selShadowColor} onChange={(e) => { setSelShadowColor(e.target.value); const fab = fabricModRef.current; if (fab) updateActive({ shadow: new fab.Shadow({ color: e.target.value, blur: selShadowBlur, offsetX: 3, offsetY: 3 }) }); }} className="h-5 w-6 rounded border border-[var(--border-hairline)]" />
+                      <input type="range" min={0} max={28} value={selShadowBlur} onChange={(e) => { const b = Number(e.target.value); setSelShadowBlur(b); const fab = fabricModRef.current; if (fab) updateActive({ shadow: new fab.Shadow({ color: selShadowColor, blur: b, offsetX: 3, offsetY: 3 }) }); }} className="w-14 accent-[var(--ink)]" />
                     </div>
                   )}
                 </div>
 
-                {/* Curved / Arc Text Editor */}
                 {selIsCurvedText && (
-                  <div className="space-y-2 border-t border-[var(--border-hairline)] pt-2">
-                    <span className="text-[11px] font-semibold text-[var(--ink)]">Curved / Arc Text</span>
+                  <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-2">
+                    <span className="font-semibold text-[11px]">Arc Text</span>
                     <input value={curvedTextDraft.text} onChange={(e) => updateSelectedCurvedText({ text: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 text-[11px]" />
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="text-[10px]">
-                        Radius ({curvedTextDraft.radius}px)
-                        <input type="range" min={60} max={420} value={curvedTextDraft.radius} onChange={(e) => updateSelectedCurvedText({ radius: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
-                      </label>
-                      <label className="text-[10px]">
-                        Size ({curvedTextDraft.fontSize}px)
-                        <input type="range" min={14} max={96} value={curvedTextDraft.fontSize} onChange={(e) => updateSelectedCurvedText({ fontSize: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
-                      </label>
-                    </div>
-                    <label className="inline-flex items-center gap-1.5 text-[10px] cursor-pointer">
-                      <input type="checkbox" checked={Boolean(curvedTextDraft.reverse)} onChange={(e) => updateSelectedCurvedText({ reverse: e.target.checked })} />
-                      Flip Arc Direction (Bottom curve)
+                    <input type="range" min={60} max={420} value={curvedTextDraft.radius} onChange={(e) => updateSelectedCurvedText({ radius: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
+                    <label className="inline-flex items-center gap-1 text-[10px] cursor-pointer">
+                      <input type="checkbox" checked={Boolean(curvedTextDraft.reverse)} onChange={(e) => updateSelectedCurvedText({ reverse: e.target.checked })} /> Flip Arc
                     </label>
                   </div>
                 )}
 
-                {/* Typography Controls */}
                 {selIsText && (
-                  <div className="space-y-2 border-t border-[var(--border-hairline)] pt-2">
-                    <select value={selFontFamily} onChange={(e) => updateActive({ fontFamily: e.target.value })} className="w-full min-h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 text-[11px]">
-                      {FONT_OPTIONS.map((f) => (
-                        <option key={f} value={f}>{f.split(",")[0].replace(/'/g, "")}</option>
-                      ))}
+                  <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-2">
+                    <select value={selFontFamily} onChange={(e) => updateActive({ fontFamily: e.target.value })} className="w-full min-h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 text-[10px]">
+                      {FONT_OPTIONS.map((f) => (<option key={f} value={f}>{f.split(",")[0].replace(/'/g, "")}</option>))}
                     </select>
                     <div className="flex flex-wrap items-center gap-1">
-                      <input type="number" min={10} max={240} value={selFontSize} onChange={(e) => updateActive({ fontSize: Math.max(10, Number(e.target.value) || 12) })} className="w-16 h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 font-mono text-[11px]" />
+                      <input type="number" min={10} max={240} value={selFontSize} onChange={(e) => updateActive({ fontSize: Math.max(10, Number(e.target.value) || 12) })} className="w-14 h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 font-mono text-[10px]" />
                       <select value={selFontWeight} onChange={(e) => updateActive({ fontWeight: e.target.value })} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 text-[10px]">
-                        <option value="400">400</option>
-                        <option value="600">600</option>
-                        <option value="700">700</option>
-                        <option value="800">800</option>
-                        <option value="900">900</option>
+                        {["400", "600", "700", "800", "900"].map((w) => (<option key={w} value={w}>{w}</option>))}
                       </select>
-                      <button type="button" onClick={() => updateActive({ fontWeight: selFontWeight === "700" || selFontWeight === "800" ? "400" : "700" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><Bold className="h-3 w-3" /></button>
-                      <button type="button" onClick={() => updateActive({ fontStyle: selItalic ? "normal" : "italic" })} className={`inline-flex h-7 w-7 items-center justify-center rounded border ${selItalic ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)]"}`}><Italic className="h-3 w-3" /></button>
+                      <button type="button" onClick={() => updateActive({ fontWeight: selFontWeight === "700" ? "400" : "700" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><Bold className="h-3 w-3" /></button>
+                      <button type="button" onClick={() => updateActive({ fontStyle: selItalic ? "normal" : "italic" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><Italic className="h-3 w-3" /></button>
                       <button type="button" onClick={() => updateActive({ textAlign: "left" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignLeft className="h-3 w-3" /></button>
                       <button type="button" onClick={() => updateActive({ textAlign: "center" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignCenter className="h-3 w-3" /></button>
                       <button type="button" onClick={() => updateActive({ textAlign: "right" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignRight className="h-3 w-3" /></button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-[10px]">
-                      <label>
-                        Letter Spacing ({selCharSpacing})
-                        <input type="range" min={-50} max={400} step={10} value={selCharSpacing} onChange={(e) => updateActive({ charSpacing: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
-                      </label>
-                      <label>
-                        Line Height ({selLineHeight.toFixed(2)})
-                        <input type="range" min={0.8} max={2.4} step={0.05} value={selLineHeight} onChange={(e) => updateActive({ lineHeight: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
-                      </label>
                     </div>
                   </div>
                 )}
@@ -1766,72 +1840,35 @@ export function DesignCanvasStudio({
             )}
           </div>
 
-          {/* Layers Panel */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-2">
+          {/* Layers */}
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-1.5">
             <h3 className="font-semibold text-[var(--ink)]">Layers ({layers.length})</h3>
-            <div className="max-h-40 overflow-y-auto space-y-1">
+            <div className="max-h-36 overflow-y-auto space-y-1">
               {[...layers].reverse().map((l) => (
-                <div
-                  key={l.index}
-                  className={`flex items-center justify-between gap-1 rounded-md border px-2 py-1 text-[11px] ${
-                    selectedIndex === l.index
-                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
-                      : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink)]"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const c = fabricRef.current;
-                      const obj = c?.getObjects()[l.index];
-                      if (c && obj) {
-                        c.setActiveObject(obj);
-                        c.renderAll();
-                        refreshLayersAndSelection();
-                      }
-                    }}
-                    className="flex-1 truncate text-left"
-                  >
-                    {l.name}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={l.visible ? "Hide layer" : "Show layer"}
-                    onClick={() => toggleLayerVisibility(l.index)}
-                    className="p-0.5 opacity-80 hover:opacity-100"
-                  >
-                    {l.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                  </button>
-                  {l.locked && <Lock className="h-3 w-3 shrink-0 opacity-80" />}
+                <div key={l.index} className={`flex items-center justify-between gap-1 rounded border px-2 py-1 text-[10px] ${selectedIndex === l.index ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)] bg-[var(--surface-subtle)]"}`}>
+                  <button type="button" onClick={() => { const c = fabricRef.current; const obj = c?.getObjects()[l.index]; if (c && obj) { c.setActiveObject(obj); c.renderAll(); refreshLayersAndSelection(); } }} className="flex-1 truncate text-left">{l.name}</button>
+                  <button type="button" aria-label="Toggle visibility" onClick={() => { const c = fabricRef.current; const obj = c?.getObjects()[l.index]; if (c && obj) { obj.set({ visible: obj.visible === false }); c.renderAll(); refreshLayersAndSelection(); pushHistory(); } }} className="p-0.5">{l.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}</button>
+                  {l.locked && <Lock className="h-3 w-3 shrink-0" />}
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Import / Export */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-2">
-            <h3 className="font-semibold text-[var(--ink)]">Import, Export & Print</h3>
-            <div className="grid grid-cols-3 gap-1.5">
-              <button type="button" onClick={() => exportRaster("png")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg bg-[var(--ink)] px-2 text-[11px] font-semibold text-[var(--canvas)]"><Download className="h-3 w-3" /> PNG</button>
-              <button type="button" onClick={() => exportRaster("jpeg")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 text-[11px] font-medium"><Download className="h-3 w-3" /> JPG</button>
-              <button type="button" onClick={() => exportRaster("webp")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 text-[11px] font-medium"><Download className="h-3 w-3" /> WebP</button>
-              <button type="button" onClick={exportSvg} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 text-[11px] font-medium"><Download className="h-3 w-3" /> SVG</button>
-              <button type="button" onClick={exportPdf} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 text-[11px] font-medium"><Download className="h-3 w-3" /> PDF</button>
-              <button type="button" onClick={exportPrintSheet} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 text-[11px] font-medium"><Printer className="h-3 w-3" /> Sheet</button>
-              <button type="button" onClick={exportProjectJson} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]"><FileJson className="h-3 w-3" /> Save JSON</button>
-              <label className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]">
-                <FolderOpen className="h-3 w-3" /> Load JSON
-                <input
-                  type="file"
-                  accept=".json"
-                  className="sr-only"
-                  onChange={(e) => {
-                    importProjectJson(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
+          {/* Export */}
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3 space-y-1.5">
+            <h3 className="font-semibold text-[var(--ink)]">Export & Project</h3>
+            <div className="grid grid-cols-3 gap-1">
+              <button type="button" onClick={() => exportRaster("png")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded bg-[var(--ink)] px-1.5 text-[10px] font-semibold text-[var(--canvas)]"><Download className="h-3 w-3" /> PNG</button>
+              <button type="button" onClick={() => exportRaster("jpeg")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded border border-[var(--border-strong)] px-1.5 text-[10px]">JPG</button>
+              <button type="button" onClick={() => exportRaster("webp")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded border border-[var(--border-strong)] px-1.5 text-[10px]">WebP</button>
+              <button type="button" onClick={exportSvg} className="inline-flex min-h-8 items-center justify-center gap-1 rounded border border-[var(--border-strong)] px-1.5 text-[10px]">SVG</button>
+              <button type="button" onClick={exportPdf} className="inline-flex min-h-8 items-center justify-center gap-1 rounded border border-[var(--border-strong)] px-1.5 text-[10px]">PDF</button>
+              <button type="button" onClick={() => window.print()} className="inline-flex min-h-8 items-center justify-center gap-1 rounded border border-[var(--border-strong)] px-1.5 text-[10px]"><Printer className="h-3 w-3" /> Print</button>
+              <button type="button" onClick={exportProjectJson} className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1 rounded border border-[var(--border-hairline)] px-1.5 text-[10px]"><FileJson className="h-3 w-3" /> Save JSON</button>
+              <label className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded border border-[var(--border-hairline)] px-1.5 text-[10px]">
+                <FolderOpen className="h-3 w-3" /> Open
+                <input type="file" accept=".json" className="sr-only" onChange={(e) => { importProjectJson(e.target.files?.[0]); e.target.value = ""; }} />
               </label>
-              <button type="button" onClick={() => window.print()} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]"><Printer className="h-3 w-3" /> Print</button>
             </div>
           </div>
         </div>
