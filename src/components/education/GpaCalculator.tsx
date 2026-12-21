@@ -17,6 +17,8 @@ import {
   calculateGpa,
   cloneProfile,
   defaultStarterCourses,
+  rescaleProfileToMax,
+  sanitizeNonNegative,
   validateProfileRules,
   type GpaCourseEntry,
   type GpaInstitutionProfile,
@@ -25,6 +27,7 @@ import {
 
 const STATE_STORAGE_KEY = "nagafile-gpa-state-v1";
 const PROFILES_STORAGE_KEY = "nagafile-gpa-profiles-v1";
+const QUICK_SCALES = [4, 5, 7, 10, 20, 100];
 
 interface PersistedGpaState {
   activeProfileId: string;
@@ -32,7 +35,7 @@ interface PersistedGpaState {
   courses: GpaCourseEntry[];
   weighted: boolean;
   rounding: GpaRoundingMode;
-  decimals: 1 | 2 | 3;
+  decimals: 0 | 1 | 2 | 3 | 4;
   priorCredits: number;
   priorGpa: number;
 }
@@ -55,7 +58,7 @@ export function GpaCalculator({
   const [rounding, setRounding] = useState<GpaRoundingMode>(
     defaultProfile.defaultRounding
   );
-  const [decimals, setDecimals] = useState<1 | 2 | 3>(
+  const [decimals, setDecimals] = useState<0 | 1 | 2 | 3 | 4>(
     defaultProfile.defaultDecimals
   );
   const [priorCredits, setPriorCredits] = useState<number>(0);
@@ -101,7 +104,13 @@ export function GpaCalculator({
           ) {
             setRounding(parsed.rounding);
           }
-          if (parsed.decimals === 1 || parsed.decimals === 2 || parsed.decimals === 3) {
+          if (
+            parsed.decimals === 0 ||
+            parsed.decimals === 1 ||
+            parsed.decimals === 2 ||
+            parsed.decimals === 3 ||
+            parsed.decimals === 4
+          ) {
             setDecimals(parsed.decimals);
           }
           if (typeof parsed.priorCredits === "number") {
@@ -320,7 +329,31 @@ export function GpaCalculator({
     setCourses((prev) => prev.filter((c) => c.id !== id));
   };
 
-  const scaleSuffix = profile.scaleMode === "percentage" ? "%" : ` / ${profile.maxScale.toFixed(profile.maxScale % 1 === 0 ? 1 : 2)}`;
+  const formatScale = (val: number) =>
+    Number.isFinite(val) ? (val % 1 === 0 ? val.toFixed(1) : String(val)) : "—";
+  const scaleSuffix =
+    profile.scaleMode === "percentage" ? "%" : ` / ${formatScale(profile.maxScale)}`;
+  const scaleTopBand = useMemo(
+    () =>
+      profile.gradeBands.reduce(
+        (max, b) => Math.max(max, Number.isFinite(b.points) ? b.points : 0),
+        0
+      ),
+    [profile.gradeBands]
+  );
+
+  const handleApplyMaxScale = (nextMax: number, rescale: boolean) => {
+    if (!Number.isFinite(nextMax) || nextMax <= 0) {
+      onNotify("Max scale must be a positive number greater than 0.", "error");
+      return;
+    }
+    if (rescale) {
+      setProfile((prev) => rescaleProfileToMax(prev, nextMax));
+      onNotify(`Rescaled grade points & honours tiers to ${formatScale(nextMax)}.`, "success");
+    } else {
+      setProfile((prev) => ({ ...prev, maxScale: nextMax }));
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -369,12 +402,14 @@ export function GpaCalculator({
             </span>
             <select
               value={decimals}
-              onChange={(e) => setDecimals(Number(e.target.value) as 1 | 2 | 3)}
+              onChange={(e) => setDecimals(Number(e.target.value) as 0 | 1 | 2 | 3 | 4)}
               className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono text-xs tabular-nums"
             >
+              <option value={0}>0 decimals (whole number)</option>
               <option value={1}>1 decimal (e.g. 4.3)</option>
               <option value={2}>2 decimals (e.g. 3.75)</option>
               <option value={3}>3 decimals (e.g. 3.754)</option>
+              <option value={4}>4 decimals (e.g. 3.7542)</option>
             </select>
           </label>
 
@@ -406,7 +441,7 @@ export function GpaCalculator({
 
         {profile.note && (
           <p className="text-[11px] text-[var(--ink-muted)] nf-wrap-anywhere">
-            {profile.note} · Scale: {profile.scaleMode === "percentage" ? "0–100%" : `0.0–${profile.maxScale.toFixed(profile.maxScale % 1 === 0 ? 1 : 2)}`} · Mode: {weighted ? `Credit-weighted (${profile.unitLabel})` : "Equal weight per course"}
+            {profile.note} · Scale: {profile.scaleMode === "percentage" ? `0–${formatScale(Math.max(100, profile.maxScale))}%` : `0.0–${formatScale(profile.maxScale)} (uncapped custom max)`} · Mode: {weighted ? `Credit-weighted (${profile.unitLabel})` : "Equal weight per course"}
           </p>
         )}
       </div>
@@ -475,10 +510,9 @@ export function GpaCalculator({
               <input
                 type="number"
                 min={0}
-                max={profile.maxScale}
-                step={0.01}
+                step="any"
                 value={priorGpa}
-                onChange={(e) => setPriorGpa(Math.max(0, Math.min(profile.maxScale, Number(e.target.value) || 0)))}
+                onChange={(e) => setPriorGpa(sanitizeNonNegative(e.target.value, 0))}
                 className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 font-mono tabular-nums"
               />
             </label>
@@ -558,27 +592,30 @@ export function GpaCalculator({
                   setProfile({
                     ...profile,
                     scaleMode: mode,
-                    maxScale: mode === "percentage" ? 100 : profile.maxScale === 100 ? 5.0 : profile.maxScale,
                   });
                 }}
                 className="h-8 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2"
               >
-                <option value="points">Grade Points (e.g. 4.0 / 5.0 / 10.0)</option>
-                <option value="percentage">Direct Percentage (0–100%)</option>
+                <option value="points">Grade Points (4.0 / 5.0 / 7.0 / 10.0 / 20.0 / Any)</option>
+                <option value="percentage">Direct Numeric / Percentage</option>
               </select>
             </label>
             <div className="grid grid-cols-2 gap-1.5">
               <label className="space-y-1">
-                <span className="text-[11px] text-[var(--ink-muted)]">Max Scale</span>
+                <span className="text-[11px] text-[var(--ink-muted)]">Max Scale (Any &gt; 0)</span>
                 <input
                   type="number"
-                  min={1}
-                  max={100}
-                  step={0.01}
+                  min={0.01}
+                  step="any"
                   value={profile.maxScale}
-                  onChange={(e) =>
-                    setProfile({ ...profile, maxScale: Math.max(1, Number(e.target.value) || 4) })
-                  }
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    if (raw === "") return;
+                    const parsed = Number(raw);
+                    if (Number.isFinite(parsed) && parsed > 0) {
+                      setProfile({ ...profile, maxScale: parsed });
+                    }
+                  }}
                   className="h-8 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 font-mono tabular-nums"
                 />
               </label>
@@ -591,6 +628,56 @@ export function GpaCalculator({
                 />
               </label>
             </div>
+          </div>
+
+          {/* Quick Scale Presets & Proportional Rescaler */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-[var(--ink-muted)] me-1">Quick Max Scale:</span>
+              {QUICK_SCALES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => handleApplyMaxScale(s, false)}
+                  className={`min-h-7 rounded border px-2 font-mono text-[11px] tabular-nums ${
+                    profile.maxScale === s
+                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                      : "border-[var(--border-hairline)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--border-strong)]"
+                  }`}
+                >
+                  {s.toFixed(s < 100 ? 1 : 0)}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (scaleTopBand > 0 && Math.abs(scaleTopBand - profile.maxScale) > 0.001) {
+                  const ratio = profile.maxScale / scaleTopBand;
+                  const round2 = (n: number) => Math.round(n * 100) / 100;
+                  setProfile((prev) => ({
+                    ...prev,
+                    gradeBands: prev.gradeBands.map((b) => ({
+                      ...b,
+                      points: round2(sanitizeNonNegative(b.points) * ratio),
+                    })),
+                    classifications: prev.classifications.map((c) => ({
+                      ...c,
+                      minValue: round2(sanitizeNonNegative(c.minValue) * ratio),
+                    })),
+                  }));
+                  onNotify(
+                    `Proportionally scaled grade points & honours tiers to match ${formatScale(profile.maxScale)}.`,
+                    "success"
+                  );
+                } else {
+                  onNotify("Top grade band already matches max scale.", "info");
+                }
+              }}
+              className="min-h-7 rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium hover:bg-[var(--canvas)]"
+            >
+              Auto-Scale Bands to {formatScale(profile.maxScale)}
+            </button>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -654,13 +741,15 @@ export function GpaCalculator({
                           <input
                             type="number"
                             min={0}
-                            max={100}
+                            step="any"
                             value={band.minPercent}
                             onChange={(e) =>
                               setProfile({
                                 ...profile,
                                 gradeBands: profile.gradeBands.map((b) =>
-                                  b.id === band.id ? { ...b, minPercent: Number(e.target.value) || 0 } : b
+                                  b.id === band.id
+                                    ? { ...b, minPercent: sanitizeNonNegative(e.target.value, 0) }
+                                    : b
                                 ),
                               })
                             }
@@ -671,13 +760,15 @@ export function GpaCalculator({
                           <input
                             type="number"
                             min={0}
-                            max={100}
+                            step="any"
                             value={band.maxPercent}
                             onChange={(e) =>
                               setProfile({
                                 ...profile,
                                 gradeBands: profile.gradeBands.map((b) =>
-                                  b.id === band.id ? { ...b, maxPercent: Number(e.target.value) || 0 } : b
+                                  b.id === band.id
+                                    ? { ...b, maxPercent: sanitizeNonNegative(e.target.value, 0) }
+                                    : b
                                 ),
                               })
                             }
@@ -688,14 +779,15 @@ export function GpaCalculator({
                           <input
                             type="number"
                             min={0}
-                            max={100}
-                            step={0.01}
+                            step="any"
                             value={band.points}
                             onChange={(e) =>
                               setProfile({
                                 ...profile,
                                 gradeBands: profile.gradeBands.map((b) =>
-                                  b.id === band.id ? { ...b, points: Number(e.target.value) || 0 } : b
+                                  b.id === band.id
+                                    ? { ...b, points: sanitizeNonNegative(e.target.value, 0) }
+                                    : b
                                 ),
                               })
                             }
@@ -765,14 +857,15 @@ export function GpaCalculator({
                     <input
                       type="number"
                       min={0}
-                      max={100}
-                      step={0.01}
+                      step="any"
                       value={tier.minValue}
                       onChange={(e) =>
                         setProfile({
                           ...profile,
                           classifications: profile.classifications.map((t) =>
-                            t.id === tier.id ? { ...t, minValue: Number(e.target.value) || 0 } : t
+                            t.id === tier.id
+                              ? { ...t, minValue: sanitizeNonNegative(e.target.value, 0) }
+                              : t
                           ),
                         })
                       }
@@ -886,11 +979,10 @@ export function GpaCalculator({
                         <input
                           type="number"
                           min={0}
-                          max={30}
-                          step={0.5}
+                          step="any"
                           value={c.credits}
                           onChange={(e) =>
-                            updateCourse(c.id, { credits: Math.max(0, Number(e.target.value) || 0) })
+                            updateCourse(c.id, { credits: sanitizeNonNegative(e.target.value, 0) })
                           }
                           className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono tabular-nums"
                         />
@@ -906,7 +998,7 @@ export function GpaCalculator({
                         }
                         className="h-9 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2"
                       >
-                        <option value="percent">% Score</option>
+                        <option value="percent">Numeric / % Score</option>
                         <option value="letter">Letter Grade</option>
                       </select>
                     </td>
@@ -915,11 +1007,11 @@ export function GpaCalculator({
                         <input
                           type="number"
                           min={0}
-                          max={100}
+                          step="any"
                           value={c.percentScore}
                           onChange={(e) =>
                             updateCourse(c.id, {
-                              percentScore: Math.max(0, Math.min(100, Number(e.target.value) || 0)),
+                              percentScore: sanitizeNonNegative(e.target.value, 0),
                             })
                           }
                           className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 font-mono tabular-nums"

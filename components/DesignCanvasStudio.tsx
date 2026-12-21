@@ -4,121 +4,99 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { jsPDF } from "jspdf";
 import {
   AlignCenter,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
   AlignLeft,
   AlignRight,
+  AlignStartHorizontal,
+  AlignStartVertical,
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Bold,
+  ChevronsDown,
+  ChevronsUp,
   Circle as CircleIcon,
   Copy,
   Download,
+  Eraser,
+  Eye,
+  EyeOff,
+  FileJson,
+  FlipHorizontal2,
+  FlipVertical2,
+  FolderOpen,
+  Grid3x3,
+  Group as GroupIcon,
+  Hand,
+  Hexagon,
   ImagePlus,
   Italic,
+  LayoutTemplate,
   Lock,
   Minus,
+  MousePointer2,
+  PenTool,
+  Pencil,
   Printer,
   Redo2,
+  RotateCcw,
+  RotateCw,
+  Ruler,
+  Sparkles,
   Square,
   Star,
   Trash2,
-  Triangle as TriangleIcon,
   Type,
   Undo2,
+  Ungroup,
   Unlock,
-  LayoutTemplate,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
-import type { Canvas as FabricCanvas, FabricObject } from "fabric";
+import type {
+  Canvas as FabricCanvas,
+  FabricObject,
+  Group as FabricGroup,
+} from "fabric";
+import {
+  BG_PRESETS,
+  BLEND_MODES,
+  FONT_OPTIONS,
+  FORMAT_PRESETS,
+  buildArrowPath,
+  buildCurvedTextGroup,
+  buildSmoothBezierPath,
+  createPolygonPoints,
+  createStarPoints,
+  normalizeObjectToCanvas,
+  populateDeterministicTemplate,
+  snapValue,
+  type BgPreset,
+  type CurvedTextConfig,
+  type DesignCategoryId,
+  type FormatPreset,
+} from "@/src/lib/design/canvasGeometry";
 
-type DesignCategoryId =
-  | "banner"
-  | "flyer"
-  | "poster"
-  | "event-poster"
-  | "resume-a4"
-  | "newsletter"
-  | "pitch-slide"
-  | "business-card"
-  | "id-card"
-  | "certificate"
-  | "invitation"
-  | "whatsapp-status"
-  | "instagram-post"
-  | "tiktok-post"
-  | "youtube-thumb"
-  | "meme"
-  | "collage";
-
-interface FormatPreset {
-  id: DesignCategoryId;
-  label: string;
-  width: number;
-  height: number;
-  note: string;
-  printSheetCols?: number;
-  printSheetRows?: number;
-}
-
-interface BgPreset {
-  id: string;
-  label: string;
-  mode: "solid" | "gradient";
-  c1: string;
-  c2: string;
-}
+type ActiveTool = "select" | "pen" | "brush" | "eraser" | "pan";
 
 interface LayerInfo {
   index: number;
   name: string;
   type: string;
   locked: boolean;
+  visible: boolean;
 }
 
-const FORMAT_PRESETS: FormatPreset[] = [
-  { id: "banner", label: "Banner", width: 1200, height: 400, note: "Web & shop header · 1200×400" },
-  { id: "flyer", label: "Flyer", width: 800, height: 1131, note: "A4 print flyer · 800×1131" },
-  { id: "poster", label: "Poster", width: 800, height: 1200, note: "Event poster · 800×1200" },
-  { id: "event-poster", label: "Event Poster", width: 800, height: 1200, note: "Editorial Swiss grid · 800×1200" },
-  { id: "resume-a4", label: "Resume (A4)", width: 794, height: 1123, note: "Print-ready 2-column CV · 794×1123" },
-  { id: "newsletter", label: "Newsletter (A4)", width: 794, height: 1123, note: "Monthly digest grid · 794×1123" },
-  { id: "pitch-slide", label: "Pitch Slide (16:9)", width: 1280, height: 720, note: "3-pillar executive slide · 1280×720" },
-  { id: "business-card", label: "Business Card", width: 1050, height: 600, note: "3.5×2 in · Print sheet ready", printSheetCols: 2, printSheetRows: 5 },
-  { id: "id-card", label: "ID Card", width: 1012, height: 638, note: "CR80 standard · Print sheet ready", printSheetCols: 2, printSheetRows: 4 },
-  { id: "certificate", label: "Certificate", width: 1123, height: 794, note: "A4 landscape · 1123×794" },
-  { id: "invitation", label: "Invitation", width: 800, height: 1120, note: "Wedding & event · 800×1120" },
-  { id: "whatsapp-status", label: "WhatsApp Status", width: 1080, height: 1920, note: "9:16 vertical · 1080×1920" },
-  { id: "instagram-post", label: "Instagram Post", width: 1080, height: 1080, note: "Square feed · 1080×1080" },
-  { id: "tiktok-post", label: "TikTok Post", width: 1080, height: 1920, note: "Vertical cover · 1080×1920" },
-  { id: "youtube-thumb", label: "YouTube Thumbnail", width: 1280, height: 720, note: "16:9 HD · 1280×720" },
-  { id: "meme", label: "Meme", width: 1080, height: 1080, note: "Top & bottom impact · 1080×1080" },
-  { id: "collage", label: "Photo Collage Grid", width: 1080, height: 1080, note: "4-slot photo grid · 1080×1080" },
-];
-
-const BG_PRESETS: BgPreset[] = [
-  { id: "clean-white", label: "Clean White", mode: "solid", c1: "#ffffff", c2: "#ffffff" },
-  { id: "slate-ink", label: "Deep Slate", mode: "solid", c1: "#0f172a", c2: "#0f172a" },
-  { id: "warm-paper", label: "Warm Paper", mode: "solid", c1: "#faf6ef", c2: "#faf6ef" },
-  { id: "ocean", label: "Ocean Dusk", mode: "gradient", c1: "#0f172a", c2: "#0284c7" },
-  { id: "emerald", label: "Emerald Ink", mode: "gradient", c1: "#064e3b", c2: "#10b981" },
-  { id: "sunset", label: "Sunset Amber", mode: "gradient", c1: "#7c2d12", c2: "#f59e0b" },
-  { id: "royal", label: "Royal Indigo", mode: "gradient", c1: "#1e1b4b", c2: "#4f46e5" },
-];
-
-const FONT_OPTIONS = [
-  "'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif",
-  "Georgia, serif",
-  "'Times New Roman', serif",
-  "Impact, 'Arial Black', sans-serif",
-  "'Courier New', monospace",
-];
-
-function createStarPoints(outerR: number, innerR: number, points = 5) {
-  const arr: Array<{ x: number; y: number }> = [];
-  for (let i = 0; i < points * 2; i++) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const angle = (Math.PI / points) * i - Math.PI / 2;
-    arr.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
-  }
-  return arr;
+interface TaggedObject extends FabricObject {
+  data?: {
+    isCurvedText?: boolean;
+    curvedConfig?: CurvedTextConfig;
+    layerLabel?: string;
+    isBorder?: boolean;
+  };
 }
 
 export function DesignCanvasStudio({
@@ -129,308 +107,232 @@ export function DesignCanvasStudio({
   const canvasHostRef = useRef<HTMLCanvasElement>(null);
   const fabricRef = useRef<FabricCanvas | null>(null);
   const fabricModRef = useRef<typeof import("fabric") | null>(null);
+  const viewportHostRef = useRef<HTMLDivElement>(null);
   const historyRef = useRef<string[]>([]);
   const redoRef = useRef<string[]>([]);
   const restoringRef = useRef(false);
+  const panStateRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
+    active: false,
+    lastX: 0,
+    lastY: 0,
+  });
 
   const [formatId, setFormatId] = useState<DesignCategoryId>("poster");
   const [ready, setReady] = useState(false);
+  const [activeTool, setActiveTool] = useState<ActiveTool>("select");
   const [showBorder, setShowBorder] = useState(false);
-  const [bgColor, setBgColor] = useState("#ffffff");
+  const [bgColor, setBgColor] = useState("#faf6ef");
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [showGrid, setShowGrid] = useState(false);
+  const [gridSize, setGridSize] = useState(40);
+  const [showRulers, setShowRulers] = useState(true);
+  const [zoomPercent, setZoomPercent] = useState<number>(100);
+  const [fitScale, setFitScale] = useState<number>(0.55);
   const [layers, setLayers] = useState<LayerInfo[]>([]);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [selectedCount, setSelectedCount] = useState<number>(0);
+  const [selIsGroup, setSelIsGroup] = useState(false);
+  const [selIsCurvedText, setSelIsCurvedText] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [errorBanner, setErrorBanner] = useState("");
   const [snapGuideX, setSnapGuideX] = useState<number | null>(null);
   const [snapGuideY, setSnapGuideY] = useState<number | null>(null);
 
-  // Selected object properties
+  // Brush / Pen / Eraser settings
+  const [brushColor, setBrushColor] = useState("#0f172a");
+  const [brushWidth, setBrushWidth] = useState(4);
+  const [penPoints, setPenPoints] = useState<Array<{ x: number; y: number }>>([]);
+  const [penStrokeColor, setPenStrokeColor] = useState("#0f172a");
+  const [penFillColor, setPenFillColor] = useState("transparent");
+  const [penClosed, setPenClosed] = useState(false);
+
+  // Selected object style state
   const [selIsText, setSelIsText] = useState(false);
   const [selFill, setSelFill] = useState("#0f172a");
   const [selStroke, setSelStroke] = useState("#0f172a");
-  const [selFontSize, setSelFontSize] = useState(44);
-  const [selFontFamily, setSelFontFamily] = useState(FONT_OPTIONS[0]);
+  const [selStrokeWidth, setSelStrokeWidth] = useState(0);
   const [selOpacity, setSelOpacity] = useState(1);
-  const [selBold, setSelBold] = useState(false);
-  const [selItalic, setSelItalic] = useState(false);
+  const [selAngle, setSelAngle] = useState(0);
+  const [selBlendMode, setSelBlendMode] = useState<GlobalCompositeOperation>("source-over");
   const [selLocked, setSelLocked] = useState(false);
 
-  const viewportHostRef = useRef<HTMLDivElement>(null);
-  const [stageW, setStageW] = useState(720);
+  // Text & Curved Text state
+  const [selFontFamily, setSelFontFamily] = useState(FONT_OPTIONS[0]);
+  const [selFontSize, setSelFontSize] = useState(44);
+  const [selFontWeight, setSelFontWeight] = useState("700");
+  const [selItalic, setSelItalic] = useState(false);
+  const [selCharSpacing, setSelCharSpacing] = useState(0);
+  const [selLineHeight, setSelLineHeight] = useState(1.18);
+  const [selShadowEnabled, setSelShadowEnabled] = useState(false);
+  const [selShadowColor, setSelShadowColor] = useState("#000000");
+  const [selShadowBlur, setSelShadowBlur] = useState(8);
 
-  useEffect(() => {
-    const el = viewportHostRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect?.width;
-      if (width && width > 80) setStageW(Math.max(240, width - 32));
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
+  // Curved text config when selected or creating
+  const [curvedTextDraft, setCurvedTextDraft] = useState<CurvedTextConfig>({
+    text: "CURVED BADGE TEXT",
+    radius: 170,
+    fontSize: 32,
+    fontFamily: FONT_OPTIONS[0],
+    fontWeight: "800",
+    fill: "#0f172a",
+    stroke: "#ffffff",
+    strokeWidth: 0,
+    reverse: false,
+    spacing: 1.08,
+  });
+
+  const activeFormat: FormatPreset =
+    FORMAT_PRESETS.find((f) => f.id === formatId) ?? FORMAT_PRESETS[0];
+
+  const effectiveScale = Math.max(0.12, Math.min(2.5, fitScale * (zoomPercent / 100)));
+
+  const syncHistoryFlags = useCallback(() => {
+    setCanUndo(historyRef.current.length > 1);
+    setCanRedo(redoRef.current.length > 0);
   }, []);
 
-  const activeFormat = FORMAT_PRESETS.find((f) => f.id === formatId) ?? FORMAT_PRESETS[0];
-
-  // Display scale adapts smoothly across desktop & mobile containers
-  const maxDisplayW = Math.min(720, stageW);
-  const maxDisplayH = 540;
-  const viewScale = Math.min(maxDisplayW / activeFormat.width, maxDisplayH / activeFormat.height, 1);
+  const pushHistory = useCallback(() => {
+    const c = fabricRef.current;
+    if (!c || restoringRef.current) return;
+    try {
+      const json = JSON.stringify(c.toObject(["data", "selectable", "evented"]));
+      const last = historyRef.current[historyRef.current.length - 1];
+      if (json !== last) {
+        historyRef.current.push(json);
+        if (historyRef.current.length > 45) historyRef.current.shift();
+        redoRef.current = [];
+        syncHistoryFlags();
+      }
+    } catch {
+      // ignore serialization edge errors
+    }
+  }, [syncHistoryFlags]);
 
   const refreshLayersAndSelection = useCallback(() => {
     const c = fabricRef.current;
     if (!c) return;
     const objs = c.getObjects();
     setLayers(
-      objs.map((obj, idx) => ({
-        index: idx,
-        name:
-          (obj as FabricObject & { customLabel?: string }).customLabel ||
-          (obj.type === "textbox" || obj.type === "i-text" || obj.type === "text"
-            ? `Text: ${String((obj as unknown as { text?: string }).text ?? "").slice(0, 18) || "Text"}`
-            : obj.type === "image"
-            ? "Image Layer"
-            : obj.type.charAt(0).toUpperCase() + obj.type.slice(1)),
-        type: obj.type,
-        locked: Boolean(obj.lockMovementX && obj.lockMovementY),
-      }))
+      objs.map((obj, idx) => {
+        const tagged = obj as TaggedObject;
+        const textPreview =
+          obj.type === "textbox" || obj.type === "text" || obj.type === "i-text"
+            ? String((obj as unknown as { text?: string }).text ?? "")
+                .replace(/\s+/g, " ")
+                .trim()
+                .slice(0, 20)
+            : "";
+        return {
+          index: idx,
+          name: tagged.data?.layerLabel || (textPreview ? `Text: ${textPreview}` : `${obj.type} ${idx + 1}`),
+          type: obj.type ?? "object",
+          locked: Boolean(obj.lockMovementX && obj.lockMovementY),
+          visible: obj.visible !== false,
+        };
+      })
     );
 
-    const active = c.getActiveObject();
+    const activeObjs = c.getActiveObjects();
+    setSelectedCount(activeObjs.length);
+    const active = c.getActiveObject() as TaggedObject | undefined;
     if (!active) {
       setSelectedIndex(null);
       setSelIsText(false);
+      setSelIsGroup(false);
+      setSelIsCurvedText(false);
       return;
     }
+
     const idx = objs.indexOf(active);
     setSelectedIndex(idx >= 0 ? idx : null);
-    const isText = active.type === "textbox" || active.type === "i-text" || active.type === "text";
-    setSelIsText(isText);
-    if (typeof active.fill === "string") setSelFill(active.fill);
-    if (typeof active.stroke === "string") setSelStroke(active.stroke);
-    setSelOpacity(typeof active.opacity === "number" ? active.opacity : 1);
-    setSelLocked(Boolean(active.lockMovementX && active.lockMovementY));
-    if (isText) {
-      const t = active as unknown as { fontSize?: number; fontFamily?: string; fontWeight?: string; fontStyle?: string };
-      setSelFontSize(t.fontSize ?? 44);
-      setSelFontFamily(t.fontFamily ?? FONT_OPTIONS[0]);
-      setSelBold(t.fontWeight === "bold" || t.fontWeight === "700" || t.fontWeight === "800");
-      setSelItalic(t.fontStyle === "italic");
+    setSelIsGroup(active.type === "group");
+    const isCurved = Boolean(active.data?.isCurvedText && active.data?.curvedConfig);
+    setSelIsCurvedText(isCurved);
+    if (isCurved && active.data?.curvedConfig) {
+      setCurvedTextDraft({ ...active.data.curvedConfig });
     }
-  }, []);
 
-  const pushHistory = useCallback(() => {
-    const c = fabricRef.current;
-    if (!c || restoringRef.current) return;
-    const snap = JSON.stringify(c.toJSON());
-    const last = historyRef.current[historyRef.current.length - 1];
-    if (snap === last) return;
-    historyRef.current = [...historyRef.current.slice(-24), snap];
-    redoRef.current = [];
-    setCanUndo(historyRef.current.length > 1);
-    setCanRedo(false);
+    const isTxt =
+      active.type === "textbox" ||
+      active.type === "text" ||
+      active.type === "i-text";
+    setSelIsText(isTxt);
+
+    if (typeof active.fill === "string" && /^#[0-9a-f]{6}$/i.test(active.fill)) {
+      setSelFill(active.fill);
+    }
+    if (typeof active.stroke === "string" && /^#[0-9a-f]{6}$/i.test(active.stroke)) {
+      setSelStroke(active.stroke);
+    }
+    setSelStrokeWidth(Number(active.strokeWidth ?? 0));
+    setSelOpacity(Number(active.opacity ?? 1));
+    setSelAngle(Math.round(Number(active.angle ?? 0)));
+    setSelBlendMode((active.globalCompositeOperation || "source-over") as GlobalCompositeOperation);
+    setSelLocked(Boolean(active.lockMovementX && active.lockMovementY));
+    setSelShadowEnabled(Boolean(active.shadow));
+
+    if (isTxt) {
+      const t = active as unknown as {
+        fontFamily?: string;
+        fontSize?: number;
+        fontWeight?: string | number;
+        fontStyle?: string;
+        charSpacing?: number;
+        lineHeight?: number;
+      };
+      setSelFontFamily(t.fontFamily || FONT_OPTIONS[0]);
+      setSelFontSize(Math.round(Number(t.fontSize ?? 44)));
+      setSelFontWeight(String(t.fontWeight ?? "700"));
+      setSelItalic(t.fontStyle === "italic");
+      setSelCharSpacing(Number(t.charSpacing ?? 0));
+      setSelLineHeight(Number(t.lineHeight ?? 1.18));
+    }
   }, []);
 
   const applyTemplate = useCallback(
-    (preset: FormatPreset, blank = false) => {
+    (fmt: FormatPreset, preserveHistory = false) => {
       const c = fabricRef.current;
       const fab = fabricModRef.current;
       if (!c || !fab) return;
-
       restoringRef.current = true;
-      c.clear();
-      c.setDimensions({ width: preset.width, height: preset.height });
-      c.backgroundColor = "#ffffff";
-      setBgColor("#ffffff");
+      setPenPoints([]);
       setShowBorder(false);
-
-      if (!blank) {
-        const w = preset.width;
-        const h = preset.height;
-
-        if (preset.id === "business-card") {
-          c.backgroundColor = "#0f172a";
-          setBgColor("#0f172a");
-          c.add(new fab.Rect({ left: 0, top: 0, width: 22, height: h, fill: "#10b981", selectable: true }));
-          c.add(new fab.Textbox("YOUR NAME", { left: 76, top: 150, width: w - 160, fontSize: 64, fontWeight: "bold", fill: "#f8fafc", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("Job Title / Founder", { left: 76, top: 235, width: w - 160, fontSize: 30, fill: "#94a3b8", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Line([76, 310, 420, 310], { stroke: "#10b981", strokeWidth: 4 }));
-          c.add(new fab.Textbox("hello@example.com  ·  +255 000 000 000\nYour City, Country  ·  yourwebsite.com", { left: 76, top: 350, width: w - 160, fontSize: 26, fill: "#e2e8f0", lineHeight: 1.5, fontFamily: FONT_OPTIONS[0] }));
-        } else if (preset.id === "id-card") {
-          c.backgroundColor = "#ffffff";
-          c.add(new fab.Rect({ left: 0, top: 0, width: w, height: 140, fill: "#0f766e" }));
-          c.add(new fab.Textbox("ORGANIZATION ID CARD", { left: 50, top: 44, width: w - 100, fontSize: 42, fontWeight: "bold", fill: "#ffffff", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Rect({ left: 60, top: 190, width: 260, height: 320, fill: "#e2e8f0", stroke: "#0f766e", strokeWidth: 4, rx: 12, ry: 12 }));
-          c.add(new fab.Textbox("PHOTO", { left: 60, top: 332, width: 260, fontSize: 28, fill: "#64748b", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("FULL NAME", { left: 365, top: 205, width: 580, fontSize: 48, fontWeight: "bold", fill: "#0f172a", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("Role: Member / Student / Staff\nID No: NF-2026-001\nIssued: Jan 2026  ·  Valid: Dec 2027", { left: 365, top: 285, width: 580, fontSize: 28, fill: "#334155", lineHeight: 1.55, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Rect({ left: 0, top: h - 42, width: w, height: 42, fill: "#0f172a" }));
-        } else if (preset.id === "certificate") {
-          c.backgroundColor = "#faf6ef";
-          setBgColor("#faf6ef");
-          c.add(new fab.Rect({ left: 34, top: 34, width: w - 68, height: h - 68, fill: "transparent", stroke: "#0f172a", strokeWidth: 6 }));
-          c.add(new fab.Rect({ left: 50, top: 50, width: w - 100, height: h - 100, fill: "transparent", stroke: "#b45309", strokeWidth: 2 }));
-          c.add(new fab.Textbox("CERTIFICATE OF ACHIEVEMENT", { left: 100, top: 120, width: w - 200, fontSize: 48, fontWeight: "bold", fill: "#0f172a", textAlign: "center", fontFamily: FONT_OPTIONS[1] }));
-          c.add(new fab.Textbox("This certificate is proudly presented to", { left: 100, top: 235, width: w - 200, fontSize: 26, fill: "#475569", textAlign: "center", fontFamily: FONT_OPTIONS[1] }));
-          c.add(new fab.Textbox("Recipient Full Name", { left: 100, top: 310, width: w - 200, fontSize: 68, fontWeight: "bold", fill: "#b45309", textAlign: "center", fontFamily: FONT_OPTIONS[1] }));
-          c.add(new fab.Line([280, 412, w - 280, 412], { stroke: "#0f172a", strokeWidth: 2 }));
-          c.add(new fab.Textbox("For outstanding dedication and completion of the program.", { left: 150, top: 448, width: w - 300, fontSize: 26, fill: "#334155", textAlign: "center", fontFamily: FONT_OPTIONS[1] }));
-          c.add(new fab.Textbox("Authorized Signature", { left: 160, top: 615, width: 320, fontSize: 22, fill: "#475569", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("Date Issued", { left: w - 480, top: 615, width: 320, fontSize: 22, fill: "#475569", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-        } else if (preset.id === "banner") {
-          const grad = new fab.Gradient({
-            type: "linear",
-            coords: { x1: 0, y1: 0, x2: w, y2: h },
-            colorStops: [
-              { offset: 0, color: "#0f172a" },
-              { offset: 1, color: "#0284c7" },
-            ],
-          });
-          c.backgroundColor = grad;
-          c.add(new fab.Circle({ left: w - 260, top: -60, radius: 180, fill: "rgba(255,255,255,0.08)" }));
-          c.add(new fab.Textbox("YOUR HEADLINE BANNER", { left: 72, top: 105, width: 820, fontSize: 64, fontWeight: "bold", fill: "#ffffff", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("Short supporting message · Call to action · 100% Free", { left: 72, top: 205, width: 820, fontSize: 30, fill: "#e0f2fe", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Rect({ left: 72, top: 276, width: 250, height: 64, fill: "#facc15", rx: 10, ry: 10 }));
-          c.add(new fab.Textbox("LEARN MORE", { left: 72, top: 292, width: 250, fontSize: 26, fontWeight: "bold", fill: "#0f172a", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-        } else if (preset.id === "meme") {
-          c.backgroundColor = "#18181b";
-          setBgColor("#18181b");
-          c.add(new fab.Rect({ left: 60, top: 180, width: w - 120, height: h - 360, fill: "#27272a", rx: 16, ry: 16 }));
-          c.add(new fab.Textbox("Upload your image here", { left: 60, top: h / 2 - 20, width: w - 120, fontSize: 34, fill: "#a1a1aa", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("TOP MEME TEXT", { left: 48, top: 52, width: w - 96, fontSize: 78, fontWeight: "bold", fill: "#ffffff", stroke: "#000000", strokeWidth: 4, textAlign: "center", fontFamily: FONT_OPTIONS[3] }));
-          c.add(new fab.Textbox("BOTTOM MEME TEXT", { left: 48, top: h - 140, width: w - 96, fontSize: 78, fontWeight: "bold", fill: "#ffffff", stroke: "#000000", strokeWidth: 4, textAlign: "center", fontFamily: FONT_OPTIONS[3] }));
-        } else if (preset.id === "collage") {
-          c.backgroundColor = "#f4f4f5";
-          setBgColor("#f4f4f5");
-          const gap = 28;
-          const cw = (w - gap * 3) / 2;
-          const ch = (h - gap * 3 - 90) / 2;
-          c.add(new fab.Textbox("PHOTO COLLAGE", { left: 40, top: 32, width: w - 80, fontSize: 46, fontWeight: "bold", fill: "#09090b", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-          const slots = [
-            { left: gap, top: 100 + gap / 2 },
-            { left: gap * 2 + cw, top: 100 + gap / 2 },
-            { left: gap, top: 100 + ch + gap * 1.5 },
-            { left: gap * 2 + cw, top: 100 + ch + gap * 1.5 },
-          ];
-          slots.forEach((s, i) => {
-            c.add(new fab.Rect({ left: s.left, top: s.top, width: cw, height: ch, fill: "#e4e4e7", rx: 14, ry: 14, stroke: "#d4d4d8", strokeWidth: 2 }));
-            c.add(new fab.Textbox(`Photo ${i + 1}`, { left: s.left, top: s.top + ch / 2 - 18, width: cw, fontSize: 30, fill: "#71717a", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-          });
-        } else if (preset.id === "youtube-thumb") {
-          c.backgroundColor = "#111827";
-          setBgColor("#111827");
-          c.add(new fab.Rect({ left: 0, top: 0, width: w * 0.62, height: h, fill: "#0f172a" }));
-          c.add(new fab.Rect({ left: 60, top: 120, width: 220, height: 52, fill: "#dc2626", rx: 8, ry: 8 }));
-          c.add(new fab.Textbox("NEW GUIDE", { left: 60, top: 132, width: 220, fontSize: 28, fontWeight: "bold", fill: "#ffffff", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("BIG BOLD\nTHUMBNAIL\nTITLE", { left: 60, top: 210, width: 700, fontSize: 88, fontWeight: "bold", fill: "#facc15", lineHeight: 1.08, fontFamily: FONT_OPTIONS[3] }));
-          c.add(new fab.Rect({ left: 810, top: 90, width: 410, height: 540, fill: "#1f2937", rx: 22, ry: 22, stroke: "#374151", strokeWidth: 3 }));
-          c.add(new fab.Textbox("Drop Photo\nHere", { left: 810, top: 320, width: 410, fontSize: 38, fill: "#9ca3af", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-        } else if (preset.id === "invitation") {
-          c.backgroundColor = "#fdf8f3";
-          setBgColor("#fdf8f3");
-          c.add(new fab.Rect({ left: 48, top: 48, width: w - 96, height: h - 96, fill: "transparent", stroke: "#9f1239", strokeWidth: 4 }));
-          c.add(new fab.Textbox("YOU ARE INVITED", { left: 80, top: 170, width: w - 160, fontSize: 34, fill: "#9f1239", textAlign: "center", fontFamily: FONT_OPTIONS[1] }));
-          c.add(new fab.Textbox("Special\nCelebration", { left: 80, top: 280, width: w - 160, fontSize: 84, fontWeight: "bold", fill: "#1c1917", textAlign: "center", lineHeight: 1.12, fontFamily: FONT_OPTIONS[1] }));
-          c.add(new fab.Line([240, 560, w - 240, 560], { stroke: "#9f1239", strokeWidth: 2 }));
-          c.add(new fab.Textbox("Saturday, 24 October 2026\n6:00 PM · Grand Hall, City Center\nRSVP: +255 000 000 000", { left: 80, top: 630, width: w - 160, fontSize: 32, fill: "#44403c", textAlign: "center", lineHeight: 1.65, fontFamily: FONT_OPTIONS[1] }));
-        } else if (preset.id === "event-poster") {
-          c.backgroundColor = "#f8f8fa";
-          setBgColor("#f8f8fa");
-          c.add(new fab.Rect({ left: 0, top: 0, width: w, height: 16, fill: "#09090b" }));
-          c.add(new fab.Textbox("ANNUAL SYMPOSIUM · DAR ES SALAAM", { left: 56, top: 64, width: w - 112, fontSize: 18, fontWeight: "bold", fill: "#52525b", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("Design &\nDigital\nSystems 2026", { left: 56, top: 118, width: w - 112, fontSize: 78, fontWeight: "bold", fill: "#09090b", lineHeight: 1.05, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Line([56, 398, w - 56, 398], { stroke: "#09090b", strokeWidth: 3 }));
-          c.add(new fab.Textbox("DATE\n14–15 Oct 2026", { left: 56, top: 430, width: 215, fontSize: 22, fontWeight: "bold", fill: "#09090b", lineHeight: 1.4, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("VENUE\nCivic Hall, Center", { left: 292, top: 430, width: 220, fontSize: 22, fontWeight: "bold", fill: "#09090b", lineHeight: 1.4, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("DOORS\n09:00 EAT", { left: 532, top: 430, width: 212, fontSize: 22, fontWeight: "bold", fill: "#09090b", lineHeight: 1.4, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Rect({ left: 56, top: 560, width: w - 112, height: 360, fill: "#09090b", rx: 18, ry: 18 }));
-          c.add(new fab.Textbox("PROGRAM HIGHLIGHTS\n\n01. Keynotes on print & web craft\n02. Hands-on grid workshops\n03. Portfolio reviews & networking", { left: 96, top: 610, width: w - 192, fontSize: 27, fontWeight: "bold", fill: "#f8fafc", lineHeight: 1.5, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Line([56, 982, w - 56, 982], { stroke: "#d4d4d8", strokeWidth: 2 }));
-          c.add(new fab.Textbox("Register: example.org/symposium\nevents@example.org", { left: 56, top: 1018, width: 450, fontSize: 22, fill: "#3f3f46", lineHeight: 1.45, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Rect({ left: w - 260, top: 1018, width: 204, height: 64, fill: "#0f766e", rx: 12, ry: 12 }));
-          c.add(new fab.Textbox("RSVP NOW", { left: w - 260, top: 1038, width: 204, fontSize: 20, fontWeight: "bold", fill: "#ffffff", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-        } else if (preset.id === "resume-a4") {
-          c.backgroundColor = "#ffffff";
-          setBgColor("#ffffff");
-          c.add(new fab.Rect({ left: 0, top: 0, width: 248, height: h, fill: "#0f172a" }));
-          c.add(new fab.Textbox("CONTACT\n\nyou@example.com\n+255 700 000 000\nDar es Salaam, TZ\nlinkedin.com/in/you", { left: 32, top: 72, width: 184, fontSize: 15, fill: "#e2e8f0", lineHeight: 1.65, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("CORE SKILLS\n\nDesign Systems\nPrint Typography\nTypeScript & React\nAccessibility (WCAG)\nPDF Workflows", { left: 32, top: 320, width: 184, fontSize: 15, fill: "#e2e8f0", lineHeight: 1.7, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("LANGUAGES\n\nEnglish — Fluent\nSwahili — Native", { left: 32, top: 620, width: 184, fontSize: 15, fill: "#e2e8f0", lineHeight: 1.7, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("FULL NAME HERE", { left: 288, top: 56, width: w - 332, fontSize: 40, fontWeight: "bold", fill: "#09090b", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("Senior Product Designer & Front-End Lead", { left: 288, top: 114, width: w - 332, fontSize: 18, fontWeight: "bold", fill: "#0f766e", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Line([288, 162, w - 44, 162], { stroke: "#e4e4e7", strokeWidth: 2 }));
-          c.add(new fab.Textbox("PROFILE SUMMARY\nDetail-oriented designer and engineer focused on accessible interfaces, crisp print deliverables, and reliable web applications.", { left: 288, top: 196, width: w - 332, fontSize: 15, fill: "#27272a", lineHeight: 1.6, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("EXPERIENCE\n\nLead Product Designer · Studio North (2023–Present)\n• Delivered unified component library across 4 tools.\n• Reduced print-layout QA issues using strict grids.\n\nWeb Designer · Coastal Media Lab (2020–2023)\n• Standardized PDF export templates for handoff.", { left: 288, top: 360, width: w - 332, fontSize: 15, fill: "#27272a", lineHeight: 1.6, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("EDUCATION\n\nB.Sc. Computer Science & Design\nUniversity Name · 2016–2020 · First Class Honours", { left: 288, top: 820, width: w - 332, fontSize: 15, fill: "#18181b", lineHeight: 1.6, fontFamily: FONT_OPTIONS[0] }));
-        } else if (preset.id === "newsletter") {
-          c.backgroundColor = "#fafaf9";
-          setBgColor("#fafaf9");
-          c.add(new fab.Rect({ left: 44, top: 40, width: w - 88, height: 120, fill: "#09090b", rx: 12, ry: 12 }));
-          c.add(new fab.Textbox("ISSUE 12 · OCTOBER 2026 · MONTHLY BRIEF", { left: 72, top: 60, width: w - 144, fontSize: 13, fontWeight: "bold", fill: "#a1a1aa", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("The Studio Digest", { left: 72, top: 88, width: w - 144, fontSize: 42, fontWeight: "bold", fill: "#ffffff", fontFamily: FONT_OPTIONS[1] }));
-          c.add(new fab.Rect({ left: 44, top: 188, width: w - 88, height: 268, fill: "#ffffff", stroke: "#d4d4d8", strokeWidth: 2, rx: 12, ry: 12 }));
-          c.add(new fab.Textbox("FEATURE STORY\nBuilding Reliable Local-First Document Workflows\n\nStandardized reusable PDF templates, clear grid margins, and offline export tools so every team ships crisp documents without formatting surprises.", { left: 72, top: 218, width: w - 144, fontSize: 17, fill: "#18181b", lineHeight: 1.5, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Rect({ left: 44, top: 484, width: 341, height: 320, fill: "#ffffff", stroke: "#d4d4d8", strokeWidth: 2, rx: 12, ry: 12 }));
-          c.add(new fab.Textbox("Upcoming Dates\n\nOct 18 — Typography\nOct 25 — Exam Design\nNov 02 — PDF Prep", { left: 68, top: 516, width: 293, fontSize: 17, fill: "#27272a", lineHeight: 1.65, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Rect({ left: 409, top: 484, width: 341, height: 320, fill: "#ffffff", stroke: "#d4d4d8", strokeWidth: 2, rx: 12, ry: 12 }));
-          c.add(new fab.Textbox("Quick Updates\n\n• A4 print-ready margins\n• Global GPA calculator\n• Clean cover grids", { left: 433, top: 516, width: 293, fontSize: 17, fill: "#27272a", lineHeight: 1.65, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Rect({ left: 44, top: 836, width: w - 88, height: 164, fill: "#f4f4f5", rx: 12, ry: 12 }));
-          c.add(new fab.Textbox("“Clarity in structure creates space for better thinking and faster collaboration.”", { left: 84, top: 882, width: w - 168, fontSize: 23, fill: "#18181b", textAlign: "center", lineHeight: 1.4, fontFamily: FONT_OPTIONS[1] }));
-          c.add(new fab.Textbox("Studio Digest · example.org · Published Monthly", { left: 44, top: 1052, width: w - 88, fontSize: 13, fill: "#71717a", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-        } else if (preset.id === "pitch-slide") {
-          c.backgroundColor = "#ffffff";
-          setBgColor("#ffffff");
-          c.add(new fab.Textbox("02 · SOLUTION OVERVIEW", { left: 64, top: 56, width: 600, fontSize: 16, fontWeight: "bold", fill: "#0f766e", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("Three pillars behind a faster workflow", { left: 64, top: 96, width: w - 128, fontSize: 50, fontWeight: "bold", fill: "#09090b", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("Reliable print, document, and study tools without cloud lock-in.", { left: 64, top: 176, width: 920, fontSize: 22, fill: "#52525b", fontFamily: FONT_OPTIONS[0] }));
-          const cards = [
-            { x: 64, bg: "#f4f4f5", numFill: "#0f766e", titleFill: "#09090b", bodyFill: "#3f3f46", num: "01", title: "Strict Grid Discipline", body: "Aligned to safe margins with automatic wrapping so zero labels clip." },
-            { x: 460, bg: "#f4f4f5", numFill: "#0f766e", titleFill: "#09090b", bodyFill: "#3f3f46", num: "02", title: "100% Local Privacy", body: "Runs directly in the browser with offline export to PDF, PNG, and SVG." },
-            { x: 856, bg: "#09090b", numFill: "#5eead4", titleFill: "#ffffff", bodyFill: "#e4e4e7", num: "03", title: "Print-Ready Output", body: "Matched typography and clean margins across handouts, resumes, and slides." },
-          ];
-          cards.forEach((cd) => {
-            c.add(new fab.Rect({ left: cd.x, top: 268, width: 360, height: 320, fill: cd.bg, rx: 18, ry: 18 }));
-            c.add(new fab.Textbox(cd.num, { left: cd.x + 32, top: 304, width: 296, fontSize: 34, fontWeight: "bold", fill: cd.numFill, fontFamily: FONT_OPTIONS[0] }));
-            c.add(new fab.Textbox(cd.title, { left: cd.x + 32, top: 366, width: 296, fontSize: 26, fontWeight: "bold", fill: cd.titleFill, fontFamily: FONT_OPTIONS[0] }));
-            c.add(new fab.Textbox(cd.body, { left: cd.x + 32, top: 424, width: 296, fontSize: 19, fill: cd.bodyFill, lineHeight: 1.5, fontFamily: FONT_OPTIONS[0] }));
-          });
-          c.add(new fab.Line([64, 636, w - 64, 636], { stroke: "#e4e4e7", strokeWidth: 2 }));
-          c.add(new fab.Textbox("Organization Name · Presentation Deck", { left: 64, top: 656, width: 500, fontSize: 15, fill: "#71717a", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("2 / 10", { left: 960, top: 656, width: 256, fontSize: 15, fontWeight: "bold", fill: "#52525b", textAlign: "right", fontFamily: FONT_OPTIONS[0] }));
-        } else {
-          // Flyer, Poster, WhatsApp Status, Instagram Post, TikTok Post
-          const grad = new fab.Gradient({
-            type: "linear",
-            coords: { x1: 0, y1: 0, x2: w, y2: h },
-            colorStops: [
-              { offset: 0, color: "#0f172a" },
-              { offset: 1, color: "#1d4ed8" },
-            ],
-          });
-          c.backgroundColor = grad;
-          c.add(new fab.Circle({ left: w * 0.62, top: -w * 0.14, radius: w * 0.34, fill: "rgba(255,255,255,0.08)" }));
-          c.add(new fab.Textbox("ANNOUNCEMENT", { left: w * 0.08, top: h * 0.14, width: w * 0.84, fontSize: Math.round(w * 0.036), fill: "#93c5fd", fontWeight: "bold", fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("Create Something\nWorth Sharing", { left: w * 0.08, top: h * 0.24, width: w * 0.84, fontSize: Math.round(w * 0.092), fontWeight: "bold", fill: "#ffffff", lineHeight: 1.12, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Textbox("Double-click any text to edit. Add photos, shapes, colors, and borders — free and 100% private.", { left: w * 0.08, top: h * 0.56, width: w * 0.84, fontSize: Math.round(w * 0.038), fill: "#e2e8f0", lineHeight: 1.4, fontFamily: FONT_OPTIONS[0] }));
-          c.add(new fab.Rect({ left: w * 0.08, top: h * 0.78, width: w * 0.42, height: Math.round(w * 0.1), fill: "#facc15", rx: 14, ry: 14 }));
-          c.add(new fab.Textbox("GET STARTED", { left: w * 0.08, top: h * 0.78 + Math.round(w * 0.025), width: w * 0.42, fontSize: Math.round(w * 0.036), fontWeight: "bold", fill: "#0f172a", textAlign: "center", fontFamily: FONT_OPTIONS[0] }));
-        }
-      }
-
-      c.renderAll();
+      c.setDimensions({ width: fmt.width, height: fmt.height });
+      const bg = populateDeterministicTemplate(fab, c, fmt);
+      setBgColor(bg);
       restoringRef.current = false;
-      const initial = JSON.stringify(c.toJSON());
-      historyRef.current = [initial];
-      redoRef.current = [];
-      setCanUndo(false);
-      setCanRedo(false);
+      if (!preserveHistory) {
+        historyRef.current = [];
+        redoRef.current = [];
+      }
+      pushHistory();
       refreshLayersAndSelection();
     },
-    [refreshLayersAndSelection]
+    [pushHistory, refreshLayersAndSelection]
   );
 
-  // Initialize Fabric canvas once on client
+  // Measure container and compute deterministic Fit scale
+  useEffect(() => {
+    const host = viewportHostRef.current;
+    if (!host) return;
+    const updateScale = () => {
+      const availW = Math.max(240, host.clientWidth - (showRulers ? 56 : 32));
+      const availH = Math.max(260, Math.min(620, window.innerHeight * 0.64));
+      const s = Math.min(availW / activeFormat.width, availH / activeFormat.height, 1);
+      setFitScale(Math.max(0.18, s));
+    };
+    updateScale();
+    const ro = new ResizeObserver(updateScale);
+    ro.observe(host);
+    window.addEventListener("resize", updateScale);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", updateScale);
+    };
+  }, [activeFormat.width, activeFormat.height, showRulers]);
+
+  // Initialize Fabric v7 Canvas once
   useEffect(() => {
     let disposed = false;
     (async () => {
@@ -438,37 +340,49 @@ export function DesignCanvasStudio({
         const fab = await import("fabric");
         if (disposed || !canvasHostRef.current) return;
         fabricModRef.current = fab;
-
         const c = new fab.Canvas(canvasHostRef.current, {
-          width: FORMAT_PRESETS[2].width,
-          height: FORMAT_PRESETS[2].height,
-          backgroundColor: "#ffffff",
+          width: FORMAT_PRESETS[0].width,
+          height: FORMAT_PRESETS[0].height,
+          backgroundColor: "#faf6ef",
           preserveObjectStacking: true,
+          selection: true,
         });
         fabricRef.current = c;
+
+        const onModify = () => {
+          setSnapGuideX(null);
+          setSnapGuideY(null);
+          pushHistory();
+          refreshLayersAndSelection();
+        };
 
         c.on("selection:created", refreshLayersAndSelection);
         c.on("selection:updated", refreshLayersAndSelection);
         c.on("selection:cleared", refreshLayersAndSelection);
+        c.on("object:modified", onModify);
         c.on("object:added", () => {
-          refreshLayersAndSelection();
-          pushHistory();
+          if (!restoringRef.current) {
+            refreshLayersAndSelection();
+          }
         });
         c.on("object:removed", () => {
-          refreshLayersAndSelection();
-          pushHistory();
+          if (!restoringRef.current) {
+            refreshLayersAndSelection();
+          }
         });
-        c.on("object:modified", () => {
-          setSnapGuideX(null);
-          setSnapGuideY(null);
-          refreshLayersAndSelection();
-          pushHistory();
+        c.on("path:created", (e) => {
+          if (e.path) {
+            (e.path as TaggedObject).data = { layerLabel: "Brush Stroke" };
+            pushHistory();
+            refreshLayersAndSelection();
+          }
         });
 
         setReady(true);
-        applyTemplate(FORMAT_PRESETS[2], false);
       } catch (err) {
-        setErrorBanner(err instanceof Error ? err.message : "Could not load the canvas editor.");
+        setErrorBanner(
+          err instanceof Error ? err.message : "Could not initialize vector canvas."
+        );
       }
     })();
 
@@ -477,279 +391,791 @@ export function DesignCanvasStudio({
       fabricRef.current?.dispose();
       fabricRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [pushHistory, refreshLayersAndSelection]);
 
-  // Snap guides during drag
+  // Sync Snap-to-Grid & Alignment Guides on drag
   useEffect(() => {
     const c = fabricRef.current;
     if (!c) return;
-    const onMove = (e: { target?: FabricObject }) => {
-      if (!snapEnabled || !e.target) {
-        setSnapGuideX(null);
-        setSnapGuideY(null);
-        return;
-      }
-      const obj = e.target;
+    const handleMoving = (e: { target?: FabricObject }) => {
+      const t = e.target;
+      if (!t || activeTool !== "select") return;
       const cw = c.getWidth();
       const ch = c.getHeight();
-      const center = obj.getCenterPoint();
-      const threshold = 16;
-
+      const center = t.getCenterPoint();
       let gx: number | null = null;
       let gy: number | null = null;
-      if (Math.abs(center.x - cw / 2) < threshold) {
-        obj.set({ left: obj.left + (cw / 2 - center.x) });
-        gx = 50;
-      }
-      if (Math.abs(center.y - ch / 2) < threshold) {
-        obj.set({ top: obj.top + (ch / 2 - center.y) });
-        gy = 50;
+
+      if (snapEnabled) {
+        if (Math.abs(center.x - cw / 2) < 12) {
+          t.set({ left: (t.left ?? 0) + (cw / 2 - center.x) });
+          gx = 50;
+        } else if (showGrid) {
+          t.set({ left: snapValue(t.left ?? 0, gridSize) });
+        }
+
+        if (Math.abs(center.y - ch / 2) < 12) {
+          t.set({ top: (t.top ?? 0) + (ch / 2 - center.y) });
+          gy = 50;
+        } else if (showGrid) {
+          t.set({ top: snapValue(t.top ?? 0, gridSize) });
+        }
+        t.setCoords();
       }
       setSnapGuideX(gx);
       setSnapGuideY(gy);
     };
-    const onUp = () => {
+    const handleUp = () => {
       setSnapGuideX(null);
       setSnapGuideY(null);
     };
-    c.on("object:moving", onMove);
-    c.on("mouse:up", onUp);
+    c.on("object:moving", handleMoving);
+    c.on("mouse:up", handleUp);
     return () => {
-      c.off("object:moving", onMove);
-      c.off("mouse:up", onUp);
+      c.off("object:moving", handleMoving);
+      c.off("mouse:up", handleUp);
     };
-  }, [ready, snapEnabled]);
+  }, [snapEnabled, showGrid, gridSize, activeTool, ready]);
 
-  const handleSelectFormat = (id: DesignCategoryId, blank = false) => {
-    const preset = FORMAT_PRESETS.find((f) => f.id === id);
-    if (!preset) return;
-    setFormatId(id);
-    applyTemplate(preset, blank);
-  };
+  // Populate initial & format-switch deterministic templates
+  useEffect(() => {
+    if (!ready) return;
+    applyTemplate(activeFormat);
+  }, [ready, activeFormat, applyTemplate]);
 
-  const applyBgPreset = (bg: BgPreset) => {
+  // Sync active tool mode (Select / Brush / Pen / Eraser / Pan)
+  useEffect(() => {
     const c = fabricRef.current;
     const fab = fabricModRef.current;
     if (!c || !fab) return;
-    if (bg.mode === "solid") {
-      c.backgroundColor = bg.c1;
-      setBgColor(bg.c1);
-    } else {
-      c.backgroundColor = new fab.Gradient({
-        type: "linear",
-        coords: { x1: 0, y1: 0, x2: c.getWidth(), y2: c.getHeight() },
-        colorStops: [
-          { offset: 0, color: bg.c1 },
-          { offset: 1, color: bg.c2 },
-        ],
-      });
+
+    c.isDrawingMode = activeTool === "brush";
+    c.selection = activeTool === "select";
+    c.skipTargetFind = activeTool === "pen" || activeTool === "pan";
+    c.defaultCursor =
+      activeTool === "pan"
+        ? "grab"
+        : activeTool === "pen"
+          ? "crosshair"
+          : activeTool === "eraser"
+            ? "cell"
+            : "default";
+
+    if (activeTool === "brush") {
+      const brush = new fab.PencilBrush(c);
+      brush.color = brushColor;
+      brush.width = brushWidth;
+      c.freeDrawingBrush = brush;
     }
+
+    const onDown = (opt: { e: MouseEvent | TouchEvent; target?: FabricObject }) => {
+      if (activeTool === "pan") {
+        const ev = "touches" in opt.e ? opt.e.touches[0] : opt.e;
+        if (!ev) return;
+        panStateRef.current = { active: true, lastX: ev.clientX, lastY: ev.clientY };
+        return;
+      }
+      if (activeTool === "eraser" && opt.target) {
+        c.remove(opt.target);
+        c.discardActiveObject();
+        c.renderAll();
+        pushHistory();
+        refreshLayersAndSelection();
+        return;
+      }
+      if (activeTool === "pen") {
+        const pt = c.getScenePoint(opt.e);
+        setPenPoints((prev) => [...prev, { x: pt.x, y: pt.y }]);
+      }
+    };
+
+    const onMove = (opt: { e: MouseEvent | TouchEvent }) => {
+      if (activeTool === "pan" && panStateRef.current.active) {
+        const ev = "touches" in opt.e ? opt.e.touches[0] : opt.e;
+        if (!ev) return;
+        const vt = c.viewportTransform ?? [1, 0, 0, 1, 0, 0];
+        vt[4] += (ev.clientX - panStateRef.current.lastX) / Math.max(0.2, effectiveScale);
+        vt[5] += (ev.clientY - panStateRef.current.lastY) / Math.max(0.2, effectiveScale);
+        c.setViewportTransform(vt);
+        panStateRef.current.lastX = ev.clientX;
+        panStateRef.current.lastY = ev.clientY;
+        c.requestRenderAll();
+      }
+    };
+
+    const onUp = () => {
+      panStateRef.current.active = false;
+    };
+
+    c.on("mouse:down", onDown);
+    c.on("mouse:move", onMove);
+    c.on("mouse:up", onUp);
+    return () => {
+      c.off("mouse:down", onDown);
+      c.off("mouse:move", onMove);
+      c.off("mouse:up", onUp);
+    };
+  }, [activeTool, brushColor, brushWidth, effectiveScale, pushHistory, refreshLayersAndSelection, ready]);
+
+  // Undo / Redo helpers
+  const restoreJson = useCallback(
+    async (json: string) => {
+      const c = fabricRef.current;
+      if (!c) return;
+      restoringRef.current = true;
+      await c.loadFromJSON(JSON.parse(json));
+      c.setViewportTransform([1, 0, 0, 1, 0, 0]);
+      for (const obj of c.getObjects()) obj.setCoords();
+      c.renderAll();
+      restoringRef.current = false;
+      refreshLayersAndSelection();
+      syncHistoryFlags();
+    },
+    [refreshLayersAndSelection, syncHistoryFlags]
+  );
+
+  const handleUndo = useCallback(async () => {
+    if (historyRef.current.length <= 1) return;
+    const current = historyRef.current.pop()!;
+    redoRef.current.push(current);
+    const prev = historyRef.current[historyRef.current.length - 1];
+    await restoreJson(prev);
+  }, [restoreJson]);
+
+  const handleRedo = useCallback(async () => {
+    const next = redoRef.current.pop();
+    if (!next) return;
+    historyRef.current.push(next);
+    await restoreJson(next);
+  }, [restoreJson]);
+
+  // Duplicate / Delete
+  const handleDuplicate = useCallback(async () => {
+    const c = fabricRef.current;
+    const active = c?.getActiveObject();
+    if (!c || !active) return;
+    const cloned = await active.clone();
+    cloned.set({ left: (active.left ?? 0) + 24, top: (active.top ?? 0) + 24 });
+    c.add(cloned);
+    c.setActiveObject(cloned);
     c.renderAll();
     pushHistory();
-  };
+    refreshLayersAndSelection();
+  }, [pushHistory, refreshLayersAndSelection]);
 
-  const handleCustomBg = (color: string) => {
+  const handleDelete = useCallback(() => {
     const c = fabricRef.current;
     if (!c) return;
-    setBgColor(color);
-    c.backgroundColor = color;
+    const activeObjs = c.getActiveObjects();
+    if (activeObjs.length === 0) return;
+    activeObjs.forEach((o) => c.remove(o));
+    c.discardActiveObject();
     c.renderAll();
     pushHistory();
+    refreshLayersAndSelection();
+  }, [pushHistory, refreshLayersAndSelection]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (inInput) return;
+
+      const c = fabricRef.current;
+      const active = c?.getActiveObject() as { isEditing?: boolean } | undefined;
+      if (active?.isEditing) return;
+
+      if (e.key === "Escape") {
+        setPenPoints([]);
+        setActiveTool("select");
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        if (c?.getActiveObjects().length) {
+          e.preventDefault();
+          handleDelete();
+        }
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) void handleRedo();
+        else void handleUndo();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        void handleRedo();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        void handleDuplicate();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handleDelete, handleDuplicate, handleRedo, handleUndo]);
+
+  // Commit Pen / Bezier path
+  const commitPenPath = () => {
+    const c = fabricRef.current;
+    const fab = fabricModRef.current;
+    if (!c || !fab || penPoints.length < 2) {
+      setPenPoints([]);
+      return;
+    }
+    const d = buildSmoothBezierPath(penPoints, penClosed);
+    const pathObj = new fab.Path(d, {
+      originX: "left",
+      originY: "top",
+      fill: penClosed && penFillColor !== "transparent" ? penFillColor : "transparent",
+      stroke: penStrokeColor,
+      strokeWidth: Math.max(2, brushWidth),
+      strokeLineCap: "round",
+      strokeLineJoin: "round",
+    });
+    (pathObj as TaggedObject).data = { layerLabel: "Bezier Path" };
+    c.add(pathObj);
+    c.setActiveObject(pathObj);
+    c.renderAll();
+    setPenPoints([]);
+    setActiveTool("select");
+    pushHistory();
+    refreshLayersAndSelection();
+    onNotify("Committed smooth bezier path.", "success");
+  };
+
+  // Add Text / Curved Text / Image / Shapes
+  const addTextNode = (kind: "heading" | "body") => {
+    const c = fabricRef.current;
+    const fab = fabricModRef.current;
+    if (!c || !fab) return;
+    const isHeading = kind === "heading";
+    const tb = new fab.Textbox(isHeading ? "Headline Text" : "Double-click to edit paragraph copy", {
+      originX: "left",
+      originY: "top",
+      splitByGrapheme: true,
+      left: Math.round(activeFormat.width * 0.1),
+      top: Math.round(activeFormat.height * (isHeading ? 0.25 : 0.42)),
+      width: Math.round(activeFormat.width * 0.8),
+      fontSize: isHeading ? 58 : 28,
+      fontWeight: isHeading ? "800" : "400",
+      fontFamily: FONT_OPTIONS[0],
+      fill: bgColor === "#0f172a" ? "#ffffff" : "#0f172a",
+      lineHeight: 1.18,
+    });
+    c.add(tb);
+    c.setActiveObject(tb);
+    c.renderAll();
+    setActiveTool("select");
+    pushHistory();
+    refreshLayersAndSelection();
+  };
+
+  const addCurvedText = () => {
+    const c = fabricRef.current;
+    const fab = fabricModRef.current;
+    if (!c || !fab) return;
+    const color = bgColor === "#0f172a" ? "#ffffff" : "#0f172a";
+    const cfg: CurvedTextConfig = { ...curvedTextDraft, fill: color };
+    const grp = buildCurvedTextGroup(
+      fab,
+      cfg,
+      Math.round(activeFormat.width / 2 - cfg.radius),
+      Math.round(activeFormat.height / 2 - cfg.radius / 2)
+    );
+    normalizeObjectToCanvas(grp, activeFormat.width, activeFormat.height, { margin: 20 });
+    c.add(grp);
+    c.setActiveObject(grp);
+    c.renderAll();
+    setActiveTool("select");
+    pushHistory();
+    refreshLayersAndSelection();
+    onNotify("Added editable curved/arc text.", "success");
+  };
+
+  const updateSelectedCurvedText = (patch: Partial<CurvedTextConfig>) => {
+    const c = fabricRef.current;
+    const fab = fabricModRef.current;
+    const active = c?.getActiveObject() as TaggedObject | undefined;
+    if (!c || !fab || !active?.data?.isCurvedText) return;
+    const nextCfg: CurvedTextConfig = { ...curvedTextDraft, ...patch };
+    setCurvedTextDraft(nextCfg);
+    const left = active.left ?? activeFormat.width / 2 - nextCfg.radius;
+    const top = active.top ?? activeFormat.height / 2 - nextCfg.radius / 2;
+    const angle = active.angle ?? 0;
+    const idx = c.getObjects().indexOf(active);
+    const replacement = buildCurvedTextGroup(fab, nextCfg, left, top);
+    replacement.set({ angle });
+    c.remove(active);
+    c.insertAt(Math.max(0, idx), replacement);
+    c.setActiveObject(replacement);
+    c.renderAll();
+    pushHistory();
+    refreshLayersAndSelection();
+  };
+
+  const addShape = (
+    shape: "rect" | "rounded-rect" | "circle" | "ellipse" | "triangle" | "polygon" | "star" | "line" | "arrow"
+  ) => {
+    const c = fabricRef.current;
+    const fab = fabricModRef.current;
+    if (!c || !fab) return;
+    const cx = Math.round(activeFormat.width / 2);
+    const cy = Math.round(activeFormat.height / 2);
+    const fill = "#0284c7";
+    let obj: FabricObject;
+
+    if (shape === "rect") {
+      obj = new fab.Rect({ originX: "left", originY: "top", left: cx - 100, top: cy - 65, width: 200, height: 130, fill });
+    } else if (shape === "rounded-rect") {
+      obj = new fab.Rect({ originX: "left", originY: "top", left: cx - 105, top: cy - 65, width: 210, height: 130, rx: 24, ry: 24, fill });
+    } else if (shape === "circle") {
+      obj = new fab.Circle({ originX: "left", originY: "top", left: cx - 75, top: cy - 75, radius: 75, fill });
+    } else if (shape === "ellipse") {
+      obj = new fab.Ellipse({ originX: "left", originY: "top", left: cx - 105, top: cy - 60, rx: 105, ry: 60, fill });
+    } else if (shape === "triangle") {
+      obj = new fab.Triangle({ originX: "left", originY: "top", left: cx - 80, top: cy - 75, width: 160, height: 150, fill });
+    } else if (shape === "polygon") {
+      obj = new fab.Polygon(createPolygonPoints(80, 6), { originX: "left", originY: "top", left: cx - 80, top: cy - 80, fill });
+    } else if (shape === "star") {
+      obj = new fab.Polygon(createStarPoints(88, 38, 5), { originX: "left", originY: "top", left: cx - 88, top: cy - 88, fill: "#f59e0b" });
+    } else if (shape === "arrow") {
+      obj = new fab.Path(buildArrowPath(220, 26), {
+        originX: "left",
+        originY: "top",
+        left: cx - 110,
+        top: cy - 14,
+        fill: "transparent",
+        stroke: bgColor === "#0f172a" ? "#ffffff" : "#0f172a",
+        strokeWidth: 6,
+        strokeLineCap: "round",
+        strokeLineJoin: "round",
+      });
+    } else {
+      obj = new fab.Line([cx - 120, cy, cx + 120, cy], {
+        originX: "left",
+        originY: "top",
+        stroke: bgColor === "#0f172a" ? "#ffffff" : "#0f172a",
+        strokeWidth: 5,
+      });
+    }
+
+    (obj as TaggedObject).data = { layerLabel: shape.replace("-", " ") };
+    c.add(obj);
+    c.setActiveObject(obj);
+    c.renderAll();
+    setActiveTool("select");
+    pushHistory();
+    refreshLayersAndSelection();
+  };
+
+  const handleUploadImage = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const c = fabricRef.current;
+      const fab = fabricModRef.current;
+      if (!c || !fab) return;
+      try {
+        const img = await fab.FabricImage.fromURL(String(reader.result));
+        const maxW = activeFormat.width * 0.6;
+        const maxH = activeFormat.height * 0.6;
+        const scale = Math.min(maxW / (img.width || 1), maxH / (img.height || 1), 1);
+        img.set({
+          originX: "left",
+          originY: "top",
+          scaleX: scale,
+          scaleY: scale,
+          left: Math.round((activeFormat.width - (img.width || 0) * scale) / 2),
+          top: Math.round((activeFormat.height - (img.height || 0) * scale) / 2),
+        });
+        (img as TaggedObject).data = { layerLabel: `Image: ${file.name.slice(0, 14)}` };
+        c.add(img);
+        c.setActiveObject(img);
+        c.renderAll();
+        pushHistory();
+        refreshLayersAndSelection();
+      } catch {
+        onNotify("Could not place image on canvas.", "error");
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const toggleBorder = () => {
     const c = fabricRef.current;
     const fab = fabricModRef.current;
     if (!c || !fab) return;
-    const existing = c.getObjects().find((o) => (o as FabricObject & { customLabel?: string }).customLabel === "Frame Border");
+    const existing = c.getObjects().find((o) => (o as TaggedObject).data?.isBorder);
     if (existing) {
       c.remove(existing);
       setShowBorder(false);
     } else {
       const rect = new fab.Rect({
-        left: 24,
-        top: 24,
-        width: c.getWidth() - 48,
-        height: c.getHeight() - 48,
+        originX: "left",
+        originY: "top",
+        left: 20,
+        top: 20,
+        width: activeFormat.width - 40,
+        height: activeFormat.height - 40,
         fill: "transparent",
-        stroke: "#facc15",
-        strokeWidth: 10,
-        selectable: true,
+        stroke: bgColor === "#0f172a" ? "#38bdf8" : "#0f172a",
+        strokeWidth: 8,
+        selectable: false,
+        evented: false,
       });
-      (rect as FabricObject & { customLabel?: string }).customLabel = "Frame Border";
+      (rect as TaggedObject).data = { isBorder: true, layerLabel: "Canvas Border" };
       c.add(rect);
       setShowBorder(true);
     }
     c.renderAll();
+    pushHistory();
+    refreshLayersAndSelection();
   };
 
-  const addText = (text = "Double-click to edit", fontSize = 52) => {
-    const c = fabricRef.current;
-    const fab = fabricModRef.current;
-    if (!c || !fab) return;
-    const t = new fab.Textbox(text, {
-      left: c.getWidth() * 0.15,
-      top: c.getHeight() * 0.4,
-      width: c.getWidth() * 0.7,
-      fontSize,
-      fontWeight: "bold",
-      fill: bgColor === "#0f172a" || bgColor === "#18181b" ? "#ffffff" : "#0f172a",
-      textAlign: "center",
-      fontFamily: FONT_OPTIONS[0],
-    });
-    c.add(t);
-    c.setActiveObject(t);
-    c.renderAll();
-  };
-
-  const addShape = (kind: "rect" | "circle" | "triangle" | "star" | "line") => {
-    const c = fabricRef.current;
-    const fab = fabricModRef.current;
-    if (!c || !fab) return;
-    const cx = c.getWidth() / 2;
-    const cy = c.getHeight() / 2;
-    let obj: FabricObject;
-    if (kind === "rect") {
-      obj = new fab.Rect({ left: cx - 100, top: cy - 70, width: 200, height: 140, fill: "#2563eb", rx: 12, ry: 12 });
-    } else if (kind === "circle") {
-      obj = new fab.Circle({ left: cx - 80, top: cy - 80, radius: 80, fill: "#10b981" });
-    } else if (kind === "triangle") {
-      obj = new fab.Triangle({ left: cx - 85, top: cy - 75, width: 170, height: 150, fill: "#f59e0b" });
-    } else if (kind === "star") {
-      obj = new fab.Polygon(createStarPoints(90, 42, 5), { left: cx - 90, top: cy - 86, fill: "#facc15" });
-    } else {
-      obj = new fab.Line([cx - 160, cy, cx + 160, cy], { stroke: "#0f172a", strokeWidth: 8 });
-    }
-    c.add(obj);
-    c.setActiveObject(obj);
-    c.renderAll();
-  };
-
-  const handleUploadImage = (file: File | undefined) => {
-    if (!file) return;
-    const fab = fabricModRef.current;
-    const c = fabricRef.current;
-    if (!fab || !c) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        const dataUrl = reader.result as string;
-        const img = await fab.FabricImage.fromURL(dataUrl);
-        const maxW = c.getWidth() * 0.65;
-        const maxH = c.getHeight() * 0.65;
-        const scale = Math.min(maxW / (img.width || 1), maxH / (img.height || 1), 1);
-        img.scale(scale);
-        img.set({
-          left: (c.getWidth() - (img.width || 0) * scale) / 2,
-          top: (c.getHeight() - (img.height || 0) * scale) / 2,
-        });
-        c.add(img);
-        c.setActiveObject(img);
-        c.renderAll();
-      } catch {
-        setErrorBanner("Could not place that image on the canvas. Try JPG, PNG, or WEBP.");
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const updateActive = (patch: Record<string, unknown>) => {
+  // Recovery: Auto-Align / Snap to Grid & Bounds Clamp
+  const autoAlignAndSnapAll = () => {
     const c = fabricRef.current;
     if (!c) return;
-    const active = c.getActiveObject();
-    if (!active) return;
-    active.set(patch);
+    c.setViewportTransform([1, 0, 0, 1, 0, 0]);
+    const cw = c.getWidth();
+    const ch = c.getHeight();
+    for (const obj of c.getObjects()) {
+      if ((obj as TaggedObject).data?.isBorder) continue;
+      normalizeObjectToCanvas(obj, cw, ch, {
+        margin: 16,
+        snapStep: showGrid ? gridSize : 8,
+      });
+    }
+    c.renderAll();
+    pushHistory();
+    refreshLayersAndSelection();
+    onNotify("Auto-aligned all layers inside safe bounds & snapped to grid.", "success");
+  };
+
+  // Background helpers
+  const applyBgPreset = (preset: BgPreset) => {
+    const c = fabricRef.current;
+    const fab = fabricModRef.current;
+    if (!c || !fab) return;
+    if (preset.mode === "solid") {
+      c.backgroundColor = preset.c1;
+    } else {
+      c.backgroundColor = new fab.Gradient({
+        type: "linear",
+        coords: { x1: 0, y1: 0, x2: activeFormat.width, y2: activeFormat.height },
+        colorStops: [
+          { offset: 0, color: preset.c1 },
+          { offset: 1, color: preset.c2 },
+        ],
+      });
+    }
+    setBgColor(preset.c1);
+    c.renderAll();
+    pushHistory();
+  };
+
+  const handleCustomBg = (hex: string) => {
+    const c = fabricRef.current;
+    if (!c) return;
+    setBgColor(hex);
+    c.backgroundColor = hex;
+    c.renderAll();
+    pushHistory();
+  };
+
+  // Object mutations
+  const updateActive = (props: Record<string, unknown>) => {
+    const c = fabricRef.current;
+    const active = c?.getActiveObject();
+    if (!c || !active) return;
+    active.set(props);
+    active.setCoords();
     c.renderAll();
     refreshLayersAndSelection();
     pushHistory();
   };
 
-  const handleDuplicate = async () => {
+  const toggleShadow = async (enabled: boolean, color = selShadowColor, blur = selShadowBlur) => {
     const c = fabricRef.current;
-    if (!c) return;
-    const active = c.getActiveObject();
-    if (!active) return;
-    const cloned = await active.clone();
-    cloned.set({ left: active.left + 28, top: active.top + 28 });
-    c.add(cloned);
-    c.setActiveObject(cloned);
+    const fab = fabricModRef.current;
+    const active = c?.getActiveObject();
+    if (!c || !fab || !active) return;
+    active.set({
+      shadow: enabled
+        ? new fab.Shadow({ color, blur, offsetX: 3, offsetY: 3 })
+        : null,
+    });
+    setSelShadowEnabled(enabled);
+    setSelShadowColor(color);
+    setSelShadowBlur(blur);
     c.renderAll();
+    pushHistory();
   };
 
-  const handleDelete = () => {
+  const flipActive = (axis: "x" | "y") => {
     const c = fabricRef.current;
-    if (!c) return;
-    const active = c.getActiveObject();
-    if (!active) return;
-    c.remove(active);
-    c.discardActiveObject();
+    const active = c?.getActiveObject();
+    if (!c || !active) return;
+    if (axis === "x") active.set({ flipX: !active.flipX });
+    else active.set({ flipY: !active.flipY });
+    active.setCoords();
     c.renderAll();
+    pushHistory();
   };
 
-  const handleLayerOrder = (dir: "up" | "down") => {
+  const rotateBy = (delta: number) => {
     const c = fabricRef.current;
-    if (!c) return;
-    const active = c.getActiveObject();
-    if (!active) return;
-    if (dir === "up") c.bringObjectForward(active);
-    else c.sendObjectBackwards(active);
+    const active = c?.getActiveObject();
+    if (!c || !active) return;
+    const next = Math.round(((active.angle ?? 0) + delta) % 360);
+    active.set({ angle: next });
+    active.setCoords();
+    setSelAngle(next);
     c.renderAll();
-    refreshLayersAndSelection();
     pushHistory();
   };
 
   const toggleLock = () => {
-    const next = !selLocked;
-    updateActive({
+    const c = fabricRef.current;
+    const active = c?.getActiveObject();
+    if (!c || !active) return;
+    const next = !(active.lockMovementX && active.lockMovementY);
+    active.set({
       lockMovementX: next,
       lockMovementY: next,
-      lockRotation: next,
       lockScalingX: next,
       lockScalingY: next,
+      lockRotation: next,
     });
+    setSelLocked(next);
+    c.renderAll();
+    refreshLayersAndSelection();
+    pushHistory();
   };
 
-  const handleUndo = async () => {
+  const toggleLayerVisibility = (index: number) => {
     const c = fabricRef.current;
-    if (!c || historyRef.current.length <= 1) return;
-    const current = historyRef.current.pop()!;
-    redoRef.current.push(current);
-    const prev = historyRef.current[historyRef.current.length - 1];
-    restoringRef.current = true;
-    await c.loadFromJSON(JSON.parse(prev));
+    const obj = c?.getObjects()[index];
+    if (!c || !obj) return;
+    obj.set({ visible: obj.visible === false });
+    if (obj.visible === false && c.getActiveObject() === obj) c.discardActiveObject();
     c.renderAll();
-    restoringRef.current = false;
-    setCanUndo(historyRef.current.length > 1);
-    setCanRedo(true);
+    refreshLayersAndSelection();
+    pushHistory();
+  };
+
+  const handleGroup = () => {
+    const c = fabricRef.current;
+    const fab = fabricModRef.current;
+    if (!c || !fab) return;
+    const objs = c.getActiveObjects();
+    if (objs.length < 2) {
+      onNotify("Select 2+ objects (Shift+click or drag marquee) to group.", "info");
+      return;
+    }
+    c.discardActiveObject();
+    objs.forEach((o) => c.remove(o));
+    const grp = new fab.Group(objs);
+    (grp as TaggedObject).data = { layerLabel: `Group (${objs.length})` };
+    c.add(grp);
+    c.setActiveObject(grp);
+    c.renderAll();
+    pushHistory();
+    refreshLayersAndSelection();
+    onNotify("Grouped selected objects.", "success");
+  };
+
+  const handleUngroup = () => {
+    const c = fabricRef.current;
+    const active = c?.getActiveObject() as FabricGroup | undefined;
+    if (!c || !active || active.type !== "group") return;
+    const children = active.removeAll();
+    c.remove(active);
+    children.forEach((ch) => {
+      ch.setCoords();
+      c.add(ch);
+    });
+    c.discardActiveObject();
+    c.renderAll();
+    pushHistory();
+    refreshLayersAndSelection();
+    onNotify("Ungrouped items onto canvas.", "success");
+  };
+
+  const handleZOrder = (op: "front" | "forward" | "backward" | "back") => {
+    const c = fabricRef.current;
+    const active = c?.getActiveObject();
+    if (!c || !active) return;
+    if (op === "front") c.bringObjectToFront(active);
+    else if (op === "forward") c.bringObjectForward(active);
+    else if (op === "backward") c.sendObjectBackwards(active);
+    else c.sendObjectToBack(active);
+    c.renderAll();
+    pushHistory();
     refreshLayersAndSelection();
   };
 
-  const handleRedo = async () => {
+  const alignObjects = (mode: "left" | "center" | "right" | "top" | "middle" | "bottom") => {
     const c = fabricRef.current;
-    if (!c || redoRef.current.length === 0) return;
-    const next = redoRef.current.pop()!;
-    historyRef.current.push(next);
-    restoringRef.current = true;
-    await c.loadFromJSON(JSON.parse(next));
+    const active = c?.getActiveObject();
+    if (!c || !active) return;
+    const cw = c.getWidth();
+    const ch = c.getHeight();
+    const rect = active.getBoundingRect();
+    let dx = 0;
+    let dy = 0;
+    if (mode === "left") dx = 24 - rect.left;
+    else if (mode === "center") dx = cw / 2 - (rect.left + rect.width / 2);
+    else if (mode === "right") dx = cw - 24 - (rect.left + rect.width);
+    else if (mode === "top") dy = 24 - rect.top;
+    else if (mode === "middle") dy = ch / 2 - (rect.top + rect.height / 2);
+    else if (mode === "bottom") dy = ch - 24 - (rect.top + rect.height);
+    active.set({ left: (active.left ?? 0) + dx, top: (active.top ?? 0) + dy });
+    active.setCoords();
     c.renderAll();
-    restoringRef.current = false;
-    setCanUndo(historyRef.current.length > 1);
-    setCanRedo(redoRef.current.length > 0);
+    pushHistory();
     refreshLayersAndSelection();
   };
 
-  const exportImage = (fmt: "png" | "jpeg") => {
+  const distributeObjects = (axis: "h" | "v") => {
+    const c = fabricRef.current;
+    if (!c) return;
+    const objs = c.getActiveObjects();
+    if (objs.length < 3) {
+      onNotify("Select 3+ objects to distribute evenly.", "info");
+      return;
+    }
+    const sorted = [...objs].sort((a, b) =>
+      axis === "h"
+        ? a.getBoundingRect().left - b.getBoundingRect().left
+        : a.getBoundingRect().top - b.getBoundingRect().top
+    );
+    const first = sorted[0].getBoundingRect();
+    const last = sorted[sorted.length - 1].getBoundingRect();
+    if (axis === "h") {
+      const totalSpan = last.left + last.width - first.left;
+      const sumW = sorted.reduce((acc, o) => acc + o.getBoundingRect().width, 0);
+      const gap = (totalSpan - sumW) / (sorted.length - 1);
+      let cursor = first.left + first.width + gap;
+      for (let i = 1; i < sorted.length - 1; i++) {
+        const r = sorted[i].getBoundingRect();
+        sorted[i].set({ left: (sorted[i].left ?? 0) + (cursor - r.left) });
+        sorted[i].setCoords();
+        cursor += r.width + gap;
+      }
+    } else {
+      const totalSpan = last.top + last.height - first.top;
+      const sumH = sorted.reduce((acc, o) => acc + o.getBoundingRect().height, 0);
+      const gap = (totalSpan - sumH) / (sorted.length - 1);
+      let cursor = first.top + first.height + gap;
+      for (let i = 1; i < sorted.length - 1; i++) {
+        const r = sorted[i].getBoundingRect();
+        sorted[i].set({ top: (sorted[i].top ?? 0) + (cursor - r.top) });
+        sorted[i].setCoords();
+        cursor += r.height + gap;
+      }
+    }
+    c.renderAll();
+    pushHistory();
+    refreshLayersAndSelection();
+    onNotify(`Distributed ${objs.length} items ${axis === "h" ? "horizontally" : "vertically"}.`, "success");
+  };
+
+  // Exports & JSON Import
+  const exportRaster = (format: "png" | "jpeg" | "webp") => {
     const c = fabricRef.current;
     if (!c) return;
     c.discardActiveObject();
     c.renderAll();
-    const dataUrl = c.toDataURL({ format: fmt, quality: 0.94, multiplier: 1 });
+    const dataUrl = c.toDataURL({
+      format,
+      quality: format === "png" ? 1 : 0.94,
+      multiplier: 2,
+    });
     const a = document.createElement("a");
     a.href = dataUrl;
-    a.download = `nagafile-${activeFormat.id}.${fmt === "jpeg" ? "jpg" : "png"}`;
+    a.download = `nagafile-${activeFormat.id}.${format === "jpeg" ? "jpg" : format}`;
     a.click();
-    onNotify(`Downloaded ${activeFormat.label} as ${fmt.toUpperCase()}.`, "success");
+    onNotify(`Exported ${format.toUpperCase()} (${activeFormat.width * 2}×${activeFormat.height * 2}px).`, "success");
+  };
+
+  const exportSvg = () => {
+    const c = fabricRef.current;
+    if (!c) return;
+    c.discardActiveObject();
+    c.renderAll();
+    const svg = c.toSVG();
+    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nagafile-${activeFormat.id}.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify("Exported vector SVG.", "success");
+  };
+
+  const exportProjectJson = () => {
+    const c = fabricRef.current;
+    if (!c) return;
+    const payload = {
+      version: 2,
+      formatId: activeFormat.id,
+      width: activeFormat.width,
+      height: activeFormat.height,
+      bgColor,
+      canvas: c.toObject(["data", "selectable", "evented"]),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nagafile-${activeFormat.id}.canvas.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify("Saved JSON project state.", "success");
+  };
+
+  const importProjectJson = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const c = fabricRef.current;
+      if (!c) return;
+      try {
+        const parsed = JSON.parse(String(reader.result)) as {
+          formatId?: DesignCategoryId;
+          width?: number;
+          height?: number;
+          bgColor?: string;
+          canvas?: Record<string, unknown>;
+        };
+        const targetJson = parsed.canvas ?? parsed;
+        if (parsed.formatId && FORMAT_PRESETS.some((f) => f.id === parsed.formatId)) {
+          setFormatId(parsed.formatId);
+        }
+        restoringRef.current = true;
+        if (parsed.width && parsed.height) {
+          c.setDimensions({ width: parsed.width, height: parsed.height });
+        }
+        await c.loadFromJSON(targetJson);
+        c.setViewportTransform([1, 0, 0, 1, 0, 0]);
+        for (const obj of c.getObjects()) {
+          obj.setCoords();
+        }
+        if (parsed.bgColor) setBgColor(parsed.bgColor);
+        c.renderAll();
+        restoringRef.current = false;
+        pushHistory();
+        refreshLayersAndSelection();
+        onNotify("Imported JSON canvas project.", "success");
+      } catch {
+        restoringRef.current = false;
+        onNotify("Invalid JSON project file.", "error");
+      }
+    };
+    reader.readAsText(file);
   };
 
   const exportPdf = () => {
@@ -757,12 +1183,16 @@ export function DesignCanvasStudio({
     if (!c) return;
     c.discardActiveObject();
     c.renderAll();
-    const dataUrl = c.toDataURL({ format: "png", multiplier: 1 });
-    const orient = activeFormat.width >= activeFormat.height ? "l" : "p";
-    const doc = new jsPDF({ orientation: orient, unit: "px", format: [activeFormat.width, activeFormat.height] });
-    doc.addImage(dataUrl, "PNG", 0, 0, activeFormat.width, activeFormat.height);
+    const img = c.toDataURL({ format: "png", multiplier: 2 });
+    const landscape = activeFormat.width > activeFormat.height;
+    const doc = new jsPDF({
+      orientation: landscape ? "landscape" : "portrait",
+      unit: "pt",
+      format: [activeFormat.width, activeFormat.height],
+    });
+    doc.addImage(img, "PNG", 0, 0, activeFormat.width, activeFormat.height);
     doc.save(`nagafile-${activeFormat.id}.pdf`);
-    onNotify(`Exported ${activeFormat.label} PDF.`, "success");
+    onNotify("Exported print-ready PDF.", "success");
   };
 
   const exportPrintSheet = () => {
@@ -770,105 +1200,176 @@ export function DesignCanvasStudio({
     if (!c) return;
     c.discardActiveObject();
     c.renderAll();
-    const dataUrl = c.toDataURL({ format: "png", multiplier: 1 });
+    const img = c.toDataURL({ format: "png", multiplier: 2 });
     const cols = activeFormat.printSheetCols ?? 2;
     const rows = activeFormat.printSheetRows ?? 2;
-    const doc = new jsPDF({ orientation: "p", unit: "mm", format: "a4" });
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const pageW = 210;
     const pageH = 297;
-    const margin = 10;
-    const gap = 5;
-    const cellW = (pageW - margin * 2 - gap * (cols - 1)) / cols;
-    const cellH = (pageH - margin * 2 - gap * (rows - 1)) / rows;
+    const margin = 12;
+    const gap = 6;
+    const slotW = (pageW - margin * 2 - gap * (cols - 1)) / cols;
+    const slotH = (pageH - margin * 2 - gap * (rows - 1)) / rows;
     const ratio = activeFormat.width / activeFormat.height;
-
-    let drawW = cellW;
-    let drawH = cellW / ratio;
-    if (drawH > cellH) {
-      drawH = cellH;
-      drawW = cellH * ratio;
-    }
-
+    const drawW = Math.min(slotW, slotH * ratio);
+    const drawH = drawW / ratio;
     for (let r = 0; r < rows; r++) {
       for (let col = 0; col < cols; col++) {
-        const x = margin + col * (cellW + gap) + (cellW - drawW) / 2;
-        const y = margin + r * (cellH + gap) + (cellH - drawH) / 2;
-        doc.addImage(dataUrl, "PNG", x, y, drawW, drawH);
-        doc.setDrawColor(180);
-        doc.setLineDashPattern([1, 1], 0);
-        doc.rect(x, y, drawW, drawH);
+        const x = margin + col * (slotW + gap) + (slotW - drawW) / 2;
+        const y = margin + r * (slotH + gap) + (slotH - drawH) / 2;
+        doc.addImage(img, "PNG", x, y, drawW, drawH);
       }
     }
-    doc.save(`nagafile-${activeFormat.id}-a4-print-sheet.pdf`);
-    onNotify(`Generated A4 Print Sheet (${cols * rows} copies).`, "success");
+    doc.save(`nagafile-${activeFormat.id}-print-sheet.pdf`);
+    onNotify("Exported A4 tiled print sheet PDF.", "success");
   };
 
-  return (
-    <div className="space-y-5">
-      {/* 3-Step Flow */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-4 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--ink-secondary)]">
-          <span><strong className="text-[var(--ink)]">1.</strong> Pick Format / Template</span>
-          <span className="text-[var(--ink-muted)]">·</span>
-          <span><strong className="text-[var(--ink)]">2.</strong> Edit Layers</span>
-          <span className="text-[var(--ink-muted)]">·</span>
-          <span><strong className="text-[var(--ink)]">3.</strong> Export / Print</span>
-        </div>
-        <span className="font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
-          {activeFormat.width} × {activeFormat.height} px
-        </span>
-      </div>
+  const resetZoomAndPan = () => {
+    setZoomPercent(100);
+    const c = fabricRef.current;
+    if (c) {
+      c.setViewportTransform([1, 0, 0, 1, 0, 0]);
+      c.renderAll();
+    }
+  };
 
+  const displayW = Math.round(activeFormat.width * effectiveScale);
+  const displayH = Math.round(activeFormat.height * effectiveScale);
+  const rulerStepPx = activeFormat.width > 1000 ? 200 : 100;
+  const xTicks = Array.from(
+    { length: Math.floor(activeFormat.width / rulerStepPx) + 1 },
+    (_, i) => i * rulerStepPx
+  );
+  const yTicks = Array.from(
+    { length: Math.floor(activeFormat.height / rulerStepPx) + 1 },
+    (_, i) => i * rulerStepPx
+  );
+
+  return (
+    <div className="space-y-4">
       {errorBanner && (
-        <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
+        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
           {errorBanner}
         </div>
       )}
 
-      {/* Format Picker */}
-      <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
-            <LayoutTemplate className="h-3.5 w-3.5" /> Templates & Blank Canvases
-          </h3>
+      {/* Top Format + Recovery Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <LayoutTemplate className="h-4 w-4 text-[var(--ink-secondary)] shrink-0" />
+          <select
+            aria-label="Template Format"
+            value={formatId}
+            onChange={(e) => setFormatId(e.target.value as DesignCategoryId)}
+            className="min-h-8 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-2.5 text-xs font-medium text-[var(--ink)]"
+          >
+            {FORMAT_PRESETS.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label} ({f.width}×{f.height})
+              </option>
+            ))}
+          </select>
+          <span className="hidden md:inline text-[11px] text-[var(--ink-muted)]">
+            {activeFormat.note}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => handleSelectFormat(formatId, true)}
-            className="min-h-8 rounded-lg border border-[var(--border-hairline)] px-2.5 text-[11px] font-medium hover:border-[var(--border-strong)]"
+            onClick={autoAlignAndSnapAll}
+            title="Snap all layers inside safe bounds"
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-subtle)] whitespace-nowrap"
           >
-            Start Blank ({activeFormat.label})
+            <Sparkles className="h-3.5 w-3.5" /> Auto-Align
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              applyTemplate(activeFormat);
+              onNotify("Reset template to clean deterministic layout.", "info");
+            }}
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-subtle)] whitespace-nowrap"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Reset Layout
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleUndo()}
+            disabled={!canUndo}
+            aria-label="Undo"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] disabled:opacity-40"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleRedo()}
+            disabled={!canRedo}
+            aria-label="Redo"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] disabled:opacity-40"
+          >
+            <Redo2 className="h-3.5 w-3.5" />
           </button>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {FORMAT_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => handleSelectFormat(preset.id, false)}
-              className={`min-h-8 rounded-lg border px-2.5 text-[11px] font-medium whitespace-nowrap ${
-                formatId === preset.id
-                  ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
-                  : "border-[var(--border-hairline)] bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
-              }`}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-        <p className="text-[11px] text-[var(--ink-muted)]">{activeFormat.note} · Double-click text on canvas to edit directly.</p>
       </div>
 
-      {/* Main Editor Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        {/* Canvas Stage */}
-        <div className="xl:col-span-8 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 space-y-3">
-          {/* Quick Add Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button type="button" onClick={() => addText()} className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[var(--ink)] px-2.5 text-xs font-semibold text-[var(--canvas)]">
-                <Type className="h-3.5 w-3.5" /> Text
-              </button>
-              <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 text-xs font-medium hover:bg-[var(--surface-subtle)]">
+      {/* Main Workspace Grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+        {/* Left/Center Toolbars + Canvas Viewport */}
+        <div className="xl:col-span-8 space-y-2.5">
+          {/* Primary Vector, Shape, Drawing & Text Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] px-2.5 py-2">
+            {/* Mode Tools */}
+            <div className="flex flex-wrap items-center gap-1">
+              {(
+                [
+                  { id: "select", label: "Select & Multi-select", icon: MousePointer2 },
+                  { id: "pan", label: "Pan Canvas", icon: Hand },
+                  { id: "pen", label: "Pen / Bezier Path", icon: PenTool },
+                  { id: "brush", label: "Freehand Brush", icon: Pencil },
+                  { id: "eraser", label: "Object Eraser", icon: Eraser },
+                ] as Array<{ id: ActiveTool; label: string; icon: typeof MousePointer2 }>
+              ).map((t) => {
+                const Icon = t.icon;
+                const isAct = activeTool === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    title={t.label}
+                    aria-label={t.label}
+                    onClick={() => setActiveTool(t.id)}
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
+                      isAct
+                        ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                        : "border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </button>
+                );
+              })}
+
+              <span className="mx-1 h-5 w-px bg-[var(--border-hairline)]" />
+
+              {/* Shapes */}
+              <button type="button" title="Rectangle" aria-label="Add rectangle" onClick={() => addShape("rect")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><Square className="h-3.5 w-3.5" /></button>
+              <button type="button" title="Rounded Rectangle" aria-label="Add rounded rectangle" onClick={() => addShape("rounded-rect")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[10px] font-bold">Rx</button>
+              <button type="button" title="Circle" aria-label="Add circle" onClick={() => addShape("circle")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><CircleIcon className="h-3.5 w-3.5" /></button>
+              <button type="button" title="Ellipse" aria-label="Add ellipse" onClick={() => addShape("ellipse")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[10px] font-bold">El</button>
+              <button type="button" title="Line" aria-label="Add line" onClick={() => addShape("line")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><Minus className="h-3.5 w-3.5" /></button>
+              <button type="button" title="Arrow" aria-label="Add arrow" onClick={() => addShape("arrow")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><ArrowRight className="h-3.5 w-3.5" /></button>
+              <button type="button" title="Hexagon Polygon" aria-label="Add polygon" onClick={() => addShape("polygon")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><Hexagon className="h-3.5 w-3.5" /></button>
+              <button type="button" title="Star" aria-label="Add star" onClick={() => addShape("star")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><Star className="h-3.5 w-3.5" /></button>
+
+              <span className="mx-1 h-5 w-px bg-[var(--border-hairline)]" />
+
+              {/* Text & Media */}
+              <button type="button" onClick={() => addTextNode("heading")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 text-[11px] font-semibold hover:bg-[var(--surface-subtle)]"><Type className="h-3.5 w-3.5" /> Heading</button>
+              <button type="button" onClick={() => addTextNode("body")} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px] hover:bg-[var(--surface-subtle)]">Body</button>
+              <button type="button" onClick={addCurvedText} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px] hover:bg-[var(--surface-subtle)]">Arc Text</button>
+              <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px] font-medium hover:bg-[var(--surface-subtle)]">
                 <ImagePlus className="h-3.5 w-3.5" /> Image
                 <input
                   type="file"
@@ -880,74 +1381,203 @@ export function DesignCanvasStudio({
                   }}
                 />
               </label>
-              <button type="button" aria-label="Add rectangle" onClick={() => addShape("rect")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]">
-                <Square className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" aria-label="Add circle" onClick={() => addShape("circle")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]">
-                <CircleIcon className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" aria-label="Add triangle" onClick={() => addShape("triangle")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]">
-                <TriangleIcon className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" aria-label="Add star" onClick={() => addShape("star")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]">
-                <Star className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" aria-label="Add line" onClick={() => addShape("line")} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:border-[var(--border-strong)]">
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" onClick={toggleBorder} className={`min-h-8 rounded-lg border px-2.5 text-[11px] font-medium ${showBorder ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)]"}`}>
-                Border
-              </button>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button type="button" onClick={() => setSnapEnabled((s) => !s)} className={`min-h-8 rounded-lg border px-2 text-[11px] font-medium ${snapEnabled ? "border-[var(--border-strong)] text-[var(--ink)]" : "border-[var(--border-hairline)] text-[var(--ink-muted)]"}`}>
-                Snap {snapEnabled ? "On" : "Off"}
-              </button>
-              <button type="button" onClick={() => void handleUndo()} disabled={!canUndo} aria-label="Undo" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] disabled:opacity-40">
-                <Undo2 className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" onClick={() => void handleRedo()} disabled={!canRedo} aria-label="Redo" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-hairline)] disabled:opacity-40">
-                <Redo2 className="h-3.5 w-3.5" />
-              </button>
+              <button type="button" onClick={toggleBorder} className={`min-h-8 rounded-lg border px-2 text-[11px] font-medium ${showBorder ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)]"}`}>Border</button>
             </div>
           </div>
 
-          {/* Scaled Interactive Fabric Viewport */}
+          {/* Contextual Bar: Pen / Brush / Zoom / Guides */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2">
+              {activeTool === "brush" && (
+                <>
+                  <span className="font-medium text-[var(--ink-secondary)]">Brush:</span>
+                  <input type="color" value={brushColor} onChange={(e) => setBrushColor(e.target.value)} className="h-6 w-7 rounded border border-[var(--border-hairline)]" />
+                  <input type="range" min={1} max={32} value={brushWidth} onChange={(e) => setBrushWidth(Number(e.target.value))} className="w-20 accent-[var(--ink)]" />
+                  <span className="font-mono tabular-nums">{brushWidth}px</span>
+                </>
+              )}
+              {activeTool === "pen" && (
+                <>
+                  <span className="font-medium text-[var(--ink-secondary)]">
+                    Pen ({penPoints.length} pts): click canvas
+                  </span>
+                  <input type="color" value={penStrokeColor} onChange={(e) => setPenStrokeColor(e.target.value)} title="Stroke" className="h-6 w-7 rounded border border-[var(--border-hairline)]" />
+                  <select
+                    value={penFillColor}
+                    onChange={(e) => setPenFillColor(e.target.value)}
+                    className="h-6 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1 text-[10px]"
+                  >
+                    <option value="transparent">No Fill</option>
+                    <option value="#0284c7">Sky Fill</option>
+                    <option value="#0f172a">Ink Fill</option>
+                    <option value="#f59e0b">Amber Fill</option>
+                  </select>
+                  <label className="inline-flex items-center gap-1 cursor-pointer">
+                    <input type="checkbox" checked={penClosed} onChange={(e) => setPenClosed(e.target.checked)} /> Close
+                  </label>
+                  <button type="button" onClick={commitPenPath} className="rounded bg-[var(--ink)] px-2 py-0.5 text-[10px] font-semibold text-[var(--canvas)]">Finish</button>
+                  <button type="button" onClick={() => setPenPoints([])} className="rounded border border-[var(--border-hairline)] px-2 py-0.5 text-[10px]">Cancel</button>
+                </>
+              )}
+              {activeTool === "eraser" && (
+                <span className="text-[var(--ink-secondary)]">Click any object or brush stroke on canvas to erase it.</span>
+              )}
+              {activeTool === "pan" && (
+                <span className="text-[var(--ink-secondary)]">Drag canvas to pan viewport. Click Fit to re-center.</span>
+              )}
+              {activeTool === "select" && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onClick={() => setShowGrid((g) => !g)} className={`inline-flex h-7 items-center gap-1 rounded border px-2 ${showGrid ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)] bg-[var(--surface)]"}`}><Grid3x3 className="h-3 w-3" /> Grid</button>
+                  {showGrid && (
+                    <select value={gridSize} onChange={(e) => setGridSize(Number(e.target.value))} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1 font-mono text-[10px]">
+                      <option value={20}>20px</option>
+                      <option value={40}>40px</option>
+                      <option value={80}>80px</option>
+                    </select>
+                  )}
+                  <button type="button" onClick={() => setSnapEnabled((s) => !s)} className={`h-7 rounded border px-2 ${snapEnabled ? "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)]" : "border-[var(--border-hairline)] text-[var(--ink-muted)]"}`}>Snap {snapEnabled ? "On" : "Off"}</button>
+                  <button type="button" onClick={() => setShowRulers((r) => !r)} className={`inline-flex h-7 items-center gap-1 rounded border px-2 ${showRulers ? "border-[var(--border-strong)] bg-[var(--surface)]" : "border-[var(--border-hairline)] text-[var(--ink-muted)]"}`}><Ruler className="h-3 w-3" /> Rulers</button>
+                </div>
+              )}
+            </div>
+
+            {/* Zoom Controls */}
+            <div className="flex items-center gap-1">
+              <button type="button" aria-label="Zoom out" onClick={() => setZoomPercent((z) => Math.max(25, z - 25))} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--surface)]"><ZoomOut className="h-3 w-3" /></button>
+              <select
+                aria-label="Zoom percentage"
+                value={zoomPercent}
+                onChange={(e) => setZoomPercent(Number(e.target.value))}
+                className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-1 font-mono text-[10px] tabular-nums"
+              >
+                {[25, 50, 75, 100, 125, 150, 200, 250].map((pct) => (
+                  <option key={pct} value={pct}>{pct}%</option>
+                ))}
+              </select>
+              <button type="button" aria-label="Zoom in" onClick={() => setZoomPercent((z) => Math.min(250, z + 25))} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)] bg-[var(--surface)]"><ZoomIn className="h-3 w-3" /></button>
+              <button type="button" onClick={resetZoomAndPan} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-[10px] font-medium">Fit</button>
+            </div>
+          </div>
+
+          {/* Scaled Interactive Fabric Viewport + Rulers + Grid + Bezier Preview */}
           <div
             ref={viewportHostRef}
-            className="flex items-center justify-center overflow-auto rounded-xl bg-[var(--surface-subtle)] p-4 min-h-[280px] sm:min-h-[340px]"
+            className="overflow-auto rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-4 min-h-[340px]"
           >
-            <div
-              className="relative shadow-lg shrink-0"
-              style={{
-                width: Math.round(activeFormat.width * viewScale),
-                height: Math.round(activeFormat.height * viewScale),
-              }}
-            >
-              <div
-                style={{
-                  transform: `scale(${viewScale})`,
-                  transformOrigin: "top left",
-                  width: activeFormat.width,
-                  height: activeFormat.height,
-                }}
-              >
-                <canvas ref={canvasHostRef} />
+            <div className="inline-flex flex-col mx-auto">
+              {/* Top X Ruler */}
+              {showRulers && (
+                <div className="flex items-end mb-1" style={{ marginLeft: 24 }}>
+                  <div className="relative h-4 border-b border-[var(--border-strong)]" style={{ width: displayW }}>
+                    {xTicks.map((tx) => (
+                      <div
+                        key={tx}
+                        className="absolute bottom-0 border-l border-[var(--border-strong)] text-[9px] font-mono text-[var(--ink-muted)] pl-0.5 leading-none"
+                        style={{ left: Math.round(tx * effectiveScale) }}
+                      >
+                        {tx}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-start">
+                {/* Left Y Ruler */}
+                {showRulers && (
+                  <div className="relative w-6 shrink-0 border-r border-[var(--border-strong)] mr-1" style={{ height: displayH }}>
+                    {yTicks.map((ty) => (
+                      <div
+                        key={ty}
+                        className="absolute right-0.5 border-t border-[var(--border-strong)] text-[8px] font-mono text-[var(--ink-muted)] leading-none pt-0.5"
+                        style={{ top: Math.round(ty * effectiveScale) }}
+                      >
+                        {ty}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Canvas Frame */}
+                <div
+                  className="relative shadow-lg shrink-0 bg-white overflow-hidden"
+                  style={{ width: displayW, height: displayH }}
+                >
+                  <div
+                    style={{
+                      transform: `scale(${effectiveScale})`,
+                      transformOrigin: "top left",
+                      width: activeFormat.width,
+                      height: activeFormat.height,
+                    }}
+                  >
+                    <canvas ref={canvasHostRef} />
+                  </div>
+
+                  {/* Grid Overlay */}
+                  {showGrid && (
+                    <svg
+                      className="pointer-events-none absolute inset-0 w-full h-full opacity-35"
+                      viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`}
+                      preserveAspectRatio="none"
+                    >
+                      <defs>
+                        <pattern
+                          id="nf-canvas-grid"
+                          width={gridSize}
+                          height={gridSize}
+                          patternUnits="userSpaceOnUse"
+                        >
+                          <path
+                            d={`M ${gridSize} 0 L 0 0 0 ${gridSize}`}
+                            fill="none"
+                            stroke="#0284c7"
+                            strokeWidth="1"
+                          />
+                        </pattern>
+                      </defs>
+                      <rect width="100%" height="100%" fill="url(#nf-canvas-grid)" />
+                    </svg>
+                  )}
+
+                  {/* Active Pen / Bezier Live Preview */}
+                  {activeTool === "pen" && penPoints.length > 0 && (
+                    <svg
+                      className="pointer-events-none absolute inset-0 w-full h-full"
+                      viewBox={`0 0 ${activeFormat.width} ${activeFormat.height}`}
+                      preserveAspectRatio="none"
+                    >
+                      <path
+                        d={buildSmoothBezierPath(penPoints, penClosed)}
+                        fill={penClosed && penFillColor !== "transparent" ? penFillColor : "none"}
+                        fillOpacity={0.25}
+                        stroke={penStrokeColor}
+                        strokeWidth={Math.max(2, brushWidth)}
+                        strokeDasharray="6 4"
+                      />
+                      {penPoints.map((p, idx) => (
+                        <circle key={idx} cx={p.x} cy={p.y} r={5} fill="#0284c7" stroke="#ffffff" strokeWidth={1.5} />
+                      ))}
+                    </svg>
+                  )}
+
+                  {/* Snap Center Guides */}
+                  {snapGuideX !== null && (
+                    <div className="pointer-events-none absolute top-0 bottom-0 w-px bg-sky-500" style={{ left: `${snapGuideX}%` }} />
+                  )}
+                  {snapGuideY !== null && (
+                    <div className="pointer-events-none absolute left-0 right-0 h-px bg-sky-500" style={{ top: `${snapGuideY}%` }} />
+                  )}
+                </div>
               </div>
-              {snapGuideX !== null && (
-                <div className="pointer-events-none absolute top-0 bottom-0 w-px bg-sky-500" style={{ left: `${snapGuideX}%` }} />
-              )}
-              {snapGuideY !== null && (
-                <div className="pointer-events-none absolute left-0 right-0 h-px bg-sky-500" style={{ top: `${snapGuideY}%` }} />
-              )}
             </div>
           </div>
         </div>
 
-        {/* Right Controls: Style, Layers, Export */}
-        <div className="xl:col-span-4 space-y-4">
+        {/* Right Panel: Background, Properties, Curved Text, Align/Group, Layers, Export */}
+        <div className="xl:col-span-4 space-y-3 text-xs">
           {/* Background */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 space-y-2.5 text-xs">
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-2">
             <h3 className="font-semibold text-[var(--ink)]">Background & Gradients</h3>
             <div className="grid grid-cols-4 gap-1.5">
               {BG_PRESETS.map((bg) => (
@@ -956,138 +1586,252 @@ export function DesignCanvasStudio({
                   type="button"
                   title={bg.label}
                   onClick={() => applyBgPreset(bg)}
-                  className="h-8 rounded-md border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
+                  className="h-7 rounded-md border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
                   style={{
                     background: bg.mode === "gradient" ? `linear-gradient(135deg, ${bg.c1}, ${bg.c2})` : bg.c1,
                   }}
                 />
               ))}
-              <label className="flex h-8 cursor-pointer items-center justify-center rounded-md border border-[var(--border-hairline)] text-[10px] font-medium">
+              <label className="flex h-7 cursor-pointer items-center justify-center rounded-md border border-[var(--border-hairline)] text-[10px] font-medium">
                 Pick
                 <input type="color" value={bgColor} onChange={(e) => handleCustomBg(e.target.value)} className="sr-only" />
               </label>
             </div>
           </div>
 
-          {/* Selected Layer Controls */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 space-y-3 text-xs">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-[var(--ink)]">Layer Properties</h3>
-              {selectedIndex !== null && (
+          {/* Selection Transform / Align / Distribute / Group */}
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-semibold text-[var(--ink)]">Transform & Properties</h3>
+              {selectedCount > 0 && (
                 <div className="flex items-center gap-1">
-                  <button type="button" aria-label="Move layer up" onClick={() => handleLayerOrder("up")} className="p-1 rounded border border-[var(--border-hairline)]"><ArrowUp className="h-3.5 w-3.5" /></button>
-                  <button type="button" aria-label="Move layer down" onClick={() => handleLayerOrder("down")} className="p-1 rounded border border-[var(--border-hairline)]"><ArrowDown className="h-3.5 w-3.5" /></button>
-                  <button type="button" aria-label="Duplicate layer" onClick={() => void handleDuplicate()} className="p-1 rounded border border-[var(--border-hairline)]"><Copy className="h-3.5 w-3.5" /></button>
-                  <button type="button" aria-label="Lock or unlock layer" onClick={toggleLock} className="p-1 rounded border border-[var(--border-hairline)]">{selLocked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}</button>
-                  <button type="button" aria-label="Delete layer" onClick={handleDelete} className="p-1 rounded border border-red-500/40 text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                  <button type="button" title="Duplicate" aria-label="Duplicate" onClick={() => void handleDuplicate()} className="p-1 rounded border border-[var(--border-hairline)]"><Copy className="h-3.5 w-3.5" /></button>
+                  <button type="button" title="Lock/Unlock" aria-label="Lock or unlock" onClick={toggleLock} className="p-1 rounded border border-[var(--border-hairline)]">{selLocked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}</button>
+                  <button type="button" title="Delete" aria-label="Delete" onClick={handleDelete} className="p-1 rounded border border-red-500/40 text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
               )}
             </div>
 
-            {selectedIndex === null ? (
-              <p className="text-[var(--ink-muted)]">Click any text, image, or shape on the canvas to edit colors, font, size, opacity, or layer order.</p>
+            {selectedCount === 0 ? (
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                Select any object (or drag a marquee box to multi-select) to transform, group, align, blend, or edit typography.
+              </p>
             ) : (
               <div className="space-y-2.5">
-                <div className="grid grid-cols-2 gap-2">
+                {/* Align & Distribute */}
+                <div className="space-y-1">
+                  <span className="text-[10px] text-[var(--ink-muted)]">Align & Distribute</span>
+                  <div className="grid grid-cols-6 gap-1">
+                    <button type="button" title="Align Left" onClick={() => alignObjects("left")} className="flex h-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><AlignStartVertical className="h-3.5 w-3.5" /></button>
+                    <button type="button" title="Align Center X" onClick={() => alignObjects("center")} className="flex h-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><AlignCenterHorizontal className="h-3.5 w-3.5" /></button>
+                    <button type="button" title="Align Right" onClick={() => alignObjects("right")} className="flex h-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><AlignEndVertical className="h-3.5 w-3.5" /></button>
+                    <button type="button" title="Align Top" onClick={() => alignObjects("top")} className="flex h-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><AlignStartHorizontal className="h-3.5 w-3.5" /></button>
+                    <button type="button" title="Align Middle Y" onClick={() => alignObjects("middle")} className="flex h-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><AlignCenterVertical className="h-3.5 w-3.5" /></button>
+                    <button type="button" title="Align Bottom" onClick={() => alignObjects("bottom")} className="flex h-7 items-center justify-center rounded border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"><AlignEndHorizontal className="h-3.5 w-3.5" /></button>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1 pt-1">
+                    <button type="button" onClick={handleGroup} disabled={selectedCount < 2} className="inline-flex h-7 items-center justify-center gap-1 rounded border border-[var(--border-hairline)] text-[10px] disabled:opacity-40"><GroupIcon className="h-3 w-3" /> Group</button>
+                    <button type="button" onClick={handleUngroup} disabled={!selIsGroup} className="inline-flex h-7 items-center justify-center gap-1 rounded border border-[var(--border-hairline)] text-[10px] disabled:opacity-40"><Ungroup className="h-3 w-3" /> Ungroup</button>
+                    <button type="button" onClick={() => distributeObjects("h")} disabled={selectedCount < 3} className="h-7 rounded border border-[var(--border-hairline)] text-[10px] disabled:opacity-40">Dist H</button>
+                    <button type="button" onClick={() => distributeObjects("v")} disabled={selectedCount < 3} className="h-7 rounded border border-[var(--border-hairline)] text-[10px] disabled:opacity-40">Dist V</button>
+                  </div>
+                </div>
+
+                {/* Flip, Rotate, Z-Order */}
+                <div className="grid grid-cols-4 gap-1">
+                  <button type="button" title="Flip Horizontal" onClick={() => flipActive("x")} className="inline-flex h-7 items-center justify-center gap-1 rounded border border-[var(--border-hairline)] text-[10px]"><FlipHorizontal2 className="h-3 w-3" /> H</button>
+                  <button type="button" title="Flip Vertical" onClick={() => flipActive("y")} className="inline-flex h-7 items-center justify-center gap-1 rounded border border-[var(--border-hairline)] text-[10px]"><FlipVertical2 className="h-3 w-3" /> V</button>
+                  <button type="button" title="Rotate -90°" onClick={() => rotateBy(-90)} className="inline-flex h-7 items-center justify-center rounded border border-[var(--border-hairline)]"><RotateCcw className="h-3 w-3" /></button>
+                  <button type="button" title="Rotate +90°" onClick={() => rotateBy(90)} className="inline-flex h-7 items-center justify-center rounded border border-[var(--border-hairline)]"><RotateCw className="h-3 w-3" /></button>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1">
+                  <button type="button" title="Bring to Front" onClick={() => handleZOrder("front")} className="inline-flex h-7 items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] text-[10px]"><ChevronsUp className="h-3 w-3" /> Front</button>
+                  <button type="button" title="Bring Forward" onClick={() => handleZOrder("forward")} className="inline-flex h-7 items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] text-[10px]"><ArrowUp className="h-3 w-3" /> Fwd</button>
+                  <button type="button" title="Send Backward" onClick={() => handleZOrder("backward")} className="inline-flex h-7 items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] text-[10px]"><ArrowDown className="h-3 w-3" /> Back</button>
+                  <button type="button" title="Send to Back" onClick={() => handleZOrder("back")} className="inline-flex h-7 items-center justify-center gap-0.5 rounded border border-[var(--border-hairline)] text-[10px]"><ChevronsDown className="h-3 w-3" /> End</button>
+                </div>
+
+                {/* Fill, Stroke, Width, Angle */}
+                <div className="grid grid-cols-3 gap-1.5">
                   <label>
-                    <span className="block mb-1 text-[var(--ink-secondary)]">Fill Color</span>
-                    <input type="color" value={selFill} onChange={(e) => updateActive({ fill: e.target.value })} className="h-8 w-full rounded border border-[var(--border-hairline)]" />
+                    <span className="block mb-0.5 text-[10px] text-[var(--ink-muted)]">Fill</span>
+                    <input type="color" value={selFill} onChange={(e) => updateActive({ fill: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)]" />
                   </label>
                   <label>
-                    <span className="block mb-1 text-[var(--ink-secondary)]">Stroke Color</span>
-                    <input type="color" value={selStroke} onChange={(e) => updateActive({ stroke: e.target.value })} className="h-8 w-full rounded border border-[var(--border-hairline)]" />
+                    <span className="block mb-0.5 text-[10px] text-[var(--ink-muted)]">Stroke</span>
+                    <input type="color" value={selStroke} onChange={(e) => updateActive({ stroke: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)]" />
+                  </label>
+                  <label>
+                    <span className="block mb-0.5 text-[10px] text-[var(--ink-muted)]">Stroke W</span>
+                    <input type="number" min={0} max={24} value={selStrokeWidth} onChange={(e) => updateActive({ strokeWidth: Math.max(0, Number(e.target.value) || 0) })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 font-mono text-[11px]" />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <label>
+                    <span className="block mb-0.5 text-[10px] text-[var(--ink-muted)]">Angle (°)</span>
+                    <input type="number" value={selAngle} onChange={(e) => updateActive({ angle: Number(e.target.value) || 0 })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 font-mono text-[11px]" />
+                  </label>
+                  <label>
+                    <span className="block mb-0.5 text-[10px] text-[var(--ink-muted)]">Blend Mode</span>
+                    <select value={selBlendMode} onChange={(e) => updateActive({ globalCompositeOperation: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 text-[11px]">
+                      {BLEND_MODES.map((m) => (
+                        <option key={m.value} value={m.value}>{m.label}</option>
+                      ))}
+                    </select>
                   </label>
                 </div>
 
                 <label className="block">
-                  <div className="flex justify-between mb-1">
-                    <span className="text-[var(--ink-secondary)]">Opacity</span>
+                  <div className="flex justify-between mb-0.5 text-[10px]">
+                    <span className="text-[var(--ink-muted)]">Opacity</span>
                     <span className="font-mono tabular-nums">{Math.round(selOpacity * 100)}%</span>
                   </div>
-                  <input type="range" min={0.1} max={1} step={0.05} value={selOpacity} onChange={(e) => updateActive({ opacity: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
+                  <input type="range" min={0.05} max={1} step={0.05} value={selOpacity} onChange={(e) => updateActive({ opacity: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
                 </label>
 
+                {/* Shadow */}
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+                    <input type="checkbox" checked={selShadowEnabled} onChange={(e) => void toggleShadow(e.target.checked)} />
+                    Shadow
+                  </label>
+                  {selShadowEnabled && (
+                    <div className="flex items-center gap-1.5">
+                      <input type="color" value={selShadowColor} onChange={(e) => void toggleShadow(true, e.target.value, selShadowBlur)} className="h-6 w-7 rounded border border-[var(--border-hairline)]" />
+                      <input type="range" min={0} max={32} value={selShadowBlur} onChange={(e) => void toggleShadow(true, selShadowColor, Number(e.target.value))} className="w-16 accent-[var(--ink)]" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Curved / Arc Text Editor */}
+                {selIsCurvedText && (
+                  <div className="space-y-2 border-t border-[var(--border-hairline)] pt-2">
+                    <span className="text-[11px] font-semibold text-[var(--ink)]">Curved / Arc Text</span>
+                    <input value={curvedTextDraft.text} onChange={(e) => updateSelectedCurvedText({ text: e.target.value })} className="h-7 w-full rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 text-[11px]" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="text-[10px]">
+                        Radius ({curvedTextDraft.radius}px)
+                        <input type="range" min={60} max={420} value={curvedTextDraft.radius} onChange={(e) => updateSelectedCurvedText({ radius: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
+                      </label>
+                      <label className="text-[10px]">
+                        Size ({curvedTextDraft.fontSize}px)
+                        <input type="range" min={14} max={96} value={curvedTextDraft.fontSize} onChange={(e) => updateSelectedCurvedText({ fontSize: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
+                      </label>
+                    </div>
+                    <label className="inline-flex items-center gap-1.5 text-[10px] cursor-pointer">
+                      <input type="checkbox" checked={Boolean(curvedTextDraft.reverse)} onChange={(e) => updateSelectedCurvedText({ reverse: e.target.checked })} />
+                      Flip Arc Direction (Bottom curve)
+                    </label>
+                  </div>
+                )}
+
+                {/* Typography Controls */}
                 {selIsText && (
-                  <div className="space-y-2 border-t border-[var(--border-hairline)] pt-2.5">
-                    <select
-                      value={selFontFamily}
-                      onChange={(e) => updateActive({ fontFamily: e.target.value })}
-                      className="w-full min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 text-xs"
-                    >
+                  <div className="space-y-2 border-t border-[var(--border-hairline)] pt-2">
+                    <select value={selFontFamily} onChange={(e) => updateActive({ fontFamily: e.target.value })} className="w-full min-h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 text-[11px]">
                       {FONT_OPTIONS.map((f) => (
-                        <option key={f} value={f}>
-                          {f.split(",")[0].replace(/'/g, "")}
-                        </option>
+                        <option key={f} value={f}>{f.split(",")[0].replace(/'/g, "")}</option>
                       ))}
                     </select>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        min={12}
-                        max={220}
-                        value={selFontSize}
-                        onChange={(e) => updateActive({ fontSize: Number(e.target.value) })}
-                        className="w-20 min-h-8 rounded-md border border-[var(--border-hairline)] bg-[var(--surface)] px-2 font-mono text-xs"
-                      />
-                      <button type="button" onClick={() => updateActive({ fontWeight: selBold ? "normal" : "bold" })} className={`inline-flex h-8 w-8 items-center justify-center rounded border ${selBold ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)]"}`}><Bold className="h-3.5 w-3.5" /></button>
-                      <button type="button" onClick={() => updateActive({ fontStyle: selItalic ? "normal" : "italic" })} className={`inline-flex h-8 w-8 items-center justify-center rounded border ${selItalic ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)]"}`}><Italic className="h-3.5 w-3.5" /></button>
-                      <button type="button" onClick={() => updateActive({ textAlign: "left" })} className="inline-flex h-8 w-8 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignLeft className="h-3.5 w-3.5" /></button>
-                      <button type="button" onClick={() => updateActive({ textAlign: "center" })} className="inline-flex h-8 w-8 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignCenter className="h-3.5 w-3.5" /></button>
-                      <button type="button" onClick={() => updateActive({ textAlign: "right" })} className="inline-flex h-8 w-8 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignRight className="h-3.5 w-3.5" /></button>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <input type="number" min={10} max={240} value={selFontSize} onChange={(e) => updateActive({ fontSize: Math.max(10, Number(e.target.value) || 12) })} className="w-16 h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 font-mono text-[11px]" />
+                      <select value={selFontWeight} onChange={(e) => updateActive({ fontWeight: e.target.value })} className="h-7 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1 text-[10px]">
+                        <option value="400">400</option>
+                        <option value="600">600</option>
+                        <option value="700">700</option>
+                        <option value="800">800</option>
+                        <option value="900">900</option>
+                      </select>
+                      <button type="button" onClick={() => updateActive({ fontWeight: selFontWeight === "700" || selFontWeight === "800" ? "400" : "700" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><Bold className="h-3 w-3" /></button>
+                      <button type="button" onClick={() => updateActive({ fontStyle: selItalic ? "normal" : "italic" })} className={`inline-flex h-7 w-7 items-center justify-center rounded border ${selItalic ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]" : "border-[var(--border-hairline)]"}`}><Italic className="h-3 w-3" /></button>
+                      <button type="button" onClick={() => updateActive({ textAlign: "left" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignLeft className="h-3 w-3" /></button>
+                      <button type="button" onClick={() => updateActive({ textAlign: "center" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignCenter className="h-3 w-3" /></button>
+                      <button type="button" onClick={() => updateActive({ textAlign: "right" })} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-hairline)]"><AlignRight className="h-3 w-3" /></button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-[10px]">
+                      <label>
+                        Letter Spacing ({selCharSpacing})
+                        <input type="range" min={-50} max={400} step={10} value={selCharSpacing} onChange={(e) => updateActive({ charSpacing: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
+                      </label>
+                      <label>
+                        Line Height ({selLineHeight.toFixed(2)})
+                        <input type="range" min={0.8} max={2.4} step={0.05} value={selLineHeight} onChange={(e) => updateActive({ lineHeight: Number(e.target.value) })} className="w-full accent-[var(--ink)]" />
+                      </label>
                     </div>
                   </div>
                 )}
               </div>
             )}
-
-            {layers.length > 0 && (
-              <div className="border-t border-[var(--border-hairline)] pt-2.5 space-y-1">
-                <span className="text-[11px] font-medium text-[var(--ink-muted)]">Layers ({layers.length})</span>
-                <div className="max-h-36 overflow-y-auto space-y-1">
-                  {[...layers].reverse().map((l) => (
-                    <button
-                      key={l.index}
-                      type="button"
-                      onClick={() => {
-                        const c = fabricRef.current;
-                        const obj = c?.getObjects()[l.index];
-                        if (c && obj) {
-                          c.setActiveObject(obj);
-                          c.renderAll();
-                          refreshLayersAndSelection();
-                        }
-                      }}
-                      className={`flex w-full items-center justify-between rounded-md border px-2 py-1 text-left text-[11px] ${
-                        selectedIndex === l.index
-                          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
-                          : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink)]"
-                      }`}
-                    >
-                      <span className="truncate">{l.name}</span>
-                      {l.locked && <Lock className="h-3 w-3 shrink-0" />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* Export */}
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-4 space-y-2">
-            <h3 className="text-xs font-semibold text-[var(--ink)]">Export & Print</h3>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button type="button" onClick={() => exportImage("png")} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 text-xs font-semibold text-[var(--canvas)]">
-                <Download className="h-3.5 w-3.5" /> PNG
-              </button>
-              <button type="button" onClick={() => exportImage("jpeg")} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] px-3 text-xs font-semibold">
-                <Download className="h-3.5 w-3.5" /> JPG
-              </button>
-              <button type="button" onClick={exportPdf} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] px-3 text-xs font-semibold">
-                <Download className="h-3.5 w-3.5" /> PDF
-              </button>
-              <button type="button" onClick={exportPrintSheet} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] px-3 text-xs font-semibold">
-                <Printer className="h-3.5 w-3.5" /> Print Sheet
-              </button>
+          {/* Layers Panel */}
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-2">
+            <h3 className="font-semibold text-[var(--ink)]">Layers ({layers.length})</h3>
+            <div className="max-h-40 overflow-y-auto space-y-1">
+              {[...layers].reverse().map((l) => (
+                <div
+                  key={l.index}
+                  className={`flex items-center justify-between gap-1 rounded-md border px-2 py-1 text-[11px] ${
+                    selectedIndex === l.index
+                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
+                      : "border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--ink)]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const c = fabricRef.current;
+                      const obj = c?.getObjects()[l.index];
+                      if (c && obj) {
+                        c.setActiveObject(obj);
+                        c.renderAll();
+                        refreshLayersAndSelection();
+                      }
+                    }}
+                    className="flex-1 truncate text-left"
+                  >
+                    {l.name}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={l.visible ? "Hide layer" : "Show layer"}
+                    onClick={() => toggleLayerVisibility(l.index)}
+                    className="p-0.5 opacity-80 hover:opacity-100"
+                  >
+                    {l.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                  </button>
+                  {l.locked && <Lock className="h-3 w-3 shrink-0 opacity-80" />}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Import / Export */}
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface)] p-3.5 space-y-2">
+            <h3 className="font-semibold text-[var(--ink)]">Import, Export & Print</h3>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button type="button" onClick={() => exportRaster("png")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg bg-[var(--ink)] px-2 text-[11px] font-semibold text-[var(--canvas)]"><Download className="h-3 w-3" /> PNG</button>
+              <button type="button" onClick={() => exportRaster("jpeg")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 text-[11px] font-medium"><Download className="h-3 w-3" /> JPG</button>
+              <button type="button" onClick={() => exportRaster("webp")} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 text-[11px] font-medium"><Download className="h-3 w-3" /> WebP</button>
+              <button type="button" onClick={exportSvg} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 text-[11px] font-medium"><Download className="h-3 w-3" /> SVG</button>
+              <button type="button" onClick={exportPdf} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 text-[11px] font-medium"><Download className="h-3 w-3" /> PDF</button>
+              <button type="button" onClick={exportPrintSheet} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-strong)] px-2 text-[11px] font-medium"><Printer className="h-3 w-3" /> Sheet</button>
+              <button type="button" onClick={exportProjectJson} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]"><FileJson className="h-3 w-3" /> Save JSON</button>
+              <label className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]">
+                <FolderOpen className="h-3 w-3" /> Load JSON
+                <input
+                  type="file"
+                  accept=".json"
+                  className="sr-only"
+                  onChange={(e) => {
+                    importProjectJson(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              <button type="button" onClick={() => window.print()} className="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border border-[var(--border-hairline)] px-2 text-[11px]"><Printer className="h-3 w-3" /> Print</button>
             </div>
           </div>
         </div>

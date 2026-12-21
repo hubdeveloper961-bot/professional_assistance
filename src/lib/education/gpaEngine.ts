@@ -33,7 +33,7 @@ export interface GpaInstitutionProfile {
   unitLabel: string; // e.g. "Credits", "Units", "Credit Hours"
   defaultWeighted: boolean;
   defaultRounding: GpaRoundingMode;
-  defaultDecimals: 1 | 2 | 3;
+  defaultDecimals: 0 | 1 | 2 | 3 | 4;
   isBuiltIn: boolean;
   gradeBands: GradeBand[];
   classifications: ClassificationTier[];
@@ -46,7 +46,7 @@ export interface GpaCourseEntry {
   name: string;
   credits: number;
   inputMode: "percent" | "letter";
-  percentScore: number; // 0..100
+  percentScore: number; // any non-negative numeric score
   letterLabel: string;
   excludeFromGpa?: boolean;
 }
@@ -54,7 +54,7 @@ export interface GpaCourseEntry {
 export interface GpaCalculationOptions {
   weighted: boolean;
   rounding: GpaRoundingMode;
-  decimals: 1 | 2 | 3;
+  decimals: 0 | 1 | 2 | 3 | 4;
   priorCredits?: number;
   priorGpa?: number;
 }
@@ -359,12 +359,47 @@ export function cloneProfile(profile: GpaInstitutionProfile): GpaInstitutionProf
   };
 }
 
+export function sanitizeNonNegative(value: unknown, fallback = 0): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return fallback;
+  return n;
+}
+
+export function sanitizePositiveScale(value: unknown, fallback = 4): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return fallback;
+  return n;
+}
+
+export function rescaleProfileToMax(
+  profile: GpaInstitutionProfile,
+  newMaxRaw: number
+): GpaInstitutionProfile {
+  const oldMax = sanitizePositiveScale(profile.maxScale, 4);
+  const newMax = sanitizePositiveScale(newMaxRaw, oldMax);
+  const ratio = newMax / oldMax;
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  return {
+    ...cloneProfile(profile),
+    maxScale: newMax,
+    gradeBands: profile.gradeBands.map((b) => ({
+      ...b,
+      points: round2(sanitizeNonNegative(b.points) * ratio),
+    })),
+    classifications: profile.classifications.map((c) => ({
+      ...c,
+      minValue: round2(sanitizeNonNegative(c.minValue) * ratio),
+    })),
+  };
+}
+
 export function applyRounding(
   value: number,
   mode: GpaRoundingMode,
-  decimals: 1 | 2 | 3
+  decimals: number
 ): number {
-  const factor = Math.pow(10, decimals);
+  const safeDecimals = Math.max(0, Math.min(6, Math.round(Number(decimals) || 0)));
+  const factor = Math.pow(10, safeDecimals);
   const safe = Number.isFinite(value) ? value : 0;
   // Tiny epsilon prevents floating-point surprises like 3.4999999999999996
   if (mode === "truncate") return Math.floor(safe * factor + 1e-9) / factor;
@@ -390,7 +425,7 @@ export function resolveGradeBand(
     );
     if (exact) return exact;
   }
-  const score = Math.max(0, Math.min(100, Number(course.percentScore) || 0));
+  const score = sanitizeNonNegative(course.percentScore, 0);
   return (
     sorted.find((b) => score >= b.minPercent && score <= b.maxPercent) ??
     sorted.find((b) => score >= b.minPercent) ??
@@ -420,20 +455,21 @@ export function calculateGpa(
   for (const course of courses) {
     if (course.excludeFromGpa) continue;
     const band = resolveGradeBand(course, profile.gradeBands);
-    const weight = options.weighted ? Math.max(0, Number(course.credits) || 0) : 1;
+    const weight = options.weighted ? sanitizeNonNegative(course.credits, 0) : 1;
+    const rawScore = sanitizeNonNegative(course.percentScore, 0);
     const effectiveValue =
       profile.scaleMode === "percentage"
         ? course.inputMode === "percent"
-          ? Math.max(0, Math.min(100, Number(course.percentScore) || 0))
-          : Math.round((band.minPercent + band.maxPercent) / 2)
-        : band.points;
+          ? rawScore
+          : (sanitizeNonNegative(band.minPercent) + sanitizeNonNegative(band.maxPercent)) / 2
+        : sanitizeNonNegative(band.points, 0);
 
     const weightedContribution = weight * effectiveValue;
     weightSum += weight;
     weightedPointsSum += weightedContribution;
 
     if (course.inputMode === "percent") {
-      percentSum += Math.max(0, Math.min(100, Number(course.percentScore) || 0));
+      percentSum += rawScore;
       percentCount += 1;
     }
 
@@ -448,8 +484,8 @@ export function calculateGpa(
   const rawSemester = weightSum > 0 ? weightedPointsSum / weightSum : 0;
   const semesterGpa = applyRounding(rawSemester, options.rounding, options.decimals);
 
-  const priorCredits = Math.max(0, Number(options.priorCredits) || 0);
-  const priorGpa = Math.max(0, Math.min(profile.maxScale, Number(options.priorGpa) || 0));
+  const priorCredits = sanitizeNonNegative(options.priorCredits, 0);
+  const priorGpa = sanitizeNonNegative(options.priorGpa, 0);
   const combinedWeight = weightSum + (options.weighted ? priorCredits : 0);
   const rawCumulative =
     options.weighted && priorCredits > 0 && combinedWeight > 0
@@ -474,22 +510,41 @@ export function calculateGpa(
 
 export function validateProfileRules(profile: GpaInstitutionProfile): string[] {
   const warnings: string[] = [];
+  if (!Number.isFinite(profile.maxScale) || profile.maxScale <= 0) {
+    warnings.push("Max scale must be a positive number greater than 0.");
+  }
   if (profile.gradeBands.length === 0) {
     warnings.push("Add at least one grade band.");
     return warnings;
+  }
+  for (const band of profile.gradeBands) {
+    if (!Number.isFinite(band.points) || band.points < 0) {
+      warnings.push(`Grade "${band.label}" points must be a valid non-negative number.`);
+    }
+    if (!Number.isFinite(band.minPercent) || band.minPercent < 0) {
+      warnings.push(`Grade "${band.label}" min score must be non-negative.`);
+    }
+    if (!Number.isFinite(band.maxPercent) || band.maxPercent < 0) {
+      warnings.push(`Grade "${band.label}" max score must be non-negative.`);
+    }
+  }
+  for (const tier of profile.classifications) {
+    if (!Number.isFinite(tier.minValue) || tier.minValue < 0) {
+      warnings.push(`Classification "${tier.label}" threshold must be a non-negative number.`);
+    }
   }
   const sorted = [...profile.gradeBands].sort((a, b) => b.minPercent - a.minPercent);
   for (let i = 0; i < sorted.length; i++) {
     const cur = sorted[i];
     if (cur.minPercent > cur.maxPercent) {
-      warnings.push(`Grade "${cur.label}" has min % above max %.`);
+      warnings.push(`Grade "${cur.label}" has min score above max score.`);
     }
     if (i > 0) {
       const prev = sorted[i - 1];
       if (cur.maxPercent >= prev.minPercent) {
         warnings.push(`Overlap between "${prev.label}" and "${cur.label}".`);
       } else if (cur.maxPercent + 1 < prev.minPercent) {
-        warnings.push(`Gap between ${cur.maxPercent}% and ${prev.minPercent}%.`);
+        warnings.push(`Gap between ${cur.maxPercent} and ${prev.minPercent}.`);
       }
     }
   }
